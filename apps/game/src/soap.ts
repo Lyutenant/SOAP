@@ -1,0 +1,110 @@
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Scene } from "@babylonjs/core/scene";
+import { Axis } from "@babylonjs/core/Maths/math.axis";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
+import type { SoapControllerConfig, SoapInput } from "@soap/physics";
+import {
+  SoapController,
+  createSoapBodyState,
+  createSoapForces,
+} from "@soap/physics";
+
+/**
+ * Binds the engine-agnostic SoapController to a Havok rigid body.
+ * `applyStep` must be called once per fixed physics step and is
+ * allocation-free.
+ */
+export class SoapRig {
+  readonly body: PhysicsBody;
+  private readonly controller: SoapController;
+  private readonly state = createSoapBodyState();
+  private readonly forces = createSoapForces();
+  private readonly tmp = new Vector3();
+  private readonly tmpForce = new Vector3();
+  private readonly tmpTorque = new Vector3();
+  private readonly startPosition: Vector3;
+  private readonly startRotation = Quaternion.Identity();
+
+  constructor(
+    private readonly scene: Scene,
+    readonly mesh: Mesh,
+    config: SoapControllerConfig,
+    size: { width: number; height: number; depth: number },
+  ) {
+    this.controller = new SoapController(config);
+    this.startPosition = mesh.position.clone();
+
+    const shape = new PhysicsShapeBox(
+      Vector3.Zero(),
+      Quaternion.Identity(),
+      new Vector3(size.width, size.height, size.depth),
+      scene,
+    );
+    // Handling comes from the controller, not contact friction.
+    shape.material = { friction: 0.05, restitution: 0.1 };
+    this.body = new PhysicsBody(mesh, PhysicsMotionType.DYNAMIC, false, scene);
+    this.body.shape = shape;
+    this.body.setMassProperties({ mass: config.mass });
+  }
+
+  /** Read body state, run the controller, and apply its force and torque. */
+  applyStep(input: SoapInput): void {
+    this.mesh.getDirectionToRef(Axis.Z, this.tmp);
+    this.state.forward.x = this.tmp.x;
+    this.state.forward.y = this.tmp.y;
+    this.state.forward.z = this.tmp.z;
+
+    this.mesh.getDirectionToRef(Axis.Y, this.tmp);
+    this.state.up.x = this.tmp.x;
+    this.state.up.y = this.tmp.y;
+    this.state.up.z = this.tmp.z;
+
+    this.body.getLinearVelocityToRef(this.tmp);
+    this.state.linearVelocity.x = this.tmp.x;
+    this.state.linearVelocity.y = this.tmp.y;
+    this.state.linearVelocity.z = this.tmp.z;
+
+    this.body.getAngularVelocityToRef(this.tmp);
+    this.state.angularVelocity.x = this.tmp.x;
+    this.state.angularVelocity.y = this.tmp.y;
+    this.state.angularVelocity.z = this.tmp.z;
+
+    this.controller.step(this.state, input, this.forces);
+
+    this.tmpForce.set(
+      this.forces.force.x,
+      this.forces.force.y,
+      this.forces.force.z,
+    );
+    this.body.applyForce(this.tmpForce, this.mesh.absolutePosition);
+    this.tmpTorque.set(
+      this.forces.torque.x,
+      this.forces.torque.y,
+      this.forces.torque.z,
+    );
+    this.body.applyTorque(this.tmpTorque);
+  }
+
+  /** Teleport back to the start transform with zeroed velocities. */
+  reset(): void {
+    this.tmp.setAll(0);
+    this.body.setLinearVelocity(this.tmp);
+    this.body.setAngularVelocity(this.tmp);
+    this.body.disablePreStep = false;
+    this.mesh.position.copyFrom(this.startPosition);
+    if (this.mesh.rotationQuaternion) {
+      this.mesh.rotationQuaternion.copyFrom(this.startRotation);
+    }
+    this.scene.onAfterPhysicsObservable.addOnce(() => {
+      this.body.disablePreStep = true;
+    });
+  }
+
+  horizontalSpeed(): number {
+    this.body.getLinearVelocityToRef(this.tmp);
+    return Math.hypot(this.tmp.x, this.tmp.z);
+  }
+}

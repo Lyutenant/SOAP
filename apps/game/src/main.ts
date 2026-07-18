@@ -2,8 +2,13 @@ import { createGame } from "./game";
 
 declare global {
   interface Window {
-    /** Set once the scene renders and Havok is initialized. Used by the e2e smoke test. */
+    /** Set once the scene renders and Havok is initialized. Used by the e2e tests. */
     __SOAP_READY__?: boolean;
+    /** Read-only probes for the e2e tests. */
+    __SOAP_DEBUG__?: {
+      horizontalSpeed(): number;
+      position(): [number, number, number];
+    };
   }
 }
 
@@ -15,8 +20,12 @@ if (!(canvas instanceof HTMLCanvasElement) || loadingScreen === null) {
 }
 
 createGame(canvas)
-  .then(() => {
+  .then((game) => {
     loadingScreen.classList.add("hidden");
+    window.__SOAP_DEBUG__ = {
+      horizontalSpeed: game.horizontalSpeed,
+      position: game.position,
+    };
     window.__SOAP_READY__ = true;
   })
   .catch((error: unknown) => {

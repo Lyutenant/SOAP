@@ -33,6 +33,16 @@ pnpm test:e2e      # Playwright smoke test (needs: pnpm --filter @soap/game exec
 
 `pnpm validate:tracks` is planned and arrives with the track loader.
 
+### Controls (development scene)
+
+- `W` / `↑` — throttle
+- `A` `D` / `←` `→` — steer
+- `S` / `↓` / `Space` — brake/grip
+- `R` — reset to start
+
+Debug overlay: green line = velocity, blue line = heading; the gap between
+them is the drift angle.
+
 ## Structure
 
 ```text
