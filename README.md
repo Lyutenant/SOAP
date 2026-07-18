@@ -39,6 +39,14 @@ pnpm generate:test-track  # regenerate tracks/test-flat GLBs after layout change
 The game loads `tracks/test-flat/` by default; `?track=<id>` selects another
 directory under `tracks/`.
 
+### Testing on iPhone
+
+Run `pnpm dev` (Vite binds all interfaces) and open
+`http://<this-machine's-tailscale-name>:5173` in iPhone Safari over
+Tailscale, landscape. Touch controls appear automatically on touch
+devices (`?touch=1` forces them; `?debug=1` adds an FPS overlay).
+Record findings in `docs/technical/DEVICE_CHECKLIST.md`.
+
 ### Controls (development scene)
 
 - `W` / `↑` — throttle
@@ -46,6 +54,9 @@ directory under `tracks/`.
 - `S` / `↓` / `Space` — brake/grip
 - `R` — respawn at the last passed checkpoint (start if none)
 - `Enter` — restart the run from the start grid
+
+On touch devices: steer arrows bottom-left, GRIP/GO bottom-right,
+respawn (`R`) and restart (`↻`) top-right.
 
 Debug overlay: green line = velocity, blue line = heading; the gap between
 them is the drift angle.

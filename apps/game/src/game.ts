@@ -16,8 +16,9 @@ import {
 } from "@soap/physics";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { DebugVectors } from "./debug";
+import { DebugOverlay } from "./debugOverlay";
 import { Hud } from "./hud";
-import { KeyboardInput } from "./input";
+import { PlayerInput } from "./input";
 import { SoapRig } from "./soap";
 import { loadTrack } from "./track/loader";
 import { RaceState } from "./track/race";
@@ -66,6 +67,9 @@ export async function createGame(
     lockstepMaxSteps: 4,
     timeStep: PHYSICS_STEP_SECONDS,
   });
+  // Cap the render resolution on very dense screens; measure on the
+  // reference device before tuning further (docs/technical/MOBILE.md).
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 2));
   const scene = new Scene(engine);
   // glTF is right-handed; keeping the scene right-handed means manifest
   // coordinates and GLB coordinates are the same space.
@@ -108,8 +112,9 @@ export async function createGame(
   const spawn = race.respawnTarget();
   rig.teleport(spawn.position, spawn.rotation);
 
-  const input = new KeyboardInput();
-  input.attach(window);
+  const input = new PlayerInput();
+  input.attachKeyboard(window);
+  input.attachTouchControls(document);
 
   // Fires once per fixed lockstep, never per render frame.
   scene.onBeforeStepObservable.add(() => {
@@ -143,11 +148,33 @@ export async function createGame(
     hud.update(race, bestTime);
   });
 
-  engine.runRenderLoop(() => {
+  if (new URLSearchParams(window.location.search).get("debug") === "1") {
+    const debugElement = document.getElementById("debug-overlay");
+    if (debugElement !== null) {
+      new DebugOverlay(debugElement, scene, engine);
+    }
+  }
+
+  const render = () => {
     scene.render();
-  });
+  };
+  engine.runRenderLoop(render);
   window.addEventListener("resize", () => {
     engine.resize();
+  });
+  // Pause when hidden (docs/technical/MOBILE.md). Disabling the performance
+  // monitor clears its last frame timestamp, so the first resumed frame does
+  // not see the whole hidden period as delta — without this, lockstep drains
+  // up to Scene.MaxDeltaTime (1 s) of catch-up steps and the race timer jumps.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      engine.stopRenderLoop();
+      engine.performanceMonitor.disable();
+      input.clear();
+    } else {
+      engine.performanceMonitor.enable();
+      engine.runRenderLoop(render);
+    }
   });
 
   return {

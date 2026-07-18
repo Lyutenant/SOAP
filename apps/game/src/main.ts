@@ -19,6 +19,10 @@ declare global {
   }
 }
 
+if (new URLSearchParams(window.location.search).get("touch") === "1") {
+  document.body.classList.add("force-touch");
+}
+
 const canvas = document.getElementById("game-canvas");
 const loadingScreen = document.getElementById("loading-screen");
 const hudElement = document.getElementById("hud");
