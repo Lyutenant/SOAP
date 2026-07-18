@@ -25,11 +25,7 @@
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "author"
-      ],
+      "required": ["id", "name", "author"],
       "properties": {
         "id": {
           "type": "string",
@@ -59,12 +55,7 @@
     "scene": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "visualModel",
-        "collisionModel",
-        "units",
-        "upAxis"
-      ],
+      "required": ["visualModel", "collisionModel", "units", "upAxis"],
       "properties": {
         "visualModel": {
           "type": "string",
@@ -93,11 +84,7 @@
     "route": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "closedLoop",
-        "centerline",
-        "trackWidth"
-      ],
+      "required": ["closedLoop", "centerline", "trackWidth"],
       "properties": {
         "closedLoop": {
           "type": "boolean"
@@ -121,13 +108,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "position",
-          "rotation",
-          "width",
-          "height"
-        ],
+        "required": ["id", "position", "rotation", "width", "height"],
         "properties": {
           "id": {
             "type": "string"
@@ -155,11 +136,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "checkpointId",
-          "position",
-          "rotation"
-        ],
+        "required": ["checkpointId", "position", "rotation"],
         "properties": {
           "checkpointId": {
             "type": "string"
@@ -212,10 +189,7 @@
     "transform": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "position",
-        "rotation"
-      ],
+      "required": ["position", "rotation"],
       "properties": {
         "position": {
           "$ref": "#/$defs/vector3"

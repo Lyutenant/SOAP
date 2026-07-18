@@ -14,6 +14,34 @@ Start with:
 2. `docs/PRODUCT.md`
 3. `docs/game-design/OVERVIEW.md`
 4. `docs/technical/ARCHITECTURE.md`
-5. `docs/plans/active/001-project-foundation.md`
+5. the active plan in `docs/plans/active/`
 
-This repository currently contains the project specification and starter plans. Source code should be added incrementally.
+## Development
+
+Requires Node 22.12+ and pnpm.
+
+```bash
+pnpm install       # install workspace dependencies
+pnpm dev           # start the game (Vite dev server)
+pnpm build         # production build of apps/game
+pnpm lint          # ESLint
+pnpm format        # Prettier (format:check to verify only)
+pnpm typecheck     # TypeScript, all packages
+pnpm test          # Vitest unit tests
+pnpm test:e2e      # Playwright smoke test (needs: pnpm --filter @soap/game exec playwright install chromium)
+```
+
+`pnpm validate:tracks` is planned and arrives with the track loader.
+
+## Structure
+
+```text
+apps/game              playable game (Babylon.js + Havok + Vite)
+packages/physics       fixed-step physics and soap controller
+packages/track-schema  track format schema and validation
+packages/shared        cross-cutting types and utilities
+schemas/               JSON Schema source of truth for .soaptrack
+docs/                  product, design, technical specs, ADRs, plans
+```
+
+Completed plans live in `docs/plans/completed/`.

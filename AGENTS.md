@@ -5,6 +5,7 @@
 Soap Racer (SOAP) is a mobile-first browser racing game in which the player controls a slippery bar of soap through oversized everyday environments such as bathrooms, offices, kitchens, and living rooms.
 
 The epiphany of this game comes from
+
 - People comment WRC Rally Racing game liks "driving a soap across kitchen"
 - The classic opening scene "police car POV" in "The Naked Gun" movie series
 
@@ -60,20 +61,20 @@ Read only the subsystem documents relevant to the task after that.
 
 ## Source-of-truth map
 
-| Subject | Source of truth |
-|---|---|
-| Product scope | `docs/PRODUCT.md` |
-| Core gameplay | `docs/game-design/CORE_GAMEPLAY.md` |
-| Soap handling intent | `docs/game-design/SOAP_HANDLING.md` |
-| Runtime architecture | `docs/technical/ARCHITECTURE.md` |
-| Physics implementation rules | `docs/technical/PHYSICS.md` |
-| Mobile requirements | `docs/technical/MOBILE.md` |
-| Performance budgets | `docs/technical/PERFORMANCE.md` |
-| Track format | `schemas/soaptrack.schema.json` |
-| Track-format explanation | `docs/technical/TRACK_FORMAT.md` |
-| AI map generation | `docs/ai/AI_MAP_GENERATION.md` |
-| Architectural rationale | `docs/decisions/` |
-| Current implementation sequence | `docs/plans/active/` |
+| Subject                         | Source of truth                     |
+| ------------------------------- | ----------------------------------- |
+| Product scope                   | `docs/PRODUCT.md`                   |
+| Core gameplay                   | `docs/game-design/CORE_GAMEPLAY.md` |
+| Soap handling intent            | `docs/game-design/SOAP_HANDLING.md` |
+| Runtime architecture            | `docs/technical/ARCHITECTURE.md`    |
+| Physics implementation rules    | `docs/technical/PHYSICS.md`         |
+| Mobile requirements             | `docs/technical/MOBILE.md`          |
+| Performance budgets             | `docs/technical/PERFORMANCE.md`     |
+| Track format                    | `schemas/soaptrack.schema.json`     |
+| Track-format explanation        | `docs/technical/TRACK_FORMAT.md`    |
+| AI map generation               | `docs/ai/AI_MAP_GENERATION.md`      |
+| Architectural rationale         | `docs/decisions/`                   |
+| Current implementation sequence | `docs/plans/active/`                |
 
 ## Conflict precedence
 

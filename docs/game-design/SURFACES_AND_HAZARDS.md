@@ -16,16 +16,16 @@ Suggested fields:
 
 ## Initial surfaces
 
-| Surface | Character |
-|---|---|
-| Dry wood | Baseline |
-| Wet porcelain | Very low grip |
-| Glass | Fast and dangerous |
-| Carpet | Slow but controllable |
-| Paper | Predictable |
-| Sponge | Heavy slowdown |
-| Toothpaste | Slippery boost |
-| Sticky residue | Sudden high grip |
+| Surface        | Character             |
+| -------------- | --------------------- |
+| Dry wood       | Baseline              |
+| Wet porcelain  | Very low grip         |
+| Glass          | Fast and dangerous    |
+| Carpet         | Slow but controllable |
+| Paper          | Predictable           |
+| Sponge         | Heavy slowdown        |
+| Toothpaste     | Slippery boost        |
+| Sticky residue | Sudden high grip      |
 
 ## Hazard categories
 
