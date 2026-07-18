@@ -1,4 +1,4 @@
-# Plan 003: First Bathroom Track
+# Plan 004: First Bathroom Track
 
 ## Goal
 

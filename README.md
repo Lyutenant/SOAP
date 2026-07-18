@@ -31,14 +31,21 @@ pnpm test          # Vitest unit tests
 pnpm test:e2e      # Playwright smoke test (needs: pnpm --filter @soap/game exec playwright install chromium)
 ```
 
-`pnpm validate:tracks` is planned and arrives with the track loader.
+```bash
+pnpm validate:tracks      # validate every tracks/*/track.json + assets
+pnpm generate:test-track  # regenerate tracks/test-flat GLBs after layout changes
+```
+
+The game loads `tracks/test-flat/` by default; `?track=<id>` selects another
+directory under `tracks/`.
 
 ### Controls (development scene)
 
 - `W` / `↑` — throttle
 - `A` `D` / `←` `→` — steer
 - `S` / `↓` / `Space` — brake/grip
-- `R` — reset to start
+- `R` — respawn at the last passed checkpoint (start if none)
+- `Enter` — restart the run from the start grid
 
 Debug overlay: green line = velocity, blue line = heading; the gap between
 them is the drift angle.
@@ -51,6 +58,7 @@ packages/physics       fixed-step physics and soap controller
 packages/track-schema  track format schema and validation
 packages/shared        cross-cutting types and utilities
 schemas/               JSON Schema source of truth for .soaptrack
+tracks/                committed track packages (unpacked layout)
 docs/                  product, design, technical specs, ADRs, plans
 ```
 

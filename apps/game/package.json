@@ -13,8 +13,10 @@
   "dependencies": {
     "@babylonjs/core": "^8.32.0",
     "@babylonjs/havok": "^1.3.10",
+    "@babylonjs/loaders": "^8.56.2",
     "@soap/physics": "workspace:*",
-    "@soap/shared": "workspace:*"
+    "@soap/shared": "workspace:*",
+    "@soap/track-schema": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

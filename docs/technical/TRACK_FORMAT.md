@@ -17,6 +17,10 @@ example.soaptrack
 
 The package may be implemented as a ZIP archive with a custom extension.
 
+The current runtime consumes the unpacked layout over HTTP (a directory
+containing `track.json` and its assets). ZIP archive support arrives with
+user-generated content.
+
 ## Required data
 
 `track.json` contains:
@@ -53,7 +57,7 @@ Track packages may not contain:
 
 All references must resolve inside the package unless explicitly allowed by the host application.
 
-The schema rejects asset paths containing `..` or a leading slash, but the package loader remains responsible for resolving every path and rejecting any result that escapes the package root.
+The schema rejects asset paths containing `..`, a leading slash, or any percent sign (URL parsers normalize encoded dot segments such as `%2e%2e` into `..`), but the package loader remains responsible for resolving every path and rejecting any result that escapes the package root.
 
 ## Geometry
 

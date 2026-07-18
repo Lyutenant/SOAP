@@ -25,8 +25,6 @@ export class SoapRig {
   private readonly tmp = new Vector3();
   private readonly tmpForce = new Vector3();
   private readonly tmpTorque = new Vector3();
-  private readonly startPosition: Vector3;
-  private readonly startRotation = Quaternion.Identity();
 
   constructor(
     private readonly scene: Scene,
@@ -35,7 +33,6 @@ export class SoapRig {
     size: { width: number; height: number; depth: number },
   ) {
     this.controller = new SoapController(config);
-    this.startPosition = mesh.position.clone();
 
     const shape = new PhysicsShapeBox(
       Vector3.Zero(),
@@ -88,15 +85,19 @@ export class SoapRig {
     this.body.applyTorque(this.tmpTorque);
   }
 
-  /** Teleport back to the start transform with zeroed velocities. */
-  reset(): void {
+  /** Teleport to a transform with zeroed velocities (spawn and respawn). */
+  teleport(position: Vector3, rotation: Quaternion): void {
     this.tmp.setAll(0);
     this.body.setLinearVelocity(this.tmp);
     this.body.setAngularVelocity(this.tmp);
     this.body.disablePreStep = false;
-    this.mesh.position.copyFrom(this.startPosition);
+    this.mesh.position.copyFrom(position);
+    // PhysicsBody's constructor initializes rotationQuaternion, but do not
+    // let the rotation silently depend on that side effect.
     if (this.mesh.rotationQuaternion) {
-      this.mesh.rotationQuaternion.copyFrom(this.startRotation);
+      this.mesh.rotationQuaternion.copyFrom(rotation);
+    } else {
+      this.mesh.rotationQuaternion = rotation.clone();
     }
     this.scene.onAfterPhysicsObservable.addOnce(() => {
       this.body.disablePreStep = true;

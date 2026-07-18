@@ -59,11 +59,11 @@
       "properties": {
         "visualModel": {
           "type": "string",
-          "pattern": "^(?!.*\\.\\.)[^\\\\/].*\\.glb$"
+          "pattern": "^(?!.*\\.\\.)(?!.*%)[^\\\\/].*\\.glb$"
         },
         "collisionModel": {
           "type": "string",
-          "pattern": "^(?!.*\\.\\.)[^\\\\/].*\\.glb$"
+          "pattern": "^(?!.*\\.\\.)(?!.*%)[^\\\\/].*\\.glb$"
         },
         "units": {
           "const": "meters"

@@ -8,6 +8,7 @@ import type { SoapInput } from "@soap/physics";
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
   private resetQueued = false;
+  private restartQueued = false;
   readonly input: SoapInput = { steer: 0, throttle: 0, brake: 0 };
 
   attach(target: Window): void {
@@ -15,6 +16,9 @@ export class KeyboardInput {
       this.pressed.add(event.code);
       if (event.code === "KeyR") {
         this.resetQueued = true;
+      }
+      if (event.code === "Enter") {
+        this.restartQueued = true;
       }
     });
     target.addEventListener("keyup", (event) => {
@@ -38,6 +42,12 @@ export class KeyboardInput {
   consumeReset(): boolean {
     const queued = this.resetQueued;
     this.resetQueued = false;
+    return queued;
+  }
+
+  consumeRestart(): boolean {
+    const queued = this.restartQueued;
+    this.restartQueued = false;
     return queued;
   }
 }

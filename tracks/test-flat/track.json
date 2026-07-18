@@ -1,0 +1,49 @@
+{
+  "format": "soaptrack",
+  "formatVersion": "1.0.0",
+  "metadata": {
+    "id": "test-flat",
+    "name": "Test Flat",
+    "author": "SOAP",
+    "description": "Flat development strip with two checkpoints. Not a shipping track."
+  },
+  "scene": {
+    "visualModel": "visual.glb",
+    "collisionModel": "collision.glb",
+    "units": "meters",
+    "upAxis": "Y"
+  },
+  "startGrid": [{ "position": [0, 0.05, 0], "rotation": [0, 0, 0] }],
+  "route": {
+    "closedLoop": false,
+    "centerline": [
+      [0, 0, 0],
+      [0, 0, 12]
+    ],
+    "trackWidth": 4
+  },
+  "checkpoints": [
+    {
+      "id": "cp-1",
+      "position": [0, 0.5, 4],
+      "rotation": [0, 0, 0],
+      "width": 4,
+      "height": 1
+    },
+    {
+      "id": "finish",
+      "position": [0, 0.5, 10],
+      "rotation": [0, 0, 0],
+      "width": 4,
+      "height": 1
+    }
+  ],
+  "respawnPoints": [
+    { "checkpointId": "cp-1", "position": [0, 0.05, 4], "rotation": [0, 0, 0] },
+    {
+      "checkpointId": "finish",
+      "position": [0, 0.05, 10],
+      "rotation": [0, 0, 0]
+    }
+  ]
+}
