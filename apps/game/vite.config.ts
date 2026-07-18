@@ -1,8 +1,11 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  // Track packages live at the repo root and are served/deployed at the
-  // site root, e.g. /test-flat/track.json.
+  // Relative asset URLs: the built site works from any mount path
+  // (site root or a subpath like /soap/).
+  base: "./",
+  // Track packages live at the repo root and are served/deployed
+  // alongside the site, e.g. <mount>/test-flat/track.json.
   publicDir: "../../tracks",
   // The Havok WASM module must not be pre-bundled or its .wasm asset URL breaks in dev.
   optimizeDeps: {

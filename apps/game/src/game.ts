@@ -40,14 +40,18 @@ export interface GameHandles {
   };
 }
 
-/** Track directories are served from the site root (see vite.config.ts). */
+/**
+ * Track directories sit alongside the site (see vite.config.ts). Resolved
+ * relative to the page so the game works from any mount path: served at
+ * /soap/, the test track is /soap/test-flat.
+ */
 function trackBaseUrl(): string {
   const requested =
     new URLSearchParams(window.location.search).get("track") ?? "test-flat";
   if (!/^[a-z0-9][a-z0-9-]*$/.test(requested)) {
     throw new Error(`invalid track id "${requested}"`);
   }
-  return `/${requested}`;
+  return new URL(`./${requested}`, window.location.href).pathname;
 }
 
 /**

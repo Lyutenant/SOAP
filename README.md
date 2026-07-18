@@ -39,6 +39,15 @@ pnpm generate:test-track  # regenerate tracks/test-flat GLBs after layout change
 The game loads `tracks/test-flat/` by default; `?track=<id>` selects another
 directory under `tracks/`.
 
+### Deploying
+
+`pnpm deliver` builds the game and packs a self-contained static site into
+`deliverable/soap-racer-<timestamp>-<commit>/`. The folder contains its own
+`README.md` (step-by-step VPS instructions) and `setup-vps.sh` — copy the
+folder to the VPS and run `sudo ./setup-vps.sh` for a one-shot nginx site on
+port 7700 that answers tailnet sources only (or serve it at `/soap/` behind
+an existing nginx via the included snippet). Keep it behind Tailscale.
+
 ### Testing on iPhone
 
 Run `pnpm dev` (Vite binds all interfaces) and open

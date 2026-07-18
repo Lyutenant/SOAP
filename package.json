@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:e2e": "pnpm --filter @soap/game test:e2e",
     "validate:tracks": "vitest run packages/track-schema/src/tracksDir.test.ts",
-    "generate:test-track": "node scripts/generate-test-track.mjs"
+    "generate:test-track": "node scripts/generate-test-track.mjs",
+    "deliver": "pnpm build && node scripts/make-deliverable.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
