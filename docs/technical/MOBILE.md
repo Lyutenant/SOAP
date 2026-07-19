@@ -19,6 +19,20 @@ iPhone Safari in landscape orientation.
 - prevent accidental page scrolling during gameplay;
 - provide orientation guidance when portrait mode is used.
 
+Platform facts learned on device (2026-07-18):
+
+- iOS Safari cannot be forced into landscape from a web page:
+  `screen.orientation.lock()` is unsupported and the PWA manifest
+  `orientation` member is ignored. Landscape is guided, not enforced; a
+  rotated-canvas fallback (render the scene rotated 90° in portrait) is
+  the only stronger option and is queued as polish.
+- iOS Safari ignores `user-scalable=no` and ignores `touch-action` for
+  pinch zoom specifically; pinch must be blocked by cancelling WebKit's
+  `gesturestart`/`gesturechange` events (see `apps/game/src/preventZoom.ts`).
+  `touch-action: none/manipulation` does suppress double-tap zoom on
+  iOS 13+. A zoomed page with `touch-action: none` offers the player no
+  way to zoom back out, so zoom must be prevented, not tolerated.
+
 ## Audio
 
 - initialize audio only after user interaction;

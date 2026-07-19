@@ -1,5 +1,28 @@
 # Plan 005: Mobile Controls and Device Pass
 
+## Status (2026-07-18)
+
+Implementation complete and Codex-reviewed (two rounds; all findings
+fixed). First real-device session done on the VPS deliverable; results in
+`docs/technical/DEVICE_CHECKLIST.md`. Remaining before this plan moves to
+completed:
+
+- retest zoom on device (pinch and double-tap separately) after the
+  gesture-guard fix in `apps/game/src/preventZoom.ts`;
+- name the reference iPhone and record the `?debug=1` FPS number;
+- finish the unfilled checklist rows.
+
+Follow-ups queued for later plans (not blocking):
+
+- auto-landscape via rotated canvas in portrait (platform cannot lock
+  orientation; see `docs/technical/MOBILE.md`);
+- handling-model exploration from device feedback:
+  `docs/game-design/HANDLING_EXPLORATION.md`;
+- /code-review cleanups: assert touch-e2e respawn via `race().passed`
+  instead of a tuned sleep; extract a shared e2e readiness helper (10
+  duplicated call sites); prune untested zoom-guard listeners
+  (`gestureend`, and `dblclick` pending the double-tap retest).
+
 ## Goal
 
 Make the game playable on the primary target — iPhone Safari in landscape —

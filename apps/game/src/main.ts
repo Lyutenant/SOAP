@@ -1,4 +1,5 @@
 import { createGame } from "./game";
+import { installZoomGuards } from "./preventZoom";
 
 declare global {
   interface Window {
@@ -18,6 +19,8 @@ declare global {
     };
   }
 }
+
+installZoomGuards(document);
 
 if (new URLSearchParams(window.location.search).get("touch") === "1") {
   document.body.classList.add("force-touch");

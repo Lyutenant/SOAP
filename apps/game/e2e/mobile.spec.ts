@@ -14,14 +14,15 @@ test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
   await expect(page.locator("#ctl-left")).toBeVisible();
   const start = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
 
-  // Simultaneous throttle + steer on two pointers.
+  // Simultaneous throttle + steer on two pointers. Short enough that the
+  // soap cannot reach the first checkpoint gate at z = 4.
   await page
     .locator("#ctl-throttle")
     .dispatchEvent("pointerdown", { ...touch, pointerId: 1 });
   await page
     .locator("#ctl-right")
     .dispatchEvent("pointerdown", { ...touch, pointerId: 2, isPrimary: false });
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1000);
   await page
     .locator("#ctl-throttle")
     .dispatchEvent("pointerup", { ...touch, pointerId: 1 });
@@ -36,7 +37,7 @@ test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
   expect(speed).toBeGreaterThan(0.3);
   expect(Math.abs(moved[2] - start[2])).toBeGreaterThan(0.1);
   // Steering curved the path sideways.
-  expect(Math.abs(moved[0] - start[0])).toBeGreaterThan(0.02);
+  expect(Math.abs(moved[0] - start[0])).toBeGreaterThan(0.01);
 
   // Touch respawn returns to the start (no checkpoint passed).
   await page
@@ -104,6 +105,30 @@ test("hiding the page pauses the race timer; returning resumes it", async ({
   // ...but must not replay the hidden period: simulated time may not exceed
   // wall time since resume by more than a small tolerance.
   expect(resumed - stillFrozen).toBeLessThan(wallSeconds + 0.3);
+});
+
+test("pinch and double-tap zoom gestures are cancelled", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
+    timeout: 30_000,
+  });
+  // dispatchEvent returns false when a listener called preventDefault.
+  const results = await page.evaluate(() => ({
+    gestureStart: !document.dispatchEvent(
+      new Event("gesturestart", { cancelable: true }),
+    ),
+    gestureChange: !document.dispatchEvent(
+      new Event("gesturechange", { cancelable: true }),
+    ),
+    doubleClick: !document.dispatchEvent(
+      new MouseEvent("dblclick", { cancelable: true, bubbles: true }),
+    ),
+  }));
+  expect(results).toEqual({
+    gestureStart: true,
+    gestureChange: true,
+    doubleClick: true,
+  });
 });
 
 test("?debug=1 shows the performance overlay", async ({ page }) => {
