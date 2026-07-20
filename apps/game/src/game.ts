@@ -88,9 +88,8 @@ export async function createGame(
     scene,
   );
   camera.minZ = 0.01;
-  camera.attachControl(canvas, true);
-  // Arrow keys belong to driving; without this the camera also orbits on them.
-  camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+  // The chase camera is code-owned: no attachControl, so touches and mouse
+  // gestures (pinch, drag-orbit, wheel) can never move it during driving.
 
   const light = new HemisphericLight("light", new Vector3(0, 1, 0), scene);
   light.intensity = 0.9;
