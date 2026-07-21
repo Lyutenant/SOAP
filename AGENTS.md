@@ -127,16 +127,25 @@ A change is complete only when:
 - documentation is current;
 - no user-supplied executable content was introduced.
 
-## Planned commands
+## Commands
 
-These commands are targets for the initial repository setup:
+All root-level commands:
 
 ```bash
 pnpm install
 pnpm dev
 pnpm lint
+pnpm format
 pnpm typecheck
 pnpm test
 pnpm test:e2e
 pnpm validate:tracks
+pnpm generate:test-track      # regenerate tracks/test-flat GLBs
+pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs
+pnpm deliver                  # pack a deployable static site into deliverable/
 ```
+
+Deployment: `pnpm deliver` writes a self-contained folder to
+`deliverable/soap-racer-<timestamp>-<commit>/` (gitignored). That folder's
+own `README.md` and `setup-vps.sh` are the deployment instructions; see
+also "Deploying" in the repo `README.md`.
