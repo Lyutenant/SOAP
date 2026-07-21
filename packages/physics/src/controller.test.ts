@@ -40,7 +40,7 @@ describe("steering produces torque, never velocity rotation", () => {
     const sim = new SoapSim(cfg);
     sim.velocity.z = 3; // moving straight ahead, facing +Z
     sim.step({ steer: 1, throttle: 0, brake: 0 }, DT);
-    expect(sim.yawRate).toBeGreaterThan(0);
+    expect(sim.yawRate).not.toBe(0);
     // Velocity aligned with heading has no lateral component, so only drag
     // acted on it: direction must be unchanged.
     expect(sim.velocity.x).toBe(0);
@@ -65,14 +65,32 @@ describe("steering produces torque, never velocity rotation", () => {
     const input = { steer: 1, throttle: 0, brake: 0 };
 
     controller.step(state, input, out);
-    const torqueAtRest = out.torque.y;
+    const torqueAtRest = Math.abs(out.torque.y);
 
     state.linearVelocity.z = 4;
     controller.step(state, input, out);
-    const torqueAtSpeed = out.torque.y;
+    const torqueAtSpeed = Math.abs(out.torque.y);
 
     expect(torqueAtSpeed).toBeGreaterThan(0);
     expect(torqueAtSpeed).toBeLessThan(torqueAtRest * 0.6);
+  });
+
+  it("steering right turns the nose right (regression: sign was inverted)", () => {
+    // Right-handed Y-up world: facing +Z, the soap's right side is -X, and
+    // a right turn is a negative (clockwise-from-above) yaw.
+    const right = new SoapSim(cfg);
+    right.velocity.z = 3;
+    right.run({ steer: 1, throttle: 0, brake: 0 }, 0.5, DT);
+    expect(right.yaw).toBeLessThan(0);
+    expect(right.state.forward.x).toBeLessThan(0);
+    expect(right.velocity.x).toBeLessThan(0);
+
+    const left = new SoapSim(cfg);
+    left.velocity.z = 3;
+    left.run({ steer: -1, throttle: 0, brake: 0 }, 0.5, DT);
+    expect(left.yaw).toBeGreaterThan(0);
+    expect(left.state.forward.x).toBeGreaterThan(0);
+    expect(left.velocity.x).toBeGreaterThan(0);
   });
 });
 

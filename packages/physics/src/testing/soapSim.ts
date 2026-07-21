@@ -45,7 +45,8 @@ export class SoapSim {
     dt: number,
     surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
   ): void {
-    // Body axes from yaw and roll (left-handed, Y-up, forward +Z at yaw 0).
+    // Body axes from yaw and roll (right-handed, Y-up, forward +Z at yaw 0,
+    // matching the game scene's glTF convention).
     this.state.forward.x = Math.sin(this.yaw);
     this.state.forward.y = 0;
     this.state.forward.z = Math.cos(this.yaw);

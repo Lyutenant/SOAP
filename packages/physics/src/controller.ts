@@ -131,10 +131,12 @@ export class SoapController {
       (1 + brake * cfg.brakeGripBoost);
     addScaled(out.force, this.lateral, -grip * cfg.mass);
 
-    // Steering: yaw torque only, with authority fading at speed.
+    // Steering: yaw torque only, with authority fading at speed. The world
+    // is right-handed Y-up (glTF), where positive yaw torque turns the nose
+    // left (counterclockwise from above), so steering right is negative.
     if (hasHeading) {
       const authority = 1 / (1 + speed * cfg.steerSpeedFalloff);
-      out.torque.y +=
+      out.torque.y -=
         steer * cfg.steerTorque * surface.steeringMultiplier * authority;
     }
     out.torque.y += -state.angularVelocity.y * cfg.yawDamping;
