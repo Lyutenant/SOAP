@@ -69,7 +69,6 @@ describe("valid manifests", () => {
         description: "A complete manifest",
         recommendedLaps: 3,
       },
-      surfaces: [{ anything: true }],
       hazards: [{ anything: true }],
       bounds: { minY: -2 },
       performance: { budget: "small" },
@@ -191,5 +190,97 @@ describe("gameplay validation", () => {
       { checkpointId: "ghost", position: [0, 0, 0], rotation: [0, 0, 0] },
     ];
     expectInvalid(manifest, "/respawnPoints/0/checkpointId");
+  });
+});
+
+describe("surfaces (format 1.1)", () => {
+  function surfacesManifest(surfaces: unknown): TrackManifest {
+    return {
+      ...minimalManifest(),
+      formatVersion: "1.1.0",
+      surfaces,
+    } as TrackManifest;
+  }
+
+  it("accepts a minimal surface (id and meshes only)", () => {
+    const result = validateTrackManifest(
+      surfacesManifest([{ id: "wet-porcelain", meshes: ["basin-floor"] }]),
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.manifest.surfaces?.[0]?.id).toBe("wet-porcelain");
+    }
+  });
+
+  it("accepts a complete surface with all handling fields", () => {
+    const result = validateTrackManifest(
+      surfacesManifest([
+        {
+          id: "toothpaste",
+          meshes: ["boost-stripe-1", "boost-stripe-2"],
+          friction: 0.02,
+          lateralGripMultiplier: 0.5,
+          forwardDragMultiplier: 0.9,
+          steeringMultiplier: 0.8,
+          boostMultiplier: 1.5,
+        },
+      ]),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects surfaces declared under format 1.0", () => {
+    const manifest = {
+      ...minimalManifest(),
+      surfaces: [{ id: "wet", meshes: ["floor"] }],
+    };
+    expectInvalid(manifest, "/surfaces");
+  });
+
+  it("rejects unknown surface fields", () => {
+    expectInvalid(
+      surfacesManifest([{ id: "wet", meshes: ["floor"], script: "evil.js" }]),
+      "/surfaces/0",
+    );
+  });
+
+  it("rejects an empty meshes array", () => {
+    expectInvalid(
+      surfacesManifest([{ id: "wet", meshes: [] }]),
+      "/surfaces/0/meshes",
+    );
+  });
+
+  it("rejects out-of-range multipliers", () => {
+    expectInvalid(
+      surfacesManifest([{ id: "wet", meshes: ["floor"], boostMultiplier: 11 }]),
+      "/surfaces/0/boostMultiplier",
+    );
+    expectInvalid(
+      surfacesManifest([
+        { id: "wet", meshes: ["floor"], lateralGripMultiplier: -0.1 },
+      ]),
+      "/surfaces/0/lateralGripMultiplier",
+    );
+  });
+
+  it("rejects duplicate surface ids", () => {
+    expectInvalid(
+      surfacesManifest([
+        { id: "wet", meshes: ["floor-1"] },
+        { id: "wet", meshes: ["floor-2"] },
+      ]),
+      "/surfaces/1/id",
+    );
+  });
+
+  it("rejects a mesh claimed by two surfaces", () => {
+    expectInvalid(
+      surfacesManifest([
+        { id: "wet", meshes: ["floor"] },
+        { id: "toothpaste", meshes: ["floor"] },
+      ]),
+      "/surfaces/1/meshes/0",
+    );
   });
 });

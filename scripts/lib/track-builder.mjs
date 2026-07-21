@@ -1,0 +1,248 @@
+/**
+ * Shared deterministic GLB builder for track generator scripts. Builds
+ * visual (with PBR materials) and collision (bare) GLBs from one parts
+ * list, keeping the two-model split of docs/technical/ASSET_PIPELINE.md.
+ *
+ * A part is:
+ *   { name, kind: "box" | "wedge", size: [w, h, d], center: [x, y, z],
+ *     rotationDeg?: [x, y, z],   // Euler degrees, YXZ order (TRACK_FORMAT.md)
+ *     color: [r, g, b],
+ *     visualOnly?: boolean }     // decor: excluded from collision.glb
+ */
+import { Document, NodeIO } from "@gltf-transform/core";
+
+// One box = 24 vertices (4 per face) so normals stay flat.
+export function boxGeometry(w, h, d) {
+  const x = w / 2;
+  const y = h / 2;
+  const z = d / 2;
+  const faces = [
+    {
+      n: [0, 0, 1],
+      corners: [
+        [-x, -y, z],
+        [x, -y, z],
+        [x, y, z],
+        [-x, y, z],
+      ],
+    },
+    {
+      n: [0, 0, -1],
+      corners: [
+        [x, -y, -z],
+        [-x, -y, -z],
+        [-x, y, -z],
+        [x, y, -z],
+      ],
+    },
+    {
+      n: [0, 1, 0],
+      corners: [
+        [-x, y, z],
+        [x, y, z],
+        [x, y, -z],
+        [-x, y, -z],
+      ],
+    },
+    {
+      n: [0, -1, 0],
+      corners: [
+        [-x, -y, -z],
+        [x, -y, -z],
+        [x, -y, z],
+        [-x, -y, z],
+      ],
+    },
+    {
+      n: [1, 0, 0],
+      corners: [
+        [x, -y, z],
+        [x, -y, -z],
+        [x, y, -z],
+        [x, y, z],
+      ],
+    },
+    {
+      n: [-1, 0, 0],
+      corners: [
+        [-x, -y, -z],
+        [-x, -y, z],
+        [-x, y, z],
+        [-x, y, -z],
+      ],
+    },
+  ];
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  faces.forEach((face, f) => {
+    for (const corner of face.corners) {
+      positions.push(...corner);
+      normals.push(...face.n);
+    }
+    const base = f * 4;
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    indices: new Uint16Array(indices),
+  };
+}
+
+/**
+ * Triangular prism filling the (w, h, d) bounding box: full-height back
+ * face at +z, sloped top from the front-bottom edge (-z, -y) to the
+ * back-top edge (+z, +y). Yaw the node to point the rise where needed.
+ */
+export function wedgeGeometry(w, h, d) {
+  const x = w / 2;
+  const y = h / 2;
+  const z = d / 2;
+  const slopeLength = Math.hypot(h, d);
+  const slopeNormal = [0, d / slopeLength, -h / slopeLength];
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  const quad = (corners, n) => {
+    const base = positions.length / 3;
+    for (const corner of corners) {
+      positions.push(...corner);
+      normals.push(...n);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const tri = (corners, n) => {
+    const base = positions.length / 3;
+    for (const corner of corners) {
+      positions.push(...corner);
+      normals.push(...n);
+    }
+    indices.push(base, base + 1, base + 2);
+  };
+  // bottom
+  quad(
+    [
+      [-x, -y, -z],
+      [x, -y, -z],
+      [x, -y, z],
+      [-x, -y, z],
+    ],
+    [0, -1, 0],
+  );
+  // full-height back face
+  quad(
+    [
+      [-x, -y, z],
+      [x, -y, z],
+      [x, y, z],
+      [-x, y, z],
+    ],
+    [0, 0, 1],
+  );
+  // sloped top
+  quad(
+    [
+      [-x, -y, -z],
+      [-x, y, z],
+      [x, y, z],
+      [x, -y, -z],
+    ],
+    slopeNormal,
+  );
+  // triangular sides
+  tri(
+    [
+      [x, -y, z],
+      [x, -y, -z],
+      [x, y, z],
+    ],
+    [1, 0, 0],
+  );
+  tri(
+    [
+      [-x, -y, -z],
+      [-x, -y, z],
+      [-x, y, z],
+    ],
+    [-1, 0, 0],
+  );
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    indices: new Uint16Array(indices),
+  };
+}
+
+/** Euler degrees [x, y, z], applied yaw(Y) → pitch(X) → roll(Z), to a glTF quaternion. */
+export function eulerYXZToQuaternion([xDeg, yDeg, zDeg]) {
+  const half = (deg) => (deg * Math.PI) / 360;
+  const qy = [0, Math.sin(half(yDeg)), 0, Math.cos(half(yDeg))];
+  const qx = [Math.sin(half(xDeg)), 0, 0, Math.cos(half(xDeg))];
+  const qz = [0, 0, Math.sin(half(zDeg)), Math.cos(half(zDeg))];
+  const mul = ([ax, ay, az, aw], [bx, by, bz, bw]) => [
+    aw * bx + bw * ax + ay * bz - az * by,
+    aw * by + bw * ay + az * bx - ax * bz,
+    aw * bz + bw * az + ax * by - ay * bx,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+  return mul(mul(qy, qx), qz);
+}
+
+const IDENTITY = [0, 0, 0];
+
+function isIdentity(rotationDeg) {
+  return rotationDeg.every((v) => v === 0);
+}
+
+/** Build one GLB from the parts list. Deterministic. */
+export async function buildGlb(parts, { withMaterials }) {
+  const doc = new Document();
+  const scene = doc.createScene("scene");
+  doc.getRoot().setDefaultScene(scene);
+  const buffer = doc.createBuffer();
+  for (const part of parts) {
+    if (!withMaterials && part.visualOnly === true) {
+      continue;
+    }
+    const { name, size, center, color } = part;
+    const rotationDeg = part.rotationDeg ?? IDENTITY;
+    const geometry =
+      part.kind === "wedge" ? wedgeGeometry(...size) : boxGeometry(...size);
+    const position = doc
+      .createAccessor()
+      .setType("VEC3")
+      .setArray(geometry.positions)
+      .setBuffer(buffer);
+    const normal = doc
+      .createAccessor()
+      .setType("VEC3")
+      .setArray(geometry.normals)
+      .setBuffer(buffer);
+    const indices = doc
+      .createAccessor()
+      .setType("SCALAR")
+      .setArray(geometry.indices)
+      .setBuffer(buffer);
+    const primitive = doc
+      .createPrimitive()
+      .setAttribute("POSITION", position)
+      .setAttribute("NORMAL", normal)
+      .setIndices(indices);
+    if (withMaterials) {
+      const material = doc
+        .createMaterial(`${name}-mat`)
+        .setBaseColorFactor([...color, 1])
+        .setMetallicFactor(0)
+        .setRoughnessFactor(1);
+      primitive.setMaterial(material);
+    }
+    const mesh = doc.createMesh(name).addPrimitive(primitive);
+    const node = doc.createNode(name).setMesh(mesh).setTranslation(center);
+    if (!isIdentity(rotationDeg)) {
+      node.setRotation(eulerYXZToQuaternion(rotationDeg));
+    }
+    scene.addChild(node);
+  }
+  return new NodeIO().writeBinary(doc);
+}

@@ -1,5 +1,6 @@
 import { clamp } from "@soap/shared";
 import type { SoapControllerConfig } from "./config";
+import { NEUTRAL_SURFACE_MODIFIER, type SurfaceModifier } from "./surface";
 import type { MutableVec3 } from "./vec3";
 import { addScaled, copy, dot, length, set, vec3 } from "./vec3";
 
@@ -60,7 +61,12 @@ export class SoapController {
 
   constructor(readonly config: SoapControllerConfig) {}
 
-  step(state: SoapBodyState, input: SoapInput, out: SoapForces): void {
+  step(
+    state: SoapBodyState,
+    input: SoapInput,
+    out: SoapForces,
+    surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
+  ): void {
     const cfg = this.config;
     const steer = clamp(input.steer, -1, 1);
     const throttle = clamp(input.throttle, 0, 1);
@@ -87,16 +93,19 @@ export class SoapController {
     }
 
     if (hasHeading) {
-      // Propulsion, fading linearly to zero at the speed cap.
-      const capFactor = clamp(
-        1 - Math.max(forwardSpeed, 0) / cfg.maxForwardSpeed,
-        0,
-        1,
-      );
+      // Propulsion, fading linearly to zero at the speed cap. Boost raises
+      // both thrust and the cap; leaving a boost surface restores the cap,
+      // so excess speed bleeds off through drag rather than a hard clamp.
+      // A zero boost (dead surface) is zero propulsion, never 0/0 NaN.
+      const boostedCap = cfg.maxForwardSpeed * surface.boostMultiplier;
+      const capFactor =
+        boostedCap > 0
+          ? clamp(1 - Math.max(forwardSpeed, 0) / boostedCap, 0, 1)
+          : 0;
       addScaled(
         out.force,
         this.headingH,
-        throttle * cfg.propulsionForce * capFactor,
+        throttle * cfg.propulsionForce * surface.boostMultiplier * capFactor,
       );
 
       // Brake drag against the forward velocity component.
@@ -108,19 +117,25 @@ export class SoapController {
     }
 
     // Baseline drag on all horizontal motion.
-    addScaled(out.force, this.velocityH, -cfg.forwardDrag * cfg.mass);
+    addScaled(
+      out.force,
+      this.velocityH,
+      -cfg.forwardDrag * surface.forwardDragMultiplier * cfg.mass,
+    );
 
     // Lateral grip: gradual damping of sideways velocity, weaker at speed,
     // stronger under brake. This is what makes drift controllable.
     const grip =
-      (cfg.baseLateralGrip / (1 + speed * cfg.gripSpeedFalloff)) *
+      ((cfg.baseLateralGrip * surface.lateralGripMultiplier) /
+        (1 + speed * cfg.gripSpeedFalloff)) *
       (1 + brake * cfg.brakeGripBoost);
     addScaled(out.force, this.lateral, -grip * cfg.mass);
 
     // Steering: yaw torque only, with authority fading at speed.
     if (hasHeading) {
       const authority = 1 / (1 + speed * cfg.steerSpeedFalloff);
-      out.torque.y += steer * cfg.steerTorque * authority;
+      out.torque.y +=
+        steer * cfg.steerTorque * surface.steeringMultiplier * authority;
     }
     out.torque.y += -state.angularVelocity.y * cfg.yawDamping;
 

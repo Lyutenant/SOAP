@@ -46,6 +46,23 @@ export interface TrackRespawnPoint {
   rotation: Vec3Tuple;
 }
 
+/**
+ * A handling surface, defined in format 1.1: named collision meshes mapped
+ * to physics-material friction and per-step handling multipliers. See
+ * docs/game-design/SURFACES_AND_HAZARDS.md and docs/technical/TRACK_FORMAT.md.
+ */
+export interface TrackSurface {
+  id: string;
+  /** Node names in the collision model this surface applies to. */
+  meshes: string[];
+  /** Physics-material friction, replacing the loader default for these meshes. */
+  friction?: number;
+  lateralGripMultiplier?: number;
+  forwardDragMultiplier?: number;
+  steeringMultiplier?: number;
+  boostMultiplier?: number;
+}
+
 export interface TrackManifest {
   format: "soaptrack";
   formatVersion: string;
@@ -55,8 +72,9 @@ export interface TrackManifest {
   route: TrackRoute;
   checkpoints: TrackCheckpoint[];
   respawnPoints: TrackRespawnPoint[];
-  /** Reserved in format 1.0; validated structurally but never interpreted. */
-  surfaces?: unknown[];
+  /** Defined in format 1.1; requires formatVersion minor >= 1 to declare. */
+  surfaces?: TrackSurface[];
+  /** Reserved; validated structurally but never interpreted. */
   hazards?: unknown[];
   bounds?: unknown;
   performance?: unknown;

@@ -5,12 +5,18 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
-import type { SoapControllerConfig, SoapInput } from "@soap/physics";
+import type {
+  SoapControllerConfig,
+  SoapInput,
+  SurfaceModifier,
+} from "@soap/physics";
 import {
+  NEUTRAL_SURFACE_MODIFIER,
   SoapController,
   createSoapBodyState,
   createSoapForces,
 } from "@soap/physics";
+import { SOAP_FILTER_GROUP } from "./collisionGroups";
 
 /**
  * Binds the engine-agnostic SoapController to a Havok rigid body.
@@ -42,13 +48,18 @@ export class SoapRig {
     );
     // Handling comes from the controller, not contact friction.
     shape.material = { friction: 0.05, restitution: 0.1 };
+    // Membership lets the surface raycast (started inside the soap) skip it.
+    shape.filterMembershipMask = SOAP_FILTER_GROUP;
     this.body = new PhysicsBody(mesh, PhysicsMotionType.DYNAMIC, false, scene);
     this.body.shape = shape;
     this.body.setMassProperties({ mass: config.mass });
   }
 
   /** Read body state, run the controller, and apply its force and torque. */
-  applyStep(input: SoapInput): void {
+  applyStep(
+    input: SoapInput,
+    surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
+  ): void {
     this.mesh.getDirectionToRef(Axis.Z, this.tmp);
     this.state.forward.x = this.tmp.x;
     this.state.forward.y = this.tmp.y;
@@ -69,7 +80,7 @@ export class SoapRig {
     this.state.angularVelocity.y = this.tmp.y;
     this.state.angularVelocity.z = this.tmp.z;
 
-    this.controller.step(this.state, input, this.forces);
+    this.controller.step(this.state, input, this.forces, surface);
 
     this.tmpForce.set(
       this.forces.force.x,

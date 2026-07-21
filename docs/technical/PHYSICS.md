@@ -60,14 +60,15 @@ Lateral correction is applied gradually. Velocity is never rotated directly in r
 
 Physics material friction alone is insufficient.
 
-Each surface may modify:
+Surfaces are declared in the track manifest (format 1.1) as named collision meshes with handling data. At runtime:
 
-- overall drag;
-- lateral grip;
-- steering authority;
-- acceleration;
-- braking;
-- visual and audio feedback.
+- static physics-material friction per mesh is applied once at load;
+- a `SurfaceModifier` (lateral grip, forward drag, steering, boost multipliers) is resolved each fixed step by `SurfaceTracker` — one downward raycast from the soap center with a preallocated result — and passed into `SoapController.step`. The neutral modifier is behaviorally identical to no surface;
+- boost scales propulsion force and the forward speed cap; there are no impulses, so leaving a boost surface decays speed through drag.
+
+Collision filter membership (`apps/game/src/collisionGroups.ts`) exists only so the raycast can ignore the soap's own body; every group still collides with every other group.
+
+Visual and audio surface feedback is future work.
 
 ## Collision geometry
 

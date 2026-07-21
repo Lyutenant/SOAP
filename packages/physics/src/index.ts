@@ -11,6 +11,8 @@ export type { MutableVec3 } from "./vec3";
 export { vec3, set, copy, addScaled, scale, dot, length } from "./vec3";
 export type { SoapControllerConfig } from "./config";
 export { DEFAULT_SOAP_CONTROLLER_CONFIG } from "./config";
+export type { SurfaceModifier } from "./surface";
+export { NEUTRAL_SURFACE_MODIFIER } from "./surface";
 export type { SoapInput, SoapBodyState, SoapForces } from "./controller";
 export {
   SoapController,

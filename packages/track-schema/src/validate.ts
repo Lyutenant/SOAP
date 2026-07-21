@@ -91,6 +91,40 @@ function gameplayErrors(manifest: TrackManifest): TrackValidationError[] {
     }
   });
 
+  if (manifest.surfaces !== undefined) {
+    // Surfaces were reserved until format 1.1 defined their structure.
+    if (versionMatch !== null && Number(versionMatch[2]) < 1) {
+      errors.push({
+        path: "/surfaces",
+        message: `surfaces require format version 1.1 or later, got "${manifest.formatVersion}"`,
+      });
+    }
+
+    const surfaceIds = new Set<string>();
+    const claimedMeshes = new Map<string, string>();
+    manifest.surfaces.forEach((surface, index) => {
+      if (surfaceIds.has(surface.id)) {
+        errors.push({
+          path: `/surfaces/${index}/id`,
+          message: `duplicate surface id "${surface.id}"`,
+        });
+      }
+      surfaceIds.add(surface.id);
+
+      surface.meshes.forEach((mesh, meshIndex) => {
+        const owner = claimedMeshes.get(mesh);
+        if (owner !== undefined) {
+          errors.push({
+            path: `/surfaces/${index}/meshes/${meshIndex}`,
+            message: `mesh "${mesh}" is already claimed by surface "${owner}"`,
+          });
+        } else {
+          claimedMeshes.set(mesh, surface.id);
+        }
+      });
+    });
+  }
+
   return errors;
 }
 

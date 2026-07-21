@@ -5,6 +5,7 @@ import {
   createSoapForces,
 } from "../controller";
 import type { SoapInput } from "../controller";
+import { NEUTRAL_SURFACE_MODIFIER, type SurfaceModifier } from "../surface";
 import { vec3 } from "../vec3";
 
 /**
@@ -39,7 +40,11 @@ export class SoapSim {
     this.rollInertia = (config.mass * (width * width + height * height)) / 12;
   }
 
-  step(input: SoapInput, dt: number): void {
+  step(
+    input: SoapInput,
+    dt: number,
+    surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
+  ): void {
     // Body axes from yaw and roll (left-handed, Y-up, forward +Z at yaw 0).
     this.state.forward.x = Math.sin(this.yaw);
     this.state.forward.y = 0;
@@ -54,7 +59,7 @@ export class SoapSim {
     this.state.angularVelocity.y = this.yawRate;
     this.state.angularVelocity.z = this.rollRate;
 
-    this.controller.step(this.state, input, this.forces);
+    this.controller.step(this.state, input, this.forces, surface);
 
     this.velocity.x += (this.forces.force.x / this.config.mass) * dt;
     this.velocity.z += (this.forces.force.z / this.config.mass) * dt;
@@ -66,10 +71,15 @@ export class SoapSim {
     this.roll += this.rollRate * dt;
   }
 
-  run(input: SoapInput, seconds: number, dt: number): void {
+  run(
+    input: SoapInput,
+    seconds: number,
+    dt: number,
+    surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
+  ): void {
     const steps = Math.round(seconds / dt);
     for (let i = 0; i < steps; i++) {
-      this.step(input, dt);
+      this.step(input, dt, surface);
     }
   }
 

@@ -23,6 +23,7 @@ import { SoapRig } from "./soap";
 import { loadTrack } from "./track/loader";
 import { RaceState } from "./track/race";
 import { loadBestTime, recordTime } from "./track/storage";
+import { SurfaceTracker } from "./track/surfaces";
 
 /** Placeholder soap dimensions in meters. See docs/game-design/TRACKS_AND_ENVIRONMENTS.md. */
 const SOAP_SIZE = { width: 0.05, height: 0.025, depth: 0.08 };
@@ -31,6 +32,8 @@ export interface GameHandles {
   engine: Engine;
   horizontalSpeed(): number;
   position(): [number, number, number];
+  /** Id of the declared surface under the soap, or null. */
+  surface(): string | null;
   race(): {
     passed: number;
     total: number;
@@ -95,7 +98,8 @@ export async function createGame(
   light.intensity = 0.9;
 
   const havok = await HavokPhysics();
-  scene.enablePhysics(new Vector3(...GRAVITY), new HavokPlugin(true, havok));
+  const physicsPlugin = new HavokPlugin(true, havok);
+  scene.enablePhysics(new Vector3(...GRAVITY), physicsPlugin);
 
   const track = await loadTrack(trackBaseUrl(), scene);
   const race = new RaceState(track.manifest);
@@ -115,6 +119,8 @@ export async function createGame(
   const spawn = race.respawnTarget();
   rig.teleport(spawn.position, spawn.rotation);
 
+  const surfaces = new SurfaceTracker(physicsPlugin, track.surfaceBodies);
+
   const input = new PlayerInput();
   input.attachKeyboard(window);
   input.attachTouchControls(document);
@@ -131,7 +137,8 @@ export async function createGame(
       const target = race.respawnTarget();
       rig.teleport(target.position, target.rotation);
     }
-    rig.applyStep(frameInput);
+    surfaces.update(soap.position);
+    rig.applyStep(frameInput, surfaces.modifier);
     race.update(soap.position, frameInput.throttle > 0, PHYSICS_STEP_SECONDS);
     if (race.finished && race.finishSeconds !== null && !finishRecorded) {
       finishRecorded = true;
@@ -184,6 +191,7 @@ export async function createGame(
     engine,
     horizontalSpeed: () => rig.horizontalSpeed(),
     position: () => [soap.position.x, soap.position.y, soap.position.z],
+    surface: () => surfaces.surfaceId(),
     race: () => ({
       passed: race.passedCount,
       total: race.totalCount,

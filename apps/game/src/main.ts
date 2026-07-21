@@ -9,6 +9,7 @@ declare global {
     __SOAP_DEBUG__?: {
       horizontalSpeed(): number;
       position(): [number, number, number];
+      surface(): string | null;
       race(): {
         passed: number;
         total: number;
@@ -46,6 +47,7 @@ createGame(canvas, hudElement)
     window.__SOAP_DEBUG__ = {
       horizontalSpeed: game.horizontalSpeed,
       position: game.position,
+      surface: game.surface,
       race: game.race,
     };
     window.__SOAP_READY__ = true;

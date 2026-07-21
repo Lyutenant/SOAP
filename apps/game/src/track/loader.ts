@@ -5,12 +5,13 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeMesh } from "@babylonjs/core/Physics/v2/physicsShape";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
-import type { TrackManifest } from "@soap/track-schema";
+import type { TrackManifest, TrackSurface } from "@soap/track-schema";
 import {
   formatValidationErrors,
   isSafeAssetPath,
   validateTrackManifest,
 } from "@soap/track-schema";
+import { TRACK_FILTER_GROUP } from "../collisionGroups";
 
 /** A track failed to fetch, validate, or instantiate. Nothing was executed. */
 export class TrackLoadError extends Error {
@@ -19,6 +20,8 @@ export class TrackLoadError extends Error {
 
 export interface LoadedTrack {
   manifest: TrackManifest;
+  /** Collision bodies of meshes claimed by a declared surface. */
+  surfaceBodies: ReadonlyMap<PhysicsBody, TrackSurface>;
 }
 
 let loadersRegistered = false;
@@ -99,8 +102,32 @@ export async function loadTrack(
       `failed to load collision model: ${String(error)}`,
     );
   }
+  // Surface entries reference collision meshes by name; resolve before
+  // mutating the scene so a bad reference fails the whole load.
+  const surfaceByMesh = new Map<string, TrackSurface>();
+  for (const surface of manifest.surfaces ?? []) {
+    for (const meshName of surface.meshes) {
+      surfaceByMesh.set(meshName, surface);
+    }
+  }
+  const collisionMeshNames = new Set(
+    collision.meshes
+      .filter((mesh) => mesh.getTotalVertices() > 0)
+      .map((mesh) => mesh.name),
+  );
+  for (const meshName of surfaceByMesh.keys()) {
+    if (!collisionMeshNames.has(meshName)) {
+      visual.dispose();
+      collision.dispose();
+      throw new TrackLoadError(
+        `surface mesh "${meshName}" not found in collision model`,
+      );
+    }
+  }
+
   visual.addAllToScene();
   collision.addAllToScene();
+  const surfaceBodies = new Map<PhysicsBody, TrackSurface>();
   for (const mesh of collision.meshes) {
     mesh.isVisible = false;
     if (mesh.getTotalVertices() === 0) {
@@ -108,8 +135,17 @@ export async function loadTrack(
     }
     const body = new PhysicsBody(mesh, PhysicsMotionType.STATIC, false, scene);
     body.shape = new PhysicsShapeMesh(mesh as Mesh, scene);
-    body.shape.material = { friction: 0.05, restitution: 0.1 };
+    const surface = surfaceByMesh.get(mesh.name);
+    body.shape.material = {
+      friction: surface?.friction ?? 0.05,
+      restitution: 0.1,
+    };
+    // Membership lets the surface raycast target track geometry only.
+    body.shape.filterMembershipMask = TRACK_FILTER_GROUP;
+    if (surface !== undefined) {
+      surfaceBodies.set(body, surface);
+    }
   }
 
-  return { manifest };
+  return { manifest, surfaceBodies };
 }

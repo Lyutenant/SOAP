@@ -37,7 +37,20 @@ user-generated content.
 - bounds;
 - performance metadata.
 
-In format version 1.0, `surfaces`, `hazards`, `bounds`, and `performance` are reserved sections: the schema accepts them but does not yet constrain their contents, and loaders must not interpret them until a minor version defines their structure.
+In format version 1.0, `surfaces`, `hazards`, `bounds`, and `performance` were reserved sections. Format 1.1 defines `surfaces`; `hazards`, `bounds`, and `performance` remain reserved: the schema accepts them but does not constrain their contents, and loaders must not interpret them until a minor version defines their structure.
+
+## Surfaces (format 1.1)
+
+A surface maps named collision-model meshes to handling data. The geometry itself is the source of truth for where a surface applies; there are no separate region volumes.
+
+Each entry contains:
+
+- `id` — unique slug;
+- `meshes` — node names in the collision model (each name may belong to at most one surface, must exist in the GLB, and must contain exactly one primitive — engines load multi-primitive nodes as split meshes, and collision models carry no materials so extra primitives have no purpose; `pnpm validate:tracks` checks all of this);
+- `friction` — optional physics-material friction, replacing the loader default (0.05) for those meshes;
+- `lateralGripMultiplier`, `forwardDragMultiplier`, `steeringMultiplier`, `boostMultiplier` — optional per-step handling multipliers, default 1 (see `docs/technical/PHYSICS.md`).
+
+Declaring `surfaces` requires `formatVersion` 1.1 or later; 1.0 manifests without the section remain valid unchanged.
 
 ## Conventions
 

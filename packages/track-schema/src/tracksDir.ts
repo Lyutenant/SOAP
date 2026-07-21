@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { NodeIO } from "@gltf-transform/core";
 import { formatValidationErrors, validateTrackManifest } from "./validate";
 
 /**
@@ -12,7 +13,49 @@ export interface TrackDirReport {
   message: string;
 }
 
-export function validateTracksDirectory(tracksRoot: string): TrackDirReport[] {
+/**
+ * Problems with the manifest's surface mesh references, one message per
+ * offending name. Mirrors the runtime loader: only nodes with actual mesh
+ * geometry get a physics body, so a transform-only node does not count.
+ * Multi-primitive nodes are rejected because Babylon loads them as split
+ * meshes named `<node>_primitiveN`, which the loader would not match
+ * (see docs/technical/TRACK_FORMAT.md).
+ */
+async function surfaceMeshErrors(
+  collisionPath: string,
+  meshNames: string[],
+): Promise<string[]> {
+  const document = await new NodeIO().readBinary(
+    new Uint8Array(readFileSync(collisionPath)),
+  );
+  const primitiveCounts = new Map<string, number>();
+  for (const node of document.getRoot().listNodes()) {
+    const primitives = node.getMesh()?.listPrimitives() ?? [];
+    if (
+      primitives.some(
+        (primitive) => primitive.getAttribute("POSITION") !== null,
+      )
+    ) {
+      primitiveCounts.set(node.getName(), primitives.length);
+    }
+  }
+  const errors: string[] = [];
+  for (const name of meshNames) {
+    const count = primitiveCounts.get(name);
+    if (count === undefined) {
+      errors.push(`surface mesh "${name}" missing from collision model`);
+    } else if (count > 1) {
+      errors.push(
+        `surface mesh "${name}" has ${count} primitives; surface collision nodes must have exactly one`,
+      );
+    }
+  }
+  return errors;
+}
+
+export async function validateTracksDirectory(
+  tracksRoot: string,
+): Promise<TrackDirReport[]> {
   if (!existsSync(tracksRoot)) {
     return [];
   }
@@ -53,14 +96,38 @@ export function validateTracksDirectory(tracksRoot: string): TrackDirReport[] {
     ]
       .filter((asset) => !existsSync(join(trackDir, asset)))
       .join(", ");
+    if (missingAssets !== "") {
+      reports.push({
+        trackDir,
+        ok: false,
+        message: `missing assets: ${missingAssets}`,
+      });
+      continue;
+    }
+    const declaredMeshes = (result.manifest.surfaces ?? []).flatMap(
+      (surface) => surface.meshes,
+    );
+    let surfaceErrors: string[] = [];
+    if (declaredMeshes.length > 0) {
+      try {
+        surfaceErrors = await surfaceMeshErrors(
+          join(trackDir, result.manifest.scene.collisionModel),
+          declaredMeshes,
+        );
+      } catch (error) {
+        // A malformed GLB must fail this track's report, never abort the
+        // scan: other tracks' reports still matter for untrusted packages.
+        surfaceErrors = [`could not read collision model: ${String(error)}`];
+      }
+    }
     reports.push(
-      missingAssets === ""
+      surfaceErrors.length === 0
         ? {
             trackDir,
             ok: true,
             message: `ok (${result.manifest.metadata.name})`,
           }
-        : { trackDir, ok: false, message: `missing assets: ${missingAssets}` },
+        : { trackDir, ok: false, message: surfaceErrors.join("; ") },
     );
   }
   return reports;
