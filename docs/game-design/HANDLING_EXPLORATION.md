@@ -51,3 +51,33 @@ forces-only, typed config all stay). A/B both models on the reference
 iPhone; decide by feel. Only then update `SOAP_HANDLING.md`,
 `CORE_GAMEPLAY.md`, and the track format — each via the normal approval
 workflow. None of the ideas above are final.
+
+## Prototype (plan 008, 2026-07-25)
+
+Implemented behind `?model=b` on every track; the default game is
+untouched (pinned-trajectory regression test). How the prototype maps
+the ideas:
+
+- `ConsumableSoapController` in `packages/physics`: no self-propulsion;
+  left/right analog brakes reinterpret the existing steer axis (A/D,
+  touch steer zones), both-brakes on the brake input; differential
+  braking yaws toward the braked side with authority growing from zero
+  with speed.
+- Momentum sources: start launch (`launchSpeed`, queued through the
+  rig so teleport's prestep window cannot clobber it), gravity, and
+  existing boost surfaces read as acceleration pads — no format change.
+- Wear: brake grinding plus rolling contact, scaled by the surface's
+  lateral grip (wet wears slower than dry). HUD shows `Soap N%`; the
+  mesh shrinks visually (cbrt of mass, floored at 0.35); the collider
+  is constant. Zero mass respawns at the last checkpoint with 35% bar
+  and launch speed — the stranding answer under test.
+- Dev pickups (gold tori, hardcoded per track in game code, not
+  format): restore 25%, clamp at full, reset on restart.
+
+Tuning constants: `DEFAULT_CONSUMABLE_SOAP_CONFIG` in
+`packages/physics/src/consumable.ts` and the `MODEL_B_*` constants in
+`apps/game/src/game.ts`.
+
+### A/B verdict (owner, on the reference iPhone)
+
+Pending.

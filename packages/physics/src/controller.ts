@@ -43,6 +43,19 @@ export function createSoapForces(): SoapForces {
   return { force: vec3(), torque: vec3() };
 }
 
+/**
+ * The per-fixed-step contract shared by every handling model, so the
+ * rig and the test integrator can drive any of them interchangeably.
+ */
+export interface SoapStepper {
+  step(
+    state: SoapBodyState,
+    input: SoapInput,
+    out: SoapForces,
+    surface?: Readonly<SurfaceModifier>,
+  ): void;
+}
+
 /** Below this horizontal-heading magnitude the soap is on its side or end; propulsion and steering cut out. */
 const MIN_HEADING_LENGTH = 1e-3;
 

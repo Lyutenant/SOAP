@@ -4,7 +4,7 @@ import {
   createSoapBodyState,
   createSoapForces,
 } from "../controller";
-import type { SoapInput } from "../controller";
+import type { SoapInput, SoapStepper } from "../controller";
 import { NEUTRAL_SURFACE_MODIFIER, type SurfaceModifier } from "../surface";
 import { vec3 } from "../vec3";
 
@@ -25,16 +25,18 @@ export class SoapSim {
 
   readonly state = createSoapBodyState();
   readonly forces = createSoapForces();
-  readonly controller: SoapController;
+  readonly controller: SoapStepper;
   /** Yaw inertia of the soap box, kg·m^2. */
   readonly yawInertia: number;
   readonly rollInertia: number;
 
   constructor(
+    /** Source of body mass for integration; also configures the default controller. */
     readonly config: SoapControllerConfig,
     soapSize = { width: 0.05, height: 0.025, depth: 0.08 },
+    controller?: SoapStepper,
   ) {
-    this.controller = new SoapController(config);
+    this.controller = controller ?? new SoapController(config);
     const { width, height, depth } = soapSize;
     this.yawInertia = (config.mass * (width * width + depth * depth)) / 12;
     this.rollInertia = (config.mass * (width * width + height * height)) / 12;

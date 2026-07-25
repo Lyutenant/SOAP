@@ -57,6 +57,17 @@ Office-01 (`?track=office-01`), added with Plan 007:
 | Hairpin around the pen is driftable at speed                     | PASS 2026-07-25              |
 | Layout/feel sign-off (owner)                                     | SIGNED OFF 2026-07-25 — MacBook desktop pass (120 FPS) and iPhone 17 Pro device pass (60 FPS), no tuning round needed |
 
+Model B A/B prototype (`?model=b`, any track), added with Plan 008:
+
+| Check                                                             | Result (date, device, notes) |
+| ----------------------------------------------------------------- | ---------------------------- |
+| Launch carries the soap; no-throttle momentum flow reads well     |                              |
+| Differential braking steers; A/D and touch zones feel right       |                              |
+| Wear reads: HUD %, shrinking bar, wet-vs-dry drain difference     |                              |
+| Boost surfaces work as pads; dev pickups restore visibly          |                              |
+| Zero-mass respawn: stranding recovery feels fair                  |                              |
+| A/B verdict vs Model A (owner): keep / reject / iterate           |                              |
+
 Handling feel from the first session: the current drift model reads
 correctly ("fits the physics of a soap"), but the owner is considering a
 different control design — see `docs/game-design/HANDLING_EXPLORATION.md`.

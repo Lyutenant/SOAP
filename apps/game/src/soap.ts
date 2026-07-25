@@ -9,6 +9,7 @@ import { PhysicsShapeConvexHull } from "@babylonjs/core/Physics/v2/physicsShape"
 import type {
   SoapControllerConfig,
   SoapInput,
+  SoapStepper,
   SurfaceModifier,
 } from "@soap/physics";
 import {
@@ -57,20 +58,28 @@ function chamferedBoxPositions(
  */
 export class SoapRig {
   readonly body: PhysicsBody;
-  private readonly controller: SoapController;
+  private readonly controller: SoapStepper;
   private readonly state = createSoapBodyState();
   private readonly forces = createSoapForces();
   private readonly tmp = new Vector3();
   private readonly tmpForce = new Vector3();
   private readonly tmpTorque = new Vector3();
+  private pendingLaunchSpeed: number | null = null;
 
   constructor(
     private readonly scene: Scene,
     readonly mesh: Mesh,
+    /**
+     * Also sets the Havok body mass — when passing an alternate
+     * controller, config.mass must equal that controller's own mass or
+     * its force scaling diverges from the body it pushes.
+     */
     config: SoapControllerConfig,
     size: { width: number; height: number; depth: number },
+    /** Alternate handling model; defaults to the accepted SoapController. */
+    controller?: SoapStepper,
   ) {
-    this.controller = new SoapController(config);
+    this.controller = controller ?? new SoapController(config);
 
     const chamfer = Math.min(size.width, size.height, size.depth) * 0.3;
     const hullSource = new Mesh("soap-hull-source", scene);
@@ -95,6 +104,16 @@ export class SoapRig {
     input: SoapInput,
     surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
   ): void {
+    // A queued launch waits out teleport's prestep window: while
+    // disablePreStep is false the next prestep pushes the mesh
+    // transform into the body and can clobber a directly-set velocity
+    // (seen as a dead launch under long first frames).
+    if (this.pendingLaunchSpeed !== null && this.body.disablePreStep) {
+      this.mesh.getDirectionToRef(Axis.Z, this.tmp);
+      this.tmp.scaleInPlace(this.pendingLaunchSpeed);
+      this.body.setLinearVelocity(this.tmp);
+      this.pendingLaunchSpeed = null;
+    }
     this.mesh.getDirectionToRef(Axis.Z, this.tmp);
     this.state.forward.x = this.tmp.x;
     this.state.forward.y = this.tmp.y;
@@ -153,5 +172,14 @@ export class SoapRig {
   horizontalSpeed(): number {
     this.body.getLinearVelocityToRef(this.tmp);
     return Math.hypot(this.tmp.x, this.tmp.z);
+  }
+
+  /**
+   * Queue a velocity along the soap's facing (Model B start launch and
+   * respawn — the model has no self-propulsion). Applied by the next
+   * applyStep that runs outside teleport's prestep window.
+   */
+  queueLaunch(speed: number): void {
+    this.pendingLaunchSpeed = speed;
   }
 }

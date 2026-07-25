@@ -15,12 +15,21 @@ export class Hud {
     private readonly trackName: string,
   ) {}
 
-  update(race: RaceState, bestSeconds: number | null): void {
+  update(
+    race: RaceState,
+    bestSeconds: number | null,
+    /** Remaining soap 0..1 under the consumable model; null hides the readout. */
+    massFraction: number | null = null,
+  ): void {
     const status = race.finished
       ? `FINISH ${formatTime(race.finishSeconds ?? 0)} (Enter restarts)`
       : formatTime(race.elapsedSeconds);
     const best = bestSeconds === null ? "--:--.--" : formatTime(bestSeconds);
-    const text = `${this.trackName}\n${status}  CP ${race.passedCount}/${race.totalCount}  Best ${best}`;
+    const soap =
+      massFraction === null
+        ? ""
+        : `  Soap ${Math.round(massFraction * 100)}%`;
+    const text = `${this.trackName}\n${status}  CP ${race.passedCount}/${race.totalCount}  Best ${best}${soap}`;
     if (text !== this.lastText) {
       this.element.textContent = text;
       this.lastText = text;

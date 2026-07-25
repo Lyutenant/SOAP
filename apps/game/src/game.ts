@@ -13,6 +13,8 @@ import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResu
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import HavokPhysics from "@babylonjs/havok";
 import {
+  ConsumableSoapController,
+  DEFAULT_CONSUMABLE_SOAP_CONFIG,
   DEFAULT_SOAP_CONTROLLER_CONFIG,
   GRAVITY,
   PHYSICS_STEP_SECONDS,
@@ -48,6 +50,27 @@ const CAMERA_BETA = 1.05; // polar angle from +Y: ~30° above the horizon, clear
 /** How fast the camera swings behind the soap's heading, per second. */
 const CAMERA_FOLLOW_RATE = 2.5;
 
+/**
+ * Model B prototype constants (plan 008; not accepted design). Dev-only
+ * pickups are hardcoded per track — deliberately not track format 1.x.
+ */
+const MODEL_B_RESPAWN_MASS = 0.35;
+const MODEL_B_PICKUP_RESTORE = 0.25;
+const MODEL_B_PICKUP_RADIUS = 0.25;
+/** Visual-only wear: the collider stays constant in this prototype. */
+const MODEL_B_MIN_VISUAL_SCALE = 0.35;
+const MODEL_B_PICKUPS: Record<string, [number, number, number][]> = {
+  "test-flat": [[0, 0.15, 8]],
+  "bathroom-01": [
+    [-26.0, 0.85, 46.85],
+    [-44.0, 1.35, 30.0],
+  ],
+  "office-01": [
+    [0, 1.5, 28.0],
+    [-20.5, 1.3, 30.0],
+  ],
+};
+
 export interface GameHandles {
   engine: Engine;
   horizontalSpeed(): number;
@@ -57,8 +80,11 @@ export interface GameHandles {
   /**
    * Peak speed and surfaces seen, accumulated inside the fixed step so
    * e2e assertions cannot miss short-lived states when frames stall.
+   * `mass` is the consumable model's remaining bar; null under Model A.
    */
-  stepStats(): { maxSpeed: number; surfaces: string[] };
+  stepStats(): { maxSpeed: number; surfaces: string[]; mass: number | null };
+  /** e2e-only: wear the bar to zero so the zero-mass respawn can be tested. No-op under Model A. */
+  wearOut(): void;
   race(): {
     passed: number;
     total: number;
@@ -155,14 +181,51 @@ export async function createGame(
   const soapMaterial = new StandardMaterial("soap-material", scene);
   soapMaterial.diffuseColor = new Color3(0.95, 0.87, 0.55);
   soap.material = soapMaterial;
+
+  // Handling Model B prototype behind ?model=b (plan 008): consumable
+  // controller, start launch, wear, dev pickups. Default stays Model A.
+  const modelB =
+    new URLSearchParams(window.location.search).get("model") === "b";
+  const consumable = modelB
+    ? new ConsumableSoapController(DEFAULT_CONSUMABLE_SOAP_CONFIG)
+    : null;
+  // The rig's config sets the Havok body mass; it must be the ACTIVE
+  // model's mass, or the controller's force scaling silently diverges
+  // from the body it pushes.
+  const rigConfig = consumable
+    ? { ...DEFAULT_SOAP_CONTROLLER_CONFIG, mass: consumable.config.mass }
+    : DEFAULT_SOAP_CONTROLLER_CONFIG;
   const rig = new SoapRig(
     scene,
     soap,
-    DEFAULT_SOAP_CONTROLLER_CONFIG,
+    rigConfig,
     SOAP_SIZE,
+    consumable ?? undefined,
   );
+  const launchIfModelB = () => {
+    if (consumable !== null) {
+      rig.queueLaunch(consumable.config.launchSpeed);
+    }
+  };
   const spawn = race.respawnTarget();
   rig.teleport(spawn.position, spawn.rotation);
+  launchIfModelB();
+
+  const pickups = (modelB ? (MODEL_B_PICKUPS[track.manifest.metadata.id] ?? []) : []).map(
+    (position, i) => {
+      const mesh = MeshBuilder.CreateTorus(
+        `dev-pickup-${i}`,
+        { diameter: 0.3, thickness: 0.05, tessellation: 20 },
+        scene,
+      );
+      const material = new StandardMaterial(`dev-pickup-mat-${i}`, scene);
+      material.diffuseColor = new Color3(0.98, 0.83, 0.2);
+      material.emissiveColor = new Color3(0.5, 0.4, 0.05);
+      mesh.material = material;
+      mesh.position.set(...position);
+      return { mesh, collected: false };
+    },
+  );
 
   // Blob shadow: a dark disc projected onto the ground below the soap
   // gives the height/drift cue that flat lighting cannot.
@@ -201,9 +264,39 @@ export async function createGame(
       finishRecorded = false;
       const start = race.respawnTarget();
       rig.teleport(start.position, start.rotation);
+      consumable?.resetMass();
+      launchIfModelB();
+      for (const pickup of pickups) {
+        pickup.collected = false;
+        pickup.mesh.isVisible = true;
+      }
     } else if (input.consumeReset() || soap.position.y < race.failHeight) {
       const target = race.respawnTarget();
       rig.teleport(target.position, target.rotation);
+      launchIfModelB();
+    } else if (consumable !== null && consumable.massFraction === 0) {
+      // The bar wore away: the consumable model's fail state. Respawn
+      // with a partial bar and launch speed (the stranding answer under
+      // test — see plan 008).
+      const target = race.respawnTarget();
+      rig.teleport(target.position, target.rotation);
+      consumable.resetMass(MODEL_B_RESPAWN_MASS);
+      launchIfModelB();
+    }
+    if (consumable !== null) {
+      for (const pickup of pickups) {
+        if (!pickup.collected) {
+          const dx = soap.position.x - pickup.mesh.position.x;
+          const dy = soap.position.y - pickup.mesh.position.y;
+          const dz = soap.position.z - pickup.mesh.position.z;
+          const r = MODEL_B_PICKUP_RADIUS;
+          if (dx * dx + dy * dy + dz * dz < r * r) {
+            pickup.collected = true;
+            pickup.mesh.isVisible = false;
+            consumable.restore(MODEL_B_PICKUP_RESTORE);
+          }
+        }
+      }
     }
     surfaces.update(soap.position);
     rig.applyStep(frameInput, surfaces.modifier);
@@ -212,7 +305,12 @@ export async function createGame(
     if (statSurface !== null) {
       statSurfaces.set(statSurface, true);
     }
-    race.update(soap.position, frameInput.throttle > 0, PHYSICS_STEP_SECONDS);
+    // Model B has no throttle; the run begins at the launch itself.
+    race.update(
+      soap.position,
+      modelB || frameInput.throttle > 0,
+      PHYSICS_STEP_SECONDS,
+    );
     if (race.finished && race.finishSeconds !== null && !finishRecorded) {
       finishRecorded = true;
       bestTime = recordTime(track.manifest.metadata.id, race.finishSeconds);
@@ -266,8 +364,18 @@ export async function createGame(
       blobShadow.isVisible = false;
     }
 
+    // Visual wear: volume-preserving-ish shrink, floored for readability.
+    // The physics shape is untouched (collider shrink is out of scope).
+    if (consumable !== null) {
+      const scale = Math.max(
+        MODEL_B_MIN_VISUAL_SCALE,
+        Math.cbrt(consumable.massFraction),
+      );
+      soap.scaling.setAll(scale);
+    }
+
     debugVectors.update(soap.absolutePosition, debugVelocity, debugHeading);
-    hud.update(race, bestTime);
+    hud.update(race, bestTime, consumable?.massFraction ?? null);
   });
 
   if (new URLSearchParams(window.location.search).get("debug") === "1") {
@@ -309,7 +417,9 @@ export async function createGame(
       surfaces: [...statSurfaces.entries()]
         .filter(([, seen]) => seen)
         .map(([id]) => id),
+      mass: consumable?.massFraction ?? null,
     }),
+    wearOut: () => consumable?.resetMass(0),
     race: () => ({
       passed: race.passedCount,
       total: race.totalCount,
