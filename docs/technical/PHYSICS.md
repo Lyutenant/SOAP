@@ -44,6 +44,7 @@ The controller provides:
 - angular damping;
 - upright stabilization;
 - brake/grip behavior;
+- slow reverse under held brake at a near-standstill;
 - limited air control;
 - reset behavior.
 

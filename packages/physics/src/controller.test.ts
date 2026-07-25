@@ -125,6 +125,49 @@ describe("drift", () => {
   });
 });
 
+describe("reverse", () => {
+  const BRAKE_ONLY = { steer: 0, throttle: 0, brake: 1 };
+
+  it("held brake from rest backs out and settles within the reverse cap", () => {
+    const sim = new SoapSim(cfg);
+    sim.run(BRAKE_ONLY, 4, DT);
+    // Facing +Z, reversing is negative z motion.
+    expect(sim.velocity.z).toBeLessThan(-0.1);
+    expect(sim.horizontalSpeed()).toBeLessThanOrEqual(
+      cfg.maxReverseSpeed * 1.01,
+    );
+  });
+
+  it("adds no reverse propulsion above the engage speed or beyond the cap", () => {
+    // With drags zeroed and velocity aligned with heading, any force the
+    // controller outputs under brake can only be reverse propulsion.
+    const inert = { ...cfg, forwardDrag: 0, brakeDrag: 0 };
+    const controller = new SoapController(inert);
+    const state = createSoapBodyState();
+    const out = createSoapForces();
+
+    state.linearVelocity.z = inert.reverseEngageSpeed + 0.01;
+    controller.step(state, BRAKE_ONLY, out);
+    expect(out.force.z).toBe(0);
+
+    state.linearVelocity.z = -inert.maxReverseSpeed;
+    controller.step(state, BRAKE_ONLY, out);
+    expect(out.force.z).toBe(0);
+
+    state.linearVelocity.z = 0;
+    controller.step(state, BRAKE_ONLY, out);
+    expect(out.force.z).toBeLessThan(0);
+  });
+
+  it("no brake means no reverse at standstill", () => {
+    const controller = new SoapController(cfg);
+    const state = createSoapBodyState();
+    const out = createSoapForces();
+    controller.step(state, COAST, out);
+    expect(out.force.z).toBe(0);
+  });
+});
+
 describe("upright stabilization", () => {
   it("recovers gradually from a moderate roll", () => {
     const sim = new SoapSim(cfg);

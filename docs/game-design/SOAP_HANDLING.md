@@ -65,6 +65,7 @@ The brake/grip action:
 - increases lateral grip;
 - reduces spin;
 - helps recovery;
+- held at a near-standstill, backs the soap out slowly (reverse);
 - may visually produce foam or deformation.
 
 ## Upright behavior

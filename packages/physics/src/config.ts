@@ -14,6 +14,12 @@ export interface SoapControllerConfig {
   forwardDrag: number;
   /** Extra drag on the forward velocity component at full brake, in 1/s. */
   brakeDrag: number;
+  /** Forward speed in m/s below which holding brake engages reverse. */
+  reverseEngageSpeed: number;
+  /** Reverse propulsion force in newtons at standstill and full brake. */
+  reversePropulsionForce: number;
+  /** Reverse speed in m/s at which reverse propulsion fades to zero. */
+  maxReverseSpeed: number;
   /** Lateral-velocity damping rate at standstill, in 1/s. Higher = grippier. */
   baseLateralGrip: number;
   /** How quickly lateral grip falls off with speed, in s/m. Higher = driftier at speed. */
@@ -45,6 +51,9 @@ export const DEFAULT_SOAP_CONTROLLER_CONFIG: SoapControllerConfig = {
   maxForwardSpeed: 4,
   forwardDrag: 0.3,
   brakeDrag: 2,
+  reverseEngageSpeed: 0.3,
+  reversePropulsionForce: 0.3,
+  maxReverseSpeed: 1.2,
   baseLateralGrip: 4,
   gripSpeedFalloff: 0.3,
   brakeGripBoost: 1.5,

@@ -114,6 +114,22 @@ export class SoapController {
         this.headingH,
         -forwardSpeed * cfg.brakeDrag * brake * cfg.mass,
       );
+
+      // Reverse: once (nearly) stopped, held brake backs the soap out,
+      // fading to zero at the reverse speed cap. This is the recovery
+      // path for head-on wedging (SOAP_HANDLING.md: brake/grip "helps
+      // recovery"); at driving speeds brake stays a pure decelerator.
+      if (forwardSpeed < cfg.reverseEngageSpeed) {
+        const reverseCapFactor =
+          cfg.maxReverseSpeed > 0
+            ? clamp(1 - Math.max(-forwardSpeed, 0) / cfg.maxReverseSpeed, 0, 1)
+            : 0;
+        addScaled(
+          out.force,
+          this.headingH,
+          -brake * cfg.reversePropulsionForce * reverseCapFactor,
+        );
+      }
     }
 
     // Baseline drag on all horizontal motion.
