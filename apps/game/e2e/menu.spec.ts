@@ -27,6 +27,21 @@ test("the tracks button returns from the game to the menu", async ({
   expect(page.url()).not.toContain("track=");
 });
 
+test("query flags like debug=1 survive the menu round-trip", async ({
+  page,
+}) => {
+  await page.goto("/?debug=1");
+  await page.locator(".track-card", { hasText: "Test Flat" }).click();
+  await gameReady(page);
+  expect(page.url()).toContain("debug=1");
+  await expect(page.locator("#debug-overlay")).toContainText("FPS");
+
+  await page.locator("#ctl-menu").click();
+  await expect(page.locator(".track-card")).toHaveCount(2);
+  expect(page.url()).toContain("debug=1");
+  expect(page.url()).not.toContain("track=");
+});
+
 test("a deep link skips the menu", async ({ page }) => {
   await page.goto("/?track=test-flat");
   await gameReady(page);

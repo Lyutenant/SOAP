@@ -44,9 +44,17 @@ if (
   );
 }
 
-// Back to the track menu: same page without query parameters.
+// Back to the track menu: drop only the track parameter so flags like
+// ?debug=1 survive the round-trip.
 document.getElementById("ctl-menu")?.addEventListener("click", () => {
-  window.location.assign(window.location.pathname);
+  const params = new URLSearchParams(window.location.search);
+  params.delete("track");
+  const query = params.toString();
+  window.location.assign(
+    query === ""
+      ? window.location.pathname
+      : `${window.location.pathname}?${query}`,
+  );
 });
 
 if (new URLSearchParams(window.location.search).get("track") === null) {

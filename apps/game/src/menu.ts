@@ -85,7 +85,10 @@ export async function showTrackMenu(root: HTMLElement): Promise<void> {
   ids.forEach((id, i) => {
     const card = document.createElement("a");
     card.className = "track-card";
-    card.href = `?track=${id}`;
+    // Preserve flags like ?debug=1 or ?touch=1 across menu navigation.
+    const params = new URLSearchParams(window.location.search);
+    params.set("track", id);
+    card.href = `?${params.toString()}`;
     const name = document.createElement("span");
     name.className = "track-name";
     name.textContent = titles[i]?.name ?? id;
