@@ -29,6 +29,7 @@ async function surfaceMeshErrors(
     new Uint8Array(readFileSync(collisionPath)),
   );
   const primitiveCounts = new Map<string, number>();
+  const duplicateNames = new Set<string>();
   for (const node of document.getRoot().listNodes()) {
     const primitives = node.getMesh()?.listPrimitives() ?? [];
     if (
@@ -36,6 +37,9 @@ async function surfaceMeshErrors(
         (primitive) => primitive.getAttribute("POSITION") !== null,
       )
     ) {
+      if (primitiveCounts.has(node.getName())) {
+        duplicateNames.add(node.getName());
+      }
       primitiveCounts.set(node.getName(), primitives.length);
     }
   }
@@ -44,6 +48,10 @@ async function surfaceMeshErrors(
     const count = primitiveCounts.get(name);
     if (count === undefined) {
       errors.push(`surface mesh "${name}" missing from collision model`);
+    } else if (duplicateNames.has(name)) {
+      errors.push(
+        `surface mesh "${name}" appears on multiple collision nodes; surface mesh names must be unique`,
+      );
     } else if (count > 1) {
       errors.push(
         `surface mesh "${name}" has ${count} primitives; surface collision nodes must have exactly one`,

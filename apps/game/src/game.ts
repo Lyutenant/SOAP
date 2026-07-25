@@ -131,10 +131,14 @@ export async function createGame(
 
   const track = await loadTrack(trackBaseUrl(), scene);
   // Flat GLB colors give no motion parallax; a shared meter-scaled grid
-  // multiplies onto every visual material (zone colors stay authored).
+  // multiplies onto untextured visual materials (zone colors stay
+  // authored). Tracks that ship real albedo textures keep them.
   const grid = createGridTexture(scene);
   for (const mesh of track.visualMeshes) {
-    if (mesh.material instanceof PBRMaterial) {
+    if (
+      mesh.material instanceof PBRMaterial &&
+      mesh.material.albedoTexture === null
+    ) {
       mesh.material.albedoTexture = grid;
     }
   }

@@ -67,6 +67,24 @@ describe("tracks directory", () => {
     expect(report!.message).toContain("2 primitives");
   });
 
+  it("rejects surface meshes claimed by multiple collision nodes", async () => {
+    const fixtureRoot = join(
+      repoRoot,
+      "packages",
+      "track-schema",
+      "src",
+      "__fixtures__",
+      "broken-tracks",
+    );
+    const reports = await validateTracksDirectory(fixtureRoot);
+    const report = reports.find((r) =>
+      r.trackDir.endsWith("duplicate-surface-node"),
+    );
+    expect(report).toBeDefined();
+    expect(report!.ok).toBe(false);
+    expect(report!.message).toContain("multiple collision nodes");
+  });
+
   it("reports a corrupt collision model without aborting the scan", async () => {
     const fixtureRoot = join(
       repoRoot,

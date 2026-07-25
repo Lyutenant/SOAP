@@ -46,7 +46,7 @@ A surface maps named collision-model meshes to handling data. The geometry itsel
 Each entry contains:
 
 - `id` — unique slug;
-- `meshes` — node names in the collision model (each name may belong to at most one surface, must exist in the GLB, and must contain exactly one primitive — engines load multi-primitive nodes as split meshes, and collision models carry no materials so extra primitives have no purpose; `pnpm validate:tracks` checks all of this);
+- `meshes` — node names in the collision model (each name may belong to at most one surface, must exist in the GLB on exactly one mesh-bearing node — duplicates would make surface ownership ambiguous — and must contain exactly one primitive — engines load multi-primitive nodes as split meshes, and collision models carry no materials so extra primitives have no purpose; `pnpm validate:tracks` and the runtime loader check all of this);
 - `friction` — optional physics-material friction, replacing the loader default (0.05) for those meshes;
 - `lateralGripMultiplier`, `forwardDragMultiplier`, `steeringMultiplier`, `boostMultiplier` — optional per-step handling multipliers, default 1 (see `docs/technical/PHYSICS.md`).
 

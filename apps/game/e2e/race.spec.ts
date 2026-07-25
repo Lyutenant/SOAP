@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { gotoGame } from "./helpers";
+import { gameReady, gotoGame } from "./helpers";
 
 test("a full run crosses both checkpoints, records a time, and persists the best", async ({
   page,
@@ -33,7 +33,8 @@ test("a full run crosses both checkpoints, records a time, and persists the best
   expect(Math.abs(position[2])).toBeLessThan(0.2);
 
   // The best time survives a reload.
-  await gotoGame(page);
+  await page.reload();
+  await gameReady(page);
   const afterReload = await page.evaluate(() => window.__SOAP_DEBUG__!.race());
   expect(afterReload.best).toBe(race.best);
   expect(afterReload.finished).toBe(false);

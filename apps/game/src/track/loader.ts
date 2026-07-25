@@ -113,17 +113,24 @@ export async function loadTrack(
       surfaceByMesh.set(meshName, surface);
     }
   }
-  const collisionMeshNames = new Set(
-    collision.meshes
-      .filter((mesh) => mesh.getTotalVertices() > 0)
-      .map((mesh) => mesh.name),
-  );
+  const collisionMeshCounts = new Map<string, number>();
+  for (const mesh of collision.meshes) {
+    if (mesh.getTotalVertices() > 0) {
+      collisionMeshCounts.set(
+        mesh.name,
+        (collisionMeshCounts.get(mesh.name) ?? 0) + 1,
+      );
+    }
+  }
   for (const meshName of surfaceByMesh.keys()) {
-    if (!collisionMeshNames.has(meshName)) {
+    const count = collisionMeshCounts.get(meshName) ?? 0;
+    if (count !== 1) {
       visual.dispose();
       collision.dispose();
       throw new TrackLoadError(
-        `surface mesh "${meshName}" not found in collision model`,
+        count === 0
+          ? `surface mesh "${meshName}" not found in collision model`
+          : `surface mesh "${meshName}" matches ${count} collision meshes; names must be unique`,
       );
     }
   }
