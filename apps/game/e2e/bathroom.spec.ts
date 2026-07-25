@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoGame } from "./helpers";
 
 interface SurfaceLog {
   surfaces: string[];
@@ -20,10 +21,7 @@ declare global {
 test("bathroom-01: surfaces change handling on the start straight", async ({
   page,
 }) => {
-  await page.goto("/?track=bathroom-01");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page, "/?track=bathroom-01");
 
   // On the dish at the start grid: no declared surface underneath.
   expect(await page.evaluate(() => window.__SOAP_DEBUG__!.surface())).toBe(

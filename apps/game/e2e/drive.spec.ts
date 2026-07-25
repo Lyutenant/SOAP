@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { gotoGame } from "./helpers";
 
 test("soap drives under throttle and respawns with R", async ({ page }) => {
-  await page.goto("/");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
 
   const start = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
 

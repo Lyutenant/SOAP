@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { gotoGame } from "./helpers";
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 
 const touch = { pointerType: "touch", isPrimary: true, bubbles: true };
 
 test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
-  await page.goto("/?touch=1");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page, "/?touch=1");
 
   await expect(page.locator("#ctl-throttle")).toBeVisible();
   await expect(page.locator("#ctl-left")).toBeVisible();
@@ -39,16 +37,22 @@ test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
   // Steering curved the path sideways.
   expect(Math.abs(moved[0] - start[0])).toBeGreaterThan(0.01);
 
-  // Touch respawn returns to the start (no checkpoint passed).
+  // Touch respawn returns to the start: confirm no checkpoint was passed,
+  // then wait for the teleport itself instead of a tuned sleep.
+  expect(await page.evaluate(() => window.__SOAP_DEBUG__!.race().passed)).toBe(
+    0,
+  );
   await page
     .locator("#ctl-respawn")
     .dispatchEvent("pointerdown", { ...touch, pointerId: 3 });
   await page
     .locator("#ctl-respawn")
     .dispatchEvent("pointerup", { ...touch, pointerId: 3 });
-  await page.waitForTimeout(500);
-  const after = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
-  expect(Math.abs(after[2] - start[2])).toBeLessThan(0.2);
+  await page.waitForFunction(
+    (startZ) => Math.abs(window.__SOAP_DEBUG__!.position()[2] - startZ) < 0.2,
+    start[2],
+    { timeout: 5_000 },
+  );
 });
 
 test("portrait shows the rotate overlay, landscape hides it", async ({
@@ -64,10 +68,7 @@ test("portrait shows the rotate overlay, landscape hides it", async ({
 test("hiding the page pauses the race timer; returning resumes it", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
 
   // Start the timer.
   await page.keyboard.down("KeyW");
@@ -108,10 +109,7 @@ test("hiding the page pauses the race timer; returning resumes it", async ({
 });
 
 test("pinch and double-tap zoom gestures are cancelled", async ({ page }) => {
-  await page.goto("/");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
   // dispatchEvent returns false when a listener called preventDefault.
   const results = await page.evaluate(() => ({
     gestureStart: !document.dispatchEvent(
@@ -132,10 +130,7 @@ test("pinch and double-tap zoom gestures are cancelled", async ({ page }) => {
 });
 
 test("?debug=1 shows the performance overlay", async ({ page }) => {
-  await page.goto("/?debug=1");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page, "/?debug=1");
   await expect(page.locator("#debug-overlay")).toContainText("FPS", {
     timeout: 5_000,
   });
@@ -147,9 +142,6 @@ test("?debug=1 shows the performance overlay", async ({ page }) => {
     },
   );
 
-  await page.goto("/");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
   await expect(page.locator("#debug-overlay")).toBeHidden();
 });

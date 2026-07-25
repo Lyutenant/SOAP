@@ -1,12 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { gotoGame } from "./helpers";
 
 test("a full run crosses both checkpoints, records a time, and persists the best", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
 
   await page.keyboard.down("KeyW");
   await page.waitForFunction(
@@ -35,10 +33,7 @@ test("a full run crosses both checkpoints, records a time, and persists the best
   expect(Math.abs(position[2])).toBeLessThan(0.2);
 
   // The best time survives a reload.
-  await page.reload();
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
   const afterReload = await page.evaluate(() => window.__SOAP_DEBUG__!.race());
   expect(afterReload.best).toBe(race.best);
   expect(afterReload.finished).toBe(false);
@@ -47,10 +42,7 @@ test("a full run crosses both checkpoints, records a time, and persists the best
 test("respawn after a checkpoint returns to that checkpoint, not the start", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.waitForFunction(() => window.__SOAP_READY__ === true, undefined, {
-    timeout: 30_000,
-  });
+  await gotoGame(page);
 
   await page.keyboard.down("KeyW");
   await page.waitForFunction(
