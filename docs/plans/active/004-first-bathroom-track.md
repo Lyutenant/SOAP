@@ -9,7 +9,25 @@ stream, hazard volumes, time penalties, and audio are deferred.
 
 Implementation complete same day; all six slices landed and the full
 suite is green (lint, typecheck, 50 unit tests, validate:tracks, 11
-e2e). Remaining before this plan moves to completed:
+e2e).
+
+2026-07-24: on the owner's machine no track rendered at all — Babylon's
+tree-shaken ES6 build was missing GPU-dependent side-effect shader
+modules (rgbdDecode/postprocess for the PBR BRDF texture, color for
+debug lines), so it fell back to fetching ".fx" files and got Vite's
+index.html as shader source. Headless test runs (SwiftShader) never
+took that GPU path, which is why e2e stayed green. Fixed with explicit
+side-effect imports in game.ts and debug.ts.
+
+Same day: the first feel-pass attempt also found the track unreadable
+(flat untextured colors gave no motion parallax or corridor cues), so a
+visual readability pass landed before layout tuning: meter-scaled UVs
+from the track builder plus an in-app grid texture, a directional light
+and blob shadow under the soap, and the chase camera pulled back with
+smooth heading follow. Known quirk, deferred: throttling during the
+spawn settle can slide the soap backward off the dish.
+
+Remaining before this plan moves to completed:
 
 - owner feel pass on desktop (`pnpm dev`, `?track=bathroom-01&debug=1`)
   and layout tweaks in `scripts/generate-bathroom-track.mjs`;

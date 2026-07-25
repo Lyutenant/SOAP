@@ -1,12 +1,15 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import HavokPhysics from "@babylonjs/havok";
 import {
@@ -15,9 +18,17 @@ import {
   PHYSICS_STEP_SECONDS,
 } from "@soap/physics";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+// GPU-dependent, tree-shaken side effects: on GPUs with float-render
+// support, PBR expands its embedded BRDF texture through an rgbdDecode
+// postprocess. Without these imports Babylon falls back to fetching
+// ".fx" files over HTTP, and the dev/static server answers with HTML.
+import "@babylonjs/core/Shaders/postprocess.vertex";
+import "@babylonjs/core/Shaders/rgbdDecode.fragment";
 import { DebugVectors } from "./debug";
 import { DebugOverlay } from "./debugOverlay";
+import { createGridTexture } from "./gridTexture";
 import { Hud } from "./hud";
+import { TRACK_FILTER_GROUP } from "./collisionGroups";
 import { PlayerInput } from "./input";
 import { SoapRig } from "./soap";
 import { loadTrack } from "./track/loader";
@@ -27,6 +38,15 @@ import { SurfaceTracker } from "./track/surfaces";
 
 /** Placeholder soap dimensions in meters. See docs/game-design/TRACKS_AND_ENVIRONMENTS.md. */
 const SOAP_SIZE = { width: 0.05, height: 0.025, depth: 0.08 };
+
+/**
+ * Chase framing (docs/game-design/OVERVIEW.md): far enough back and low
+ * enough that several meters of corridor ahead stay in frame.
+ */
+const CAMERA_RADIUS = 1.3;
+const CAMERA_BETA = 1.05; // polar angle from +Y: ~30° above the horizon, clears the walls
+/** How fast the camera swings behind the soap's heading, per second. */
+const CAMERA_FOLLOW_RATE = 2.5;
 
 export interface GameHandles {
   engine: Engine;
@@ -85,8 +105,8 @@ export async function createGame(
   const camera = new ArcRotateCamera(
     "camera",
     -Math.PI / 2,
-    Math.PI / 3,
-    0.8,
+    CAMERA_BETA,
+    CAMERA_RADIUS,
     new Vector3(0, SOAP_SIZE.height / 2, 0),
     scene,
   );
@@ -95,13 +115,29 @@ export async function createGame(
   // gestures (pinch, drag-orbit, wheel) can never move it during driving.
 
   const light = new HemisphericLight("light", new Vector3(0, 1, 0), scene);
-  light.intensity = 0.9;
+  light.intensity = 0.6;
+  // Directional fill so vertical faces (walls) shade differently from
+  // floors; without it the corridor edges read as background.
+  const sun = new DirectionalLight(
+    "sun",
+    new Vector3(-0.4, -1, -0.55).normalize(),
+    scene,
+  );
+  sun.intensity = 0.7;
 
   const havok = await HavokPhysics();
   const physicsPlugin = new HavokPlugin(true, havok);
   scene.enablePhysics(new Vector3(...GRAVITY), physicsPlugin);
 
   const track = await loadTrack(trackBaseUrl(), scene);
+  // Flat GLB colors give no motion parallax; a shared meter-scaled grid
+  // multiplies onto every visual material (zone colors stay authored).
+  const grid = createGridTexture(scene);
+  for (const mesh of track.visualMeshes) {
+    if (mesh.material instanceof PBRMaterial) {
+      mesh.material.albedoTexture = grid;
+    }
+  }
   const race = new RaceState(track.manifest);
   let bestTime = loadBestTime(track.manifest.metadata.id);
   let finishRecorded = false;
@@ -118,6 +154,22 @@ export async function createGame(
   );
   const spawn = race.respawnTarget();
   rig.teleport(spawn.position, spawn.rotation);
+
+  // Blob shadow: a dark disc projected onto the ground below the soap
+  // gives the height/drift cue that flat lighting cannot.
+  const blobShadow = MeshBuilder.CreateDisc(
+    "soap-shadow",
+    { radius: 0.05, tessellation: 24 },
+    scene,
+  );
+  const blobShadowMaterial = new StandardMaterial("soap-shadow-mat", scene);
+  blobShadowMaterial.diffuseColor = Color3.Black();
+  blobShadowMaterial.specularColor = Color3.Black();
+  blobShadowMaterial.disableLighting = true;
+  blobShadowMaterial.alpha = 0.3;
+  blobShadow.material = blobShadowMaterial;
+  blobShadow.rotationQuaternion = Quaternion.Identity();
+  blobShadow.isPickable = false;
 
   const surfaces = new SurfaceTracker(physicsPlugin, track.surfaceBodies);
 
@@ -150,10 +202,49 @@ export async function createGame(
   const debugVectors = new DebugVectors(scene);
   const debugVelocity = new Vector3();
   const debugHeading = new Vector3();
+  const shadowRay = new PhysicsRaycastResult();
+  const shadowFrom = new Vector3();
+  const shadowTo = new Vector3();
+  const shadowQuery = {
+    membership: 0xffffffff,
+    collideWith: TRACK_FILTER_GROUP,
+  };
   scene.onBeforeRenderObservable.add(() => {
     camera.target.copyFrom(soap.position);
     rig.body.getLinearVelocityToRef(debugVelocity);
     soap.getDirectionToRef(Axis.Z, debugHeading);
+
+    // Swing the camera behind the soap's heading (shortest arc), so the
+    // corridor ahead stays in frame through turns.
+    if (
+      debugHeading.x * debugHeading.x + debugHeading.z * debugHeading.z >
+      1e-6
+    ) {
+      const desiredAlpha = Math.atan2(-debugHeading.z, -debugHeading.x);
+      const delta = desiredAlpha - camera.alpha;
+      const shortest = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const dt = engine.getDeltaTime() / 1000;
+      camera.alpha += shortest * Math.min(1, CAMERA_FOLLOW_RATE * dt);
+    }
+
+    // Project the blob shadow onto whatever track geometry is below.
+    shadowFrom.copyFrom(soap.position);
+    shadowTo.copyFrom(soap.position);
+    shadowTo.y -= 2;
+    physicsPlugin.raycast(shadowFrom, shadowTo, shadowRay, shadowQuery);
+    if (shadowRay.hasHit && blobShadow.rotationQuaternion !== null) {
+      blobShadow.isVisible = true;
+      blobShadow.position.copyFrom(shadowRay.hitPointWorld);
+      blobShadow.position.y += 0.003;
+      Quaternion.FromUnitVectorsToRef(
+        Axis.Z,
+        shadowRay.hitNormalWorld,
+        blobShadow.rotationQuaternion,
+      );
+    } else {
+      blobShadow.isVisible = false;
+    }
+
     debugVectors.update(soap.absolutePosition, debugVelocity, debugHeading);
     hud.update(race, bestTime);
   });

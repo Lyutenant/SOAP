@@ -11,8 +11,30 @@
  */
 import { Document, NodeIO } from "@gltf-transform/core";
 
+/**
+ * Meter-scaled planar UVs: project a point onto the face plane picked by
+ * the dominant normal axis. 1 UV unit = 1 m, so the in-game grid texture
+ * has a consistent physical scale. `offset` (the node translation) keeps
+ * the pattern roughly continuous across adjacent parts.
+ */
+function planarUv(point, normal, offset) {
+  const [x, y, z] = [
+    point[0] + offset[0],
+    point[1] + offset[1],
+    point[2] + offset[2],
+  ];
+  const [ax, ay, az] = normal.map(Math.abs);
+  if (ay >= ax && ay >= az) {
+    return [x, z];
+  }
+  if (az >= ax) {
+    return [x, y];
+  }
+  return [z, y];
+}
+
 // One box = 24 vertices (4 per face) so normals stay flat.
-export function boxGeometry(w, h, d) {
+export function boxGeometry(w, h, d, offset = [0, 0, 0]) {
   const x = w / 2;
   const y = h / 2;
   const z = d / 2;
@@ -74,11 +96,13 @@ export function boxGeometry(w, h, d) {
   ];
   const positions = [];
   const normals = [];
+  const uvs = [];
   const indices = [];
   faces.forEach((face, f) => {
     for (const corner of face.corners) {
       positions.push(...corner);
       normals.push(...face.n);
+      uvs.push(...planarUv(corner, face.n, offset));
     }
     const base = f * 4;
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -86,6 +110,7 @@ export function boxGeometry(w, h, d) {
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
     indices: new Uint16Array(indices),
   };
 }
@@ -95,7 +120,7 @@ export function boxGeometry(w, h, d) {
  * face at +z, sloped top from the front-bottom edge (-z, -y) to the
  * back-top edge (+z, +y). Yaw the node to point the rise where needed.
  */
-export function wedgeGeometry(w, h, d) {
+export function wedgeGeometry(w, h, d, offset = [0, 0, 0]) {
   const x = w / 2;
   const y = h / 2;
   const z = d / 2;
@@ -103,12 +128,14 @@ export function wedgeGeometry(w, h, d) {
   const slopeNormal = [0, d / slopeLength, -h / slopeLength];
   const positions = [];
   const normals = [];
+  const uvs = [];
   const indices = [];
   const quad = (corners, n) => {
     const base = positions.length / 3;
     for (const corner of corners) {
       positions.push(...corner);
       normals.push(...n);
+      uvs.push(...planarUv(corner, n, offset));
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
@@ -117,6 +144,7 @@ export function wedgeGeometry(w, h, d) {
     for (const corner of corners) {
       positions.push(...corner);
       normals.push(...n);
+      uvs.push(...planarUv(corner, n, offset));
     }
     indices.push(base, base + 1, base + 2);
   };
@@ -170,6 +198,7 @@ export function wedgeGeometry(w, h, d) {
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
     indices: new Uint16Array(indices),
   };
 }
@@ -208,7 +237,9 @@ export async function buildGlb(parts, { withMaterials }) {
     const { name, size, center, color } = part;
     const rotationDeg = part.rotationDeg ?? IDENTITY;
     const geometry =
-      part.kind === "wedge" ? wedgeGeometry(...size) : boxGeometry(...size);
+      part.kind === "wedge"
+        ? wedgeGeometry(...size, center)
+        : boxGeometry(...size, center);
     const position = doc
       .createAccessor()
       .setType("VEC3")
@@ -229,6 +260,15 @@ export async function buildGlb(parts, { withMaterials }) {
       .setAttribute("POSITION", position)
       .setAttribute("NORMAL", normal)
       .setIndices(indices);
+    if (withMaterials) {
+      // UVs only matter for the rendered model; collision stays lean.
+      const uv = doc
+        .createAccessor()
+        .setType("VEC2")
+        .setArray(geometry.uvs)
+        .setBuffer(buffer);
+      primitive.setAttribute("TEXCOORD_0", uv);
+    }
     if (withMaterials) {
       const material = doc
         .createMaterial(`${name}-mat`)

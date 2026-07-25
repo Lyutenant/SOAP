@@ -3,6 +3,10 @@ import type { Scene } from "@babylonjs/core/scene";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateLines } from "@babylonjs/core/Meshes/Builders/linesBuilder";
+// LinesMesh renders with the color shader, a tree-shaken side-effect
+// module; without it Babylon fetches ".fx" files that do not exist.
+import "@babylonjs/core/Shaders/color.fragment";
+import "@babylonjs/core/Shaders/color.vertex";
 import type { MutableVec3 } from "@soap/physics";
 
 /**

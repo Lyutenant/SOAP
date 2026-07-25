@@ -1,3 +1,4 @@
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
@@ -22,6 +23,8 @@ export interface LoadedTrack {
   manifest: TrackManifest;
   /** Collision bodies of meshes claimed by a declared surface. */
   surfaceBodies: ReadonlyMap<PhysicsBody, TrackSurface>;
+  /** Rendered meshes of the visual model, for presentation tweaks. */
+  visualMeshes: readonly AbstractMesh[];
 }
 
 let loadersRegistered = false;
@@ -147,5 +150,5 @@ export async function loadTrack(
     }
   }
 
-  return { manifest, surfaceBodies };
+  return { manifest, surfaceBodies, visualMeshes: visual.meshes };
 }
