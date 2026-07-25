@@ -138,46 +138,127 @@
         right: calc(env(safe-area-inset-right) + 1rem);
       }
 
-      /* Portrait guidance on touch devices. */
-      #rotate-overlay {
+      #ctl-menu {
+        width: 3rem;
+        height: 3rem;
+        font-size: 0.9rem;
+        top: calc(env(safe-area-inset-top) + 0.5rem);
+        right: calc(env(safe-area-inset-right) + 8rem);
+      }
+      body.menu-open #game-root {
         display: none;
+      }
+
+      /* Auto-landscape: in portrait on touch devices the whole game
+         (canvas, HUD, controls) renders rotated 90° instead of asking
+         the player to rotate — iOS cannot lock orientation from a web
+         page (docs/technical/MOBILE.md). The transform makes #game-root
+         the containing block for its fixed descendants, so HUD and
+         controls rotate along for free. */
+      #game-root {
         position: fixed;
         inset: 0;
-        z-index: 10;
-        align-items: center;
-        justify-content: center;
-        background: #1a1d21;
-        color: #e8e6e3;
-        font-family: system-ui, sans-serif;
-        font-size: 1.25rem;
-        text-align: center;
-        padding: 2rem;
       }
       @media (orientation: portrait) and (pointer: coarse) {
-        #rotate-overlay {
-          display: flex;
+        #game-root {
+          inset: auto;
+          top: 100dvh;
+          left: 0;
+          width: 100dvh;
+          height: 100dvw;
+          transform: rotate(-90deg);
+          transform-origin: top left;
         }
       }
       @media (orientation: portrait) {
-        body.force-touch #rotate-overlay {
-          display: flex;
+        body.force-touch #game-root {
+          inset: auto;
+          top: 100dvh;
+          left: 0;
+          width: 100dvh;
+          height: 100dvw;
+          transform: rotate(-90deg);
+          transform-origin: top left;
         }
+      }
+
+      /* Track select: a plain page, never rotated. */
+      #track-menu {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        overflow-y: auto;
+        background: #1a1d21;
+        color: #e8e6e3;
+        font-family: system-ui, sans-serif;
+        padding: calc(env(safe-area-inset-top) + 1.5rem)
+          calc(env(safe-area-inset-right) + 1.5rem)
+          calc(env(safe-area-inset-bottom) + 1.5rem)
+          calc(env(safe-area-inset-left) + 1.5rem);
+      }
+      #track-menu.hidden {
+        display: none;
+      }
+      #track-menu h1 {
+        margin: 0;
+        font-size: 1.6rem;
+      }
+      .menu-tagline {
+        margin: 0.25rem 0 1.25rem;
+        color: rgba(232, 230, 227, 0.7);
+      }
+      .track-card {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+        padding: 1rem 1.25rem;
+        min-height: 44px;
+        border: 2px solid rgba(232, 230, 227, 0.4);
+        border-radius: 0.75rem;
+        background: rgba(232, 230, 227, 0.12);
+        color: inherit;
+        text-decoration: none;
+      }
+      .track-card:active {
+        background: rgba(232, 230, 227, 0.28);
+      }
+      .track-name {
+        font-size: 1.15rem;
+        font-weight: 600;
+      }
+      .track-author {
+        color: rgba(232, 230, 227, 0.7);
+      }
+      .track-best {
+        margin-left: auto;
+        font-family: ui-monospace, monospace;
+        color: #9fe8a0;
+      }
+      .menu-error {
+        color: #f0a8a0;
+        font-family: ui-monospace, monospace;
+        white-space: pre-line;
       }
     </style>
   </head>
   <body>
-    <canvas id="game-canvas"></canvas>
-    <div id="hud"></div>
-    <div id="debug-overlay" class="hidden"></div>
-    <div id="touch-controls">
-      <div class="ctl" id="ctl-left" data-control="steerLeft">&#9664;</div>
-      <div class="ctl" id="ctl-right" data-control="steerRight">&#9654;</div>
-      <div class="ctl" id="ctl-brake" data-control="brake">GRIP</div>
-      <div class="ctl" id="ctl-throttle" data-control="throttle">GO</div>
-      <div class="ctl" id="ctl-respawn" data-control="respawn">R</div>
-      <div class="ctl" id="ctl-restart" data-control="restart">&#8635;</div>
+    <div id="game-root">
+      <canvas id="game-canvas"></canvas>
+      <div id="hud"></div>
+      <div id="debug-overlay" class="hidden"></div>
+      <div class="ctl" id="ctl-menu">TRK</div>
+      <div id="touch-controls">
+        <div class="ctl" id="ctl-left" data-control="steerLeft">&#9664;</div>
+        <div class="ctl" id="ctl-right" data-control="steerRight">&#9654;</div>
+        <div class="ctl" id="ctl-brake" data-control="brake">GRIP</div>
+        <div class="ctl" id="ctl-throttle" data-control="throttle">GO</div>
+        <div class="ctl" id="ctl-respawn" data-control="respawn">R</div>
+        <div class="ctl" id="ctl-restart" data-control="restart">&#8635;</div>
+      </div>
     </div>
-    <div id="rotate-overlay">Rotate your phone to landscape to play</div>
+    <div id="track-menu" class="hidden"></div>
     <div id="loading-screen">Soap Racer &mdash; loading&hellip;</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

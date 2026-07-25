@@ -17,15 +17,20 @@ iPhone Safari in landscape orientation.
 - use safe-area insets;
 - support dynamic viewport height;
 - prevent accidental page scrolling during gameplay;
-- provide orientation guidance when portrait mode is used.
+- in portrait, render the game rotated instead of blocking play
+  (implemented with plan 006: `#game-root` gets a 90° CSS transform
+  with swapped dimensions on portrait touch viewports; the transform
+  makes it the containing block for the fixed-position HUD and touch
+  controls, so they rotate along. The track menu is a normal page and
+  never rotates. Known caveat: `env(safe-area-inset-*)` values do not
+  rotate with the content).
 
 Platform facts learned on device (2026-07-18):
 
 - iOS Safari cannot be forced into landscape from a web page:
   `screen.orientation.lock()` is unsupported and the PWA manifest
-  `orientation` member is ignored. Landscape is guided, not enforced; a
-  rotated-canvas fallback (render the scene rotated 90° in portrait) is
-  the only stronger option and is queued as polish.
+  `orientation` member is ignored. Rendering rotated (above) is the
+  only stronger option than guidance.
 - iOS Safari ignores `user-scalable=no` and ignores `touch-action` for
   pinch zoom specifically; pinch must be blocked by cancelling WebKit's
   `gesturestart`/`gesturechange` events (see `apps/game/src/preventZoom.ts`).

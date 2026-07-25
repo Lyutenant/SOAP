@@ -5,30 +5,41 @@ replace this; see `docs/technical/TESTING.md`.
 
 Reference iPhone: iPhone 17 Pro (named 2026-07-25)
 
-| Check                                                         | Result (date, device, notes)                                                                                                                                                                                                     |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Game loads over Tailscale in Safari landscape                 | PASS 2026-07-18 — production deliverable served from the VPS                                                                                                                                                                     |
-| Touch: steer + throttle simultaneously with two thumbs        | PASS 2026-07-25 — iPhone 17 Pro, deliverable b78310d                                                                                                                                                                             |
-| Touch: brake/grip reachable without releasing steer           | PASS 2026-07-25 — iPhone 17 Pro                                                                                                                                                                                                  |
-| Respawn and restart buttons work and don't obstruct driving   | PASS 2026-07-25 — iPhone 17 Pro                                                                                                                                                                                                  |
-| Controls and HUD respect the notch / safe areas               | PASS 2026-07-25 — iPhone 17 Pro                                                                                                                                                                                                  |
-| Portrait shows the rotate overlay; rotating back resumes play | PASS 2026-07-18 — works; owner wants auto-landscape, which a web page cannot force (see MOBILE.md); rotated-canvas fallback queued as polish                                                                                     |
-| No page scroll, zoom, or text selection while driving         | PASS 2026-07-25 — pinch and double-tap both retested on iPhone 17 Pro after the gesture-guard fix; no zoom                                                                                                                       |
-| App switch away and back: game paused, timer did not jump     | PASS 2026-07-25 — iPhone 17 Pro                                                                                                                                                                                                  |
-| `?debug=1` FPS on the test track (record the number)          | PASS 2026-07-25 — felt smooth; number not recorded, capture on the next pass                                                                                                                                                     |
-| Sustained 3-minute session: FPS stable, phone not hot         | PASS 2026-07-25 — iPhone 17 Pro                                                                                                                                                                                                  |
-| Battery drain over a 10-minute session feels acceptable       | PASS 2026-07-25 — iPhone 17 Pro                                                                                                                                                                                                  |
+| Check                                                         | Result (date, device, notes)                                                                                                                 |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Game loads over Tailscale in Safari landscape                 | PASS 2026-07-18 — production deliverable served from the VPS                                                                                 |
+| Touch: steer + throttle simultaneously with two thumbs        | PASS 2026-07-25 — iPhone 17 Pro, deliverable b78310d                                                                                         |
+| Touch: brake/grip reachable without releasing steer           | PASS 2026-07-25 — iPhone 17 Pro                                                                                                              |
+| Respawn and restart buttons work and don't obstruct driving   | PASS 2026-07-25 — iPhone 17 Pro                                                                                                              |
+| Controls and HUD respect the notch / safe areas               | PASS 2026-07-25 — iPhone 17 Pro                                                                                                              |
+| Portrait shows the rotate overlay; rotating back resumes play | PASS 2026-07-18 — works; owner wants auto-landscape, which a web page cannot force (see MOBILE.md); rotated-canvas fallback queued as polish |
+| No page scroll, zoom, or text selection while driving         | PASS 2026-07-25 — pinch and double-tap both retested on iPhone 17 Pro after the gesture-guard fix; no zoom                                   |
+| App switch away and back: game paused, timer did not jump     | PASS 2026-07-25 — iPhone 17 Pro                                                                                                              |
+| `?debug=1` FPS on the test track (record the number)          | PASS 2026-07-25 — felt smooth; number not recorded, capture on the next pass                                                                 |
+| Sustained 3-minute session: FPS stable, phone not hot         | PASS 2026-07-25 — iPhone 17 Pro                                                                                                              |
+| Battery drain over a 10-minute session feels acceptable       | PASS 2026-07-25 — iPhone 17 Pro                                                                                                              |
 
 Bathroom-01 (`?track=bathroom-01`), added with Plan 004:
 
-| Check                                                           | Result (date, device, notes) |
-| --------------------------------------------------------------- | ---------------------------- |
-| `?debug=1` FPS on bathroom-01 (record the number)               | PASS 2026-07-25 — felt smooth; number not recorded, capture on the next pass |
-| Full run reaches the towel finish; practiced lap within 1–3 min | PASS 2026-07-25 — iPhone 17 Pro, deliverable b78310d |
-| Wet basin reads as drifty; toothpaste boost reads as faster     | PASS 2026-07-25 |
-| Drain swallows the soap and respawns it at cp-2                 | PASS 2026-07-25 |
-| Shortcut plank is rideable and falling off is recoverable       | PASS 2026-07-25 |
+| Check                                                           | Result (date, device, notes)                                                                                                          |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `?debug=1` FPS on bathroom-01 (record the number)               | PASS 2026-07-25 — felt smooth; number not recorded, capture on the next pass                                                          |
+| Full run reaches the towel finish; practiced lap within 1–3 min | PASS 2026-07-25 — iPhone 17 Pro, deliverable b78310d                                                                                  |
+| Wet basin reads as drifty; toothpaste boost reads as faster     | PASS 2026-07-25                                                                                                                       |
+| Drain swallows the soap and respawns it at cp-2                 | PASS 2026-07-25                                                                                                                       |
+| Shortcut plank is rideable and falling off is recoverable       | PASS 2026-07-25                                                                                                                       |
 | Layout/feel sign-off (owner)                                    | SIGNED OFF 2026-07-25 — "tested on iPhone and feel all good"; desktop pass 2026-07-24 after the readability fixes ("control is good") |
+
+Track menu and auto-landscape, added with Plan 006:
+
+| Check                                                              | Result (date, device, notes) |
+| ------------------------------------------------------------------ | ---------------------------- |
+| Bare URL shows the track menu; tapping a card starts the track     |                              |
+| TRK button returns to the menu; best times show on the cards       |                              |
+| Portrait: game renders rotated and is fully playable               |                              |
+| Rotating the device mid-run continues the run cleanly              |                              |
+| Safe areas while rotated: controls not under the notch/home bar    |                              |
+| `?debug=1` FPS numbers, test-flat and bathroom-01 (deferred twice) |                              |
 
 Handling feel from the first session: the current drift model reads
 correctly ("fits the physics of a soap"), but the owner is considering a

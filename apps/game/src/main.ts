@@ -1,4 +1,5 @@
 import { createGame } from "./game";
+import { MenuLoadError, showTrackMenu } from "./menu";
 import { installZoomGuards } from "./preventZoom";
 
 declare global {
@@ -30,32 +31,60 @@ if (new URLSearchParams(window.location.search).get("touch") === "1") {
 const canvas = document.getElementById("game-canvas");
 const loadingScreen = document.getElementById("loading-screen");
 const hudElement = document.getElementById("hud");
+const menuElement = document.getElementById("track-menu");
 
 if (
   !(canvas instanceof HTMLCanvasElement) ||
   loadingScreen === null ||
-  hudElement === null
+  hudElement === null ||
+  menuElement === null
 ) {
   throw new Error(
-    "index.html is missing the game canvas, loading screen, or HUD",
+    "index.html is missing the game canvas, loading screen, HUD, or menu",
   );
 }
 
-createGame(canvas, hudElement)
-  .then((game) => {
-    loadingScreen.classList.add("hidden");
-    window.__SOAP_DEBUG__ = {
-      horizontalSpeed: game.horizontalSpeed,
-      position: game.position,
-      surface: game.surface,
-      race: game.race,
-    };
-    window.__SOAP_READY__ = true;
-  })
-  .catch((error: unknown) => {
-    loadingScreen.textContent =
-      error instanceof Error && error.name === "TrackLoadError"
-        ? `Track failed to load: ${error.message}`
-        : "Soap Racer failed to start. See the console for details.";
-    console.error(error);
-  });
+// Back to the track menu: same page without query parameters.
+document.getElementById("ctl-menu")?.addEventListener("click", () => {
+  window.location.assign(window.location.pathname);
+});
+
+if (new URLSearchParams(window.location.search).get("track") === null) {
+  // No track requested: show the track-select menu instead of the game.
+  document.body.classList.add("menu-open");
+  menuElement.classList.remove("hidden");
+  showTrackMenu(menuElement)
+    .then(() => {
+      loadingScreen.classList.add("hidden");
+    })
+    .catch((error: unknown) => {
+      loadingScreen.classList.add("hidden");
+      const message = document.createElement("p");
+      message.className = "menu-error";
+      message.textContent =
+        error instanceof MenuLoadError
+          ? `Track list failed to load: ${error.message}`
+          : "Soap Racer failed to start. See the console for details.";
+      menuElement.replaceChildren(message);
+      console.error(error);
+    });
+} else {
+  createGame(canvas, hudElement)
+    .then((game) => {
+      loadingScreen.classList.add("hidden");
+      window.__SOAP_DEBUG__ = {
+        horizontalSpeed: game.horizontalSpeed,
+        position: game.position,
+        surface: game.surface,
+        race: game.race,
+      };
+      window.__SOAP_READY__ = true;
+    })
+    .catch((error: unknown) => {
+      loadingScreen.textContent =
+        error instanceof Error && error.name === "TrackLoadError"
+          ? `Track failed to load: ${error.message}`
+          : "Soap Racer failed to start. See the console for details.";
+      console.error(error);
+    });
+}

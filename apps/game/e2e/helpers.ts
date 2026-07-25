@@ -12,9 +12,13 @@ export async function gameReady(page: Page): Promise<void> {
 
 /**
  * Navigate to the game and wait for the readiness probe. Every spec
- * that drives the game starts here.
+ * that drives the game starts here. The bare URL shows the track menu
+ * (menu.spec.ts), so driving specs deep-link to a track.
  */
-export async function gotoGame(page: Page, url = "/"): Promise<void> {
+export async function gotoGame(
+  page: Page,
+  url = "/?track=test-flat",
+): Promise<void> {
   await page.goto(url);
   await gameReady(page);
 }

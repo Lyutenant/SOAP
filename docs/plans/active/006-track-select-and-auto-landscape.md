@@ -2,10 +2,16 @@
 
 ## Status (2026-07-25)
 
-Drafted after plans 004/005 closed; direction approved by the owner
-("track select + auto-landscape" chosen over audio, a second track, and
-handling exploration as the next slice). Detailed scope below awaits
-owner sign-off before implementation.
+Drafted after plans 004/005 closed; direction and scope approved by the
+owner same day. Implementation complete same day: all five slices
+landed, full suite green (lint, typecheck, 60 unit, validate:tracks,
+15 e2e incl. four new menu specs and the rotated-portrait spec).
+Remaining before this plan moves to completed:
+
+- owner look pass on the track cards (1 round of tweaks expected);
+- device pass rows in `docs/technical/DEVICE_CHECKLIST.md`, including
+  the twice-deferred FPS numbers;
+- Codex review.
 
 ## Goal
 

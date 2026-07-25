@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+import { gameReady } from "./helpers";
+
+test("bare URL lists the tracks; tapping a card starts that track", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const cards = page.locator(".track-card");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Sink Run");
+  await expect(page.locator("#game-canvas")).toBeHidden();
+
+  await page.locator(".track-card", { hasText: "Test Flat" }).click();
+  await gameReady(page);
+  expect(page.url()).toContain("track=test-flat");
+});
+
+test("the tracks button returns from the game to the menu", async ({
+  page,
+}) => {
+  await page.goto("/?track=test-flat");
+  await gameReady(page);
+
+  await page.locator("#ctl-menu").click();
+  await expect(page.locator(".track-card")).toHaveCount(2);
+  expect(page.url()).not.toContain("track=");
+});
+
+test("a deep link skips the menu", async ({ page }) => {
+  await page.goto("/?track=test-flat");
+  await gameReady(page);
+  await expect(page.locator("#track-menu")).toBeHidden();
+});
+
+test("a broken track index fails closed with a readable error", async ({
+  page,
+}) => {
+  await page.route("**/index.json", (route) =>
+    route.fulfill({ status: 500, body: "boom" }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".menu-error")).toContainText(
+    "Track list failed to load",
+  );
+  await expect(page.locator(".track-card")).toHaveCount(0);
+});

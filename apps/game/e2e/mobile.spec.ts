@@ -6,7 +6,7 @@ test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 const touch = { pointerType: "touch", isPrimary: true, bubbles: true };
 
 test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
-  await gotoGame(page, "/?touch=1");
+  await gotoGame(page, "/?touch=1&track=test-flat");
 
   await expect(page.locator("#ctl-throttle")).toBeVisible();
   await expect(page.locator("#ctl-left")).toBeVisible();
@@ -55,14 +55,34 @@ test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
   );
 });
 
-test("portrait shows the rotate overlay, landscape hides it", async ({
+test("portrait rotates the game and touch driving still works", async ({
   page,
 }) => {
-  await page.goto("/?touch=1");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator("#rotate-overlay")).toBeVisible();
+  await gotoGame(page, "/?touch=1&track=test-flat");
+
+  const rootTransform = () =>
+    page.evaluate(
+      () => getComputedStyle(document.getElementById("game-root")!).transform,
+    );
+  expect(await rootTransform()).not.toBe("none");
+
+  // The rotated game is fully playable: touch throttle moves the soap.
+  await page
+    .locator("#ctl-throttle")
+    .dispatchEvent("pointerdown", { ...touch, pointerId: 1 });
+  await page.waitForFunction(
+    () => window.__SOAP_DEBUG__!.horizontalSpeed() > 0.3,
+    undefined,
+    { timeout: 5_000 },
+  );
+  await page
+    .locator("#ctl-throttle")
+    .dispatchEvent("pointerup", { ...touch, pointerId: 1 });
+
+  // Back to landscape: the rotation is gone and play continues.
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.locator("#rotate-overlay")).toBeHidden();
+  expect(await rootTransform()).toBe("none");
 });
 
 test("hiding the page pauses the race timer; returning resumes it", async ({
@@ -130,7 +150,7 @@ test("pinch and double-tap zoom gestures are cancelled", async ({ page }) => {
 });
 
 test("?debug=1 shows the performance overlay", async ({ page }) => {
-  await gotoGame(page, "/?debug=1");
+  await gotoGame(page, "/?debug=1&track=test-flat");
   await expect(page.locator("#debug-overlay")).toContainText("FPS", {
     timeout: 5_000,
   });

@@ -85,6 +85,23 @@ describe("tracks directory", () => {
     expect(report!.message).toContain("multiple collision nodes");
   });
 
+  it("index.json must match track directories in both directions", async () => {
+    const fixtureRoot = join(
+      repoRoot,
+      "packages",
+      "track-schema",
+      "src",
+      "__fixtures__",
+      "bad-index",
+    );
+    const reports = await validateTracksDirectory(fixtureRoot);
+    const index = reports.find((r) => r.trackDir.endsWith("index.json"));
+    expect(index).toBeDefined();
+    expect(index!.ok).toBe(false);
+    expect(index!.message).toContain('listed track "phantom-track"');
+    expect(index!.message).toContain('track directory "unlisted"');
+  });
+
   it("reports a corrupt collision model without aborting the scan", async () => {
     const fixtureRoot = join(
       repoRoot,

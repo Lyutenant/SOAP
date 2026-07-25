@@ -1,6 +1,6 @@
 import type { RaceState } from "./track/race";
 
-function formatTime(seconds: number): string {
+export function formatTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds - minutes * 60;
   return `${minutes}:${rest.toFixed(2).padStart(5, "0")}`;

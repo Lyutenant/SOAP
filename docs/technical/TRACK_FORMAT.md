@@ -21,6 +21,13 @@ The current runtime consumes the unpacked layout over HTTP (a directory
 containing `track.json` and its assets). ZIP archive support arrives with
 user-generated content.
 
+Beside (not inside) the track packages, the site serves `index.json`:
+an ordered JSON array of track ids that drives the in-game track menu
+(plan 006). It is deployment inventory, not part of the `.soaptrack`
+format — package contents and versioning are unaffected by it.
+`pnpm validate:tracks` checks it both ways: every listed id must be a
+valid track directory, and every track directory must be listed.
+
 ## Required data
 
 `track.json` contains:

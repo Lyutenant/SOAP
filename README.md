@@ -38,8 +38,9 @@ pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs after layout 
 pnpm deliver                  # build + pack a deployable static site into deliverable/
 ```
 
-The game loads `tracks/test-flat/` by default; `?track=<id>` selects another
-directory under `tracks/`.
+The bare URL shows the track-select menu (driven by `tracks/index.json`);
+`?track=<id>` deep-links straight into a track directory under `tracks/`,
+which is what the e2e specs and dev iteration use.
 
 ### Deploying
 

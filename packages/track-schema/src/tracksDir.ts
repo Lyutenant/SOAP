@@ -61,6 +61,55 @@ async function surfaceMeshErrors(
   return errors;
 }
 
+const TRACK_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * The menu's `index.json` beside the track directories: an ordered
+ * array of track ids. Both directions must agree — a listed id without
+ * a directory would 404 in the menu, and an unlisted directory would
+ * ship invisible.
+ */
+function indexErrors(tracksRoot: string, trackDirNames: string[]): string[] {
+  const indexPath = join(tracksRoot, "index.json");
+  if (!existsSync(indexPath)) {
+    return ["missing index.json"];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(indexPath, "utf8"));
+  } catch (error) {
+    return [`invalid JSON: ${String(error)}`];
+  }
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every((id): id is string => typeof id === "string")
+  ) {
+    return ["index.json must be an array of track id strings"];
+  }
+  const errors: string[] = [];
+  for (const id of parsed) {
+    if (!TRACK_ID_PATTERN.test(id)) {
+      errors.push(`invalid track id "${id}"`);
+    }
+  }
+  if (new Set(parsed).size !== parsed.length) {
+    errors.push("index.json contains duplicate ids");
+  }
+  const present = new Set(trackDirNames);
+  for (const id of parsed) {
+    if (!present.has(id)) {
+      errors.push(`listed track "${id}" has no directory`);
+    }
+  }
+  const listed = new Set(parsed);
+  for (const name of trackDirNames) {
+    if (!listed.has(name)) {
+      errors.push(`track directory "${name}" is not listed in index.json`);
+    }
+  }
+  return errors;
+}
+
 export async function validateTracksDirectory(
   tracksRoot: string,
 ): Promise<TrackDirReport[]> {
@@ -68,6 +117,19 @@ export async function validateTracksDirectory(
     return [];
   }
   const reports: TrackDirReport[] = [];
+  const trackDirNames = readdirSync(tracksRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  const indexProblems = indexErrors(tracksRoot, trackDirNames);
+  reports.push(
+    indexProblems.length === 0
+      ? { trackDir: join(tracksRoot, "index.json"), ok: true, message: "ok" }
+      : {
+          trackDir: join(tracksRoot, "index.json"),
+          ok: false,
+          message: indexProblems.join("; "),
+        },
+  );
   for (const entry of readdirSync(tracksRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) {
       continue;
