@@ -67,22 +67,41 @@ test("portrait rotates the game and touch driving still works", async ({
     );
   expect(await rootTransform()).not.toBe("none");
 
-  // The rotated game is fully playable: touch throttle moves the soap.
-  await page
-    .locator("#ctl-throttle")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 1 });
+  // The canvas keeps its landscape-shaped drawing size while rotated.
+  const canvasSize = () =>
+    page.evaluate(() => {
+      const canvas = document.getElementById("game-canvas")!;
+      return { width: canvas.clientWidth, height: canvas.clientHeight };
+    });
+  expect(await canvasSize()).toEqual({ width: 844, height: 390 });
+
+  // Real hit-testing through the transform: press the throttle at its
+  // on-screen (rotated) position instead of dispatching synthetic
+  // events straight at the element.
+  const throttleBox = await page.locator("#ctl-throttle").boundingBox();
+  expect(throttleBox).not.toBeNull();
+  // The rotated control must actually be on the portrait screen.
+  expect(throttleBox!.x).toBeGreaterThanOrEqual(0);
+  expect(throttleBox!.y).toBeGreaterThanOrEqual(0);
+  expect(throttleBox!.x + throttleBox!.width).toBeLessThanOrEqual(390);
+  expect(throttleBox!.y + throttleBox!.height).toBeLessThanOrEqual(844);
+
+  await page.mouse.move(
+    throttleBox!.x + throttleBox!.width / 2,
+    throttleBox!.y + throttleBox!.height / 2,
+  );
+  await page.mouse.down();
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.horizontalSpeed() > 0.3,
     undefined,
     { timeout: 5_000 },
   );
-  await page
-    .locator("#ctl-throttle")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 1 });
+  await page.mouse.up();
 
   // Back to landscape: the rotation is gone and play continues.
   await page.setViewportSize({ width: 844, height: 390 });
   expect(await rootTransform()).toBe("none");
+  expect(await canvasSize()).toEqual({ width: 844, height: 390 });
 });
 
 test("hiding the page pauses the race timer; returning resumes it", async ({

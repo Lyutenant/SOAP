@@ -31,10 +31,11 @@ async function fetchTrackIds(): Promise<string[]> {
     !Array.isArray(parsed) ||
     !parsed.every((id): id is string => typeof id === "string") ||
     !parsed.every((id) => TRACK_ID_PATTERN.test(id)) ||
-    parsed.length === 0
+    parsed.length === 0 ||
+    new Set(parsed).size !== parsed.length
   ) {
     throw new MenuLoadError(
-      "track index must be a non-empty array of track ids",
+      "track index must be a non-empty array of unique track ids",
     );
   }
   return parsed;

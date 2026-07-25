@@ -85,6 +85,22 @@ describe("tracks directory", () => {
     expect(report!.message).toContain("multiple collision nodes");
   });
 
+  it("rejects a manifest whose metadata.id differs from the directory name", async () => {
+    const fixtureRoot = join(
+      repoRoot,
+      "packages",
+      "track-schema",
+      "src",
+      "__fixtures__",
+      "broken-tracks",
+    );
+    const reports = await validateTracksDirectory(fixtureRoot);
+    const report = reports.find((r) => r.trackDir.endsWith("id-mismatch"));
+    expect(report).toBeDefined();
+    expect(report!.ok).toBe(false);
+    expect(report!.message).toContain("does not match directory name");
+  });
+
   it("index.json must match track directories in both directions", async () => {
     const fixtureRoot = join(
       repoRoot,

@@ -45,3 +45,23 @@ test("a broken track index fails closed with a readable error", async ({
   );
   await expect(page.locator(".track-card")).toHaveCount(0);
 });
+
+const BAD_INDEX_BODIES: Record<string, string> = {
+  "malformed JSON": "not json {",
+  "path-traversal id": '["../secret"]',
+  "duplicate ids": '["test-flat", "test-flat"]',
+  "empty index": "[]",
+};
+
+for (const [label, body] of Object.entries(BAD_INDEX_BODIES)) {
+  test(`an index with ${label} fails closed`, async ({ page }) => {
+    await page.route("**/index.json", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body }),
+    );
+    await page.goto("/");
+    await expect(page.locator(".menu-error")).toContainText(
+      "Track list failed to load",
+    );
+    await expect(page.locator(".track-card")).toHaveCount(0);
+  });
+}

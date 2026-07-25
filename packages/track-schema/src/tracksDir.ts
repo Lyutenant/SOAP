@@ -160,6 +160,17 @@ export async function validateTracksDirectory(
       });
       continue;
     }
+    // The menu and deep links address tracks by directory name, but
+    // best-time storage keys use metadata.id; a mismatch silently
+    // splits or spoofs another track's stored times.
+    if (result.manifest.metadata.id !== entry.name) {
+      reports.push({
+        trackDir,
+        ok: false,
+        message: `metadata.id "${result.manifest.metadata.id}" does not match directory name "${entry.name}"`,
+      });
+      continue;
+    }
     const missingAssets = [
       result.manifest.scene.visualModel,
       result.manifest.scene.collisionModel,
