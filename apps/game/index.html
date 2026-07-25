@@ -162,22 +162,22 @@
       @media (orientation: portrait) and (pointer: coarse) {
         #game-root {
           inset: auto;
-          top: 100dvh;
-          left: 0;
+          top: 0;
+          left: 100dvw;
           width: 100dvh;
           height: 100dvw;
-          transform: rotate(-90deg);
+          transform: rotate(90deg);
           transform-origin: top left;
         }
       }
       @media (orientation: portrait) {
         body.force-touch #game-root {
           inset: auto;
-          top: 100dvh;
-          left: 0;
+          top: 0;
+          left: 100dvw;
           width: 100dvh;
           height: 100dvw;
-          transform: rotate(-90deg);
+          transform: rotate(90deg);
           transform-origin: top left;
         }
       }
