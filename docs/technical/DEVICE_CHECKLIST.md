@@ -30,6 +30,10 @@ Bathroom-01 (`?track=bathroom-01`), added with Plan 004:
 | Shortcut plank is rideable and falling off is recoverable       | PASS 2026-07-25                                                                                                                       |
 | Layout/feel sign-off (owner)                                    | SIGNED OFF 2026-07-25 — "tested on iPhone and feel all good"; desktop pass 2026-07-24 after the readability fixes ("control is good") |
 
+2026-07-25, after the plan 007 follow-up (surface patches rebuilt as
+6 mm chamfered overlays, 0fe7f72): owner re-drove bathroom-01 on device
+— "tested and feels alright".
+
 Track menu and auto-landscape, added with Plan 006:
 
 | Check                                                              | Result (date, device, notes) |
