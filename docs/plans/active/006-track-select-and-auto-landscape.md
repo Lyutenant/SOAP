@@ -6,12 +6,17 @@ Drafted after plans 004/005 closed; direction and scope approved by the
 owner same day. Implementation complete same day: all five slices
 landed, full suite green (lint, typecheck, 60 unit, validate:tracks,
 15 e2e incl. four new menu specs and the rotated-portrait spec).
+Device pass in progress: menu confirmed working on the phone, and the
+portrait rotation direction was flipped after the owner found it upside
+down (commit 9b61c3e). Codex review round done same day — all three
+findings fixed (metadata.id must match the directory name, client-side
+duplicate-id rejection, hit-tested portrait e2e; commit 9c1f56f).
+
 Remaining before this plan moves to completed:
 
-- owner look pass on the track cards (1 round of tweaks expected);
-- device pass rows in `docs/technical/DEVICE_CHECKLIST.md`, including
-  the twice-deferred FPS numbers;
-- Codex review.
+- device pass rows in `docs/technical/DEVICE_CHECKLIST.md`: mid-run
+  rotation, safe areas while rotated, TRK round-trip and best times on
+  cards, and the twice-deferred FPS numbers.
 
 ## Goal
 
