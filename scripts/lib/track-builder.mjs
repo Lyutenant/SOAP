@@ -4,7 +4,7 @@
  * list, keeping the two-model split of docs/technical/ASSET_PIPELINE.md.
  *
  * A part is:
- *   { name, kind: "box" | "wedge", size: [w, h, d], center: [x, y, z],
+ *   { name, kind: "box" | "wedge" | "cylinder", size: [w, h, d], center: [x, y, z],
  *     rotationDeg?: [x, y, z],   // Euler degrees, YXZ order (TRACK_FORMAT.md)
  *     color: [r, g, b],
  *     visualOnly?: boolean }     // decor: excluded from collision.glb
@@ -203,6 +203,67 @@ export function wedgeGeometry(w, h, d, offset = [0, 0, 0]) {
   };
 }
 
+/**
+ * Y-axis cylinder filling the (w, h, d) bounding box: elliptical cross
+ * section with radii w/2 (x) and d/2 (z), flat cap fans, smooth-shaded
+ * side with a seam so UVs stay meter-scaled (side u follows arc length).
+ */
+const CYLINDER_SEGMENTS = 24;
+export function cylinderGeometry(w, h, d, offset = [0, 0, 0]) {
+  const rx = w / 2;
+  const rz = d / 2;
+  const y = h / 2;
+  const meanRadius = (rx + rz) / 2;
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+  // side: bottom/top vertex pairs per segment, seam duplicated at 2π
+  for (let s = 0; s <= CYLINDER_SEGMENTS; s++) {
+    const angle = (s / CYLINDER_SEGMENTS) * Math.PI * 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const nx = cos / rx;
+    const nz = sin / rz;
+    const nLen = Math.hypot(nx, nz);
+    const u = angle * meanRadius;
+    positions.push(rx * cos, -y, rz * sin, rx * cos, y, rz * sin);
+    normals.push(nx / nLen, 0, nz / nLen, nx / nLen, 0, nz / nLen);
+    uvs.push(u, -y + offset[1], u, y + offset[1]);
+  }
+  for (let s = 0; s < CYLINDER_SEGMENTS; s++) {
+    const base = s * 2;
+    indices.push(base, base + 1, base + 3, base, base + 3, base + 2);
+  }
+  // caps: center fan each, flat normals
+  const cap = (capY, n, flip) => {
+    const centerIndex = positions.length / 3;
+    positions.push(0, capY, 0);
+    normals.push(...n);
+    uvs.push(...planarUv([0, capY, 0], n, offset));
+    for (let s = 0; s < CYLINDER_SEGMENTS; s++) {
+      const angle = (s / CYLINDER_SEGMENTS) * Math.PI * 2;
+      const corner = [rx * Math.cos(angle), capY, rz * Math.sin(angle)];
+      positions.push(...corner);
+      normals.push(...n);
+      uvs.push(...planarUv(corner, n, offset));
+    }
+    for (let s = 0; s < CYLINDER_SEGMENTS; s++) {
+      const a = centerIndex + 1 + s;
+      const b = centerIndex + 1 + ((s + 1) % CYLINDER_SEGMENTS);
+      indices.push(centerIndex, flip ? b : a, flip ? a : b);
+    }
+  };
+  cap(-y, [0, -1, 0], false);
+  cap(y, [0, 1, 0], true);
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint16Array(indices),
+  };
+}
+
 /** Euler degrees [x, y, z], applied yaw(Y) → pitch(X) → roll(Z), to a glTF quaternion. */
 export function eulerYXZToQuaternion([xDeg, yDeg, zDeg]) {
   const half = (deg) => (deg * Math.PI) / 360;
@@ -239,7 +300,9 @@ export async function buildGlb(parts, { withMaterials }) {
     const geometry =
       part.kind === "wedge"
         ? wedgeGeometry(...size, center)
-        : boxGeometry(...size, center);
+        : part.kind === "cylinder"
+          ? cylinderGeometry(...size, center)
+          : boxGeometry(...size, center);
     const position = doc
       .createAccessor()
       .setType("VEC3")

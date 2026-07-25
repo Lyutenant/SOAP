@@ -11,6 +11,7 @@ declare global {
       horizontalSpeed(): number;
       position(): [number, number, number];
       surface(): string | null;
+      stepStats(): { maxSpeed: number; surfaces: string[] };
       race(): {
         passed: number;
         total: number;
@@ -84,6 +85,7 @@ if (new URLSearchParams(window.location.search).get("track") === null) {
         horizontalSpeed: game.horizontalSpeed,
         position: game.position,
         surface: game.surface,
+        stepStats: game.stepStats,
         race: game.race,
       };
       window.__SOAP_READY__ = true;

@@ -54,6 +54,11 @@ export interface GameHandles {
   position(): [number, number, number];
   /** Id of the declared surface under the soap, or null. */
   surface(): string | null;
+  /**
+   * Peak speed and surfaces seen, accumulated inside the fixed step so
+   * e2e assertions cannot miss short-lived states when frames stall.
+   */
+  stepStats(): { maxSpeed: number; surfaces: string[] };
   race(): {
     passed: number;
     total: number;
@@ -176,6 +181,13 @@ export async function createGame(
   blobShadow.isPickable = false;
 
   const surfaces = new SurfaceTracker(physicsPlugin, track.surfaceBodies);
+  // Preallocated with every declared surface id so the per-step update
+  // below only writes existing keys (no allocations in the fixed step).
+  let statMaxSpeed = 0;
+  const statSurfaces = new Map<string, boolean>();
+  for (const surface of track.surfaceBodies.values()) {
+    statSurfaces.set(surface.id, false);
+  }
 
   const input = new PlayerInput();
   input.attachKeyboard(window);
@@ -195,6 +207,11 @@ export async function createGame(
     }
     surfaces.update(soap.position);
     rig.applyStep(frameInput, surfaces.modifier);
+    statMaxSpeed = Math.max(statMaxSpeed, rig.horizontalSpeed());
+    const statSurface = surfaces.surfaceId();
+    if (statSurface !== null) {
+      statSurfaces.set(statSurface, true);
+    }
     race.update(soap.position, frameInput.throttle > 0, PHYSICS_STEP_SECONDS);
     if (race.finished && race.finishSeconds !== null && !finishRecorded) {
       finishRecorded = true;
@@ -287,6 +304,12 @@ export async function createGame(
     horizontalSpeed: () => rig.horizontalSpeed(),
     position: () => [soap.position.x, soap.position.y, soap.position.z],
     surface: () => surfaces.surfaceId(),
+    stepStats: () => ({
+      maxSpeed: statMaxSpeed,
+      surfaces: [...statSurfaces.entries()]
+        .filter(([, seen]) => seen)
+        .map(([id]) => id),
+    }),
     race: () => ({
       passed: race.passedCount,
       total: race.totalCount,

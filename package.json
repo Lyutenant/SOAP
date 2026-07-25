@@ -18,6 +18,7 @@
     "validate:tracks": "vitest run packages/track-schema/src/tracksDir.test.ts",
     "generate:test-track": "node scripts/generate-test-track.mjs",
     "generate:bathroom-track": "node scripts/generate-bathroom-track.mjs",
+    "generate:office-track": "node scripts/generate-office-track.mjs",
     "deliver": "pnpm build && node scripts/make-deliverable.mjs"
   },
   "devDependencies": {

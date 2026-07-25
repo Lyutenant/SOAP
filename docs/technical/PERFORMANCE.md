@@ -11,6 +11,11 @@ both test-flat and bathroom-01 — on target. The display supports
 120 Hz; whether Safari grants the page a higher rAF rate has not been
 investigated and 60 remains the target.
 
+office-01 (2026-07-25, plan 007 device pass): 60 FPS on the iPhone —
+the densest track so far (75 collision meshes, 85 generator parts
+including decor, keycap slalom) still holds the target. Desktop dev
+pass on the MacBook ran at 120 FPS.
+
 ## Runtime targets
 
 - target render rate: 60 FPS;

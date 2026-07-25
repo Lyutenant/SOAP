@@ -41,6 +41,18 @@ Track menu and auto-landscape, added with Plan 006:
 | Safe areas while rotated: controls not under the notch/home bar    | PASS 2026-07-25 |
 | `?debug=1` FPS numbers, test-flat and bathroom-01 (deferred twice) | 60 FPS on both, 2026-07-25 (menu had been dropping the debug flag; fixed in 7b484ad) |
 
+Office-01 (`?track=office-01`), added with Plan 007:
+
+| Check                                                            | Result (date, device, notes) |
+| ---------------------------------------------------------------- | ---------------------------- |
+| `?debug=1` FPS on office-01 (record the number)                  | PASS 2026-07-25 — 60 FPS, iPhone 17 Pro (desktop pass: 120 FPS on the MacBook) |
+| Full run reaches the drawer finish; practiced lap within 1–3 min | PASS 2026-07-25 — iPhone 17 Pro, deliverable 009b73f-dirty |
+| Coffee spill reads as a slick boost; mouse pad reads as drifty   | PASS 2026-07-25              |
+| Desk-gap fall respawns at cp-4; bridge readable in both orients  | PASS 2026-07-25              |
+| Notebook plank is rideable; falling into the keycaps recoverable | PASS 2026-07-25              |
+| Hairpin around the pen is driftable at speed                     | PASS 2026-07-25              |
+| Layout/feel sign-off (owner)                                     | SIGNED OFF 2026-07-25 — MacBook desktop pass (120 FPS) and iPhone 17 Pro device pass (60 FPS), no tuning round needed |
+
 Handling feel from the first session: the current drift model reads
 correctly ("fits the physics of a soap"), but the owner is considering a
 different control design — see `docs/game-design/HANDLING_EXPLORATION.md`.

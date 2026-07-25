@@ -7,8 +7,9 @@ test("bare URL lists the tracks; tapping a card starts that track", async ({
   await page.goto("/");
 
   const cards = page.locator(".track-card");
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText("Sink Run");
+  await expect(cards.nth(1)).toContainText("Desk Dash");
   await expect(page.locator("#game-canvas")).toBeHidden();
 
   await page.locator(".track-card", { hasText: "Test Flat" }).click();
@@ -23,7 +24,7 @@ test("the tracks button returns from the game to the menu", async ({
   await gameReady(page);
 
   await page.locator("#ctl-menu").click();
-  await expect(page.locator(".track-card")).toHaveCount(2);
+  await expect(page.locator(".track-card")).toHaveCount(3);
   expect(page.url()).not.toContain("track=");
 });
 
@@ -37,7 +38,7 @@ test("query flags like debug=1 survive the menu round-trip", async ({
   await expect(page.locator("#debug-overlay")).toContainText("FPS");
 
   await page.locator("#ctl-menu").click();
-  await expect(page.locator(".track-card")).toHaveCount(2);
+  await expect(page.locator(".track-card")).toHaveCount(3);
   expect(page.url()).toContain("debug=1");
   expect(page.url()).not.toContain("track=");
 });

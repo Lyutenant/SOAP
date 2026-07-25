@@ -35,6 +35,7 @@ pnpm test:e2e      # Playwright smoke test (needs: pnpm --filter @soap/game exec
 pnpm validate:tracks          # validate every tracks/*/track.json + assets
 pnpm generate:test-track      # regenerate tracks/test-flat GLBs after layout changes
 pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs after layout changes
+pnpm generate:office-track    # regenerate tracks/office-01 GLBs after layout changes
 pnpm deliver                  # build + pack a deployable static site into deliverable/
 ```
 
