@@ -47,10 +47,11 @@ dependent, so it surfaced only under degraded-browser suite load. Both
 straights are now single continuous floor boxes with the coffee patches
 as 6 mm chamfered overlays (`surfaceOverlay` in the generator: feathered
 lips, generous overlaps, every joint a ≤1 mm step *down* in the travel
-direction). bathroom-01 keeps the flush-segment construction and shares
-the latent issue (its spec runs first, on a fresh browser); migrating
-it to overlays plus `stepStats()` in `bathroom.spec.ts` is the queued
-follow-up. The known plan-004 spawn-settle quirk (throttle during the
+direction). bathroom-01 shared the latent flush-segment construction
+and was migrated the same day (owner-requested follow-up): continuous
+counter and mint-run floors, dab/wet-patch/boost stripes as chamfered
+overlays (66 → 70 parts), lip meshes added to both surface entries, and
+`bathroom.spec.ts` moved to `stepStats()` with the slow budget. The known plan-004 spawn-settle quirk (throttle during the
 settle slides the soap backward) reproduces deterministically under
 extreme frame starvation — pre-existing, unchanged, noted here for the
 handling rework. Final state: full suite green including three

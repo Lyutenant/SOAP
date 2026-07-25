@@ -115,6 +115,46 @@ function wallsX(name, z, x0, x1, y0, y1, width = W) {
   }
 }
 
+/**
+ * Thin surface patch laid over a continuous floor: the slab protrudes
+ * 6 mm and is chamfered by feathered wedge lips overlapping slab and
+ * floor. Flush floor *segments* are not used for surface patches: the
+ * rotated boxes meet with a ~0.2 mm crevice (they shorten by cos of
+ * the pitch) whose exposed edge gives the soap lateral ghost-collision
+ * kicks — found as an intermittent full stall at the office-01 segment
+ * seam (plan 007) and shared by this construction until migrated.
+ */
+function surfaceOverlay(name, lipPrefix, color, x, z0, z1, topFn, dir, width = W) {
+  const pitch = deg(Math.atan((topFn(z0) - topFn(z1)) / (z1 - z0)));
+  const RISE = 0.006; // slab top above the floor
+  const LIP = 0.25; // lip length
+  const OV = 0.05; // lip overlap into the slab
+  floorZ(name, color, x, z0, z1, topFn(z0) + RISE, topFn(z1) + RISE);
+  // Every exposed joint, in travel order (`dir`): floor → lip feather
+  // tip buried 1 mm in the floor → up the lip → 1 mm step DOWN onto the
+  // slab → slab → 1 mm step DOWN onto the exit lip (its tall end rides
+  // over the buried slab edge) → down to a buried feather tip → floor.
+  const lip = (suffix, zc, height, rotationDeg) =>
+    wedge(
+      `${lipPrefix}-${suffix}`,
+      [width, height, LIP],
+      [x, topFn(zc) - 0.001 + height / 2, zc],
+      color,
+      rotationDeg,
+    );
+  const lowLip = (suffix, height) =>
+    lip(suffix, z0 + OV - LIP / 2, height, [pitch, 0, 0]);
+  const highLip = (suffix, height) =>
+    lip(suffix, z1 - OV + LIP / 2, height, [-pitch, 180, 0]);
+  if (dir > 0) {
+    lowLip("in", RISE + 0.002);
+    highLip("out", RISE);
+  } else {
+    highLip("in", RISE + 0.002);
+    lowLip("out", RISE);
+  }
+}
+
 // ---------------------------------------------------------------- soap dish
 // Raised dish (top 1.85) with a wedge ramp down to the counter (top 1.6).
 box("dish-floor", [1.8, FLOOR_T, 2.6], [0, 1.8, 2.0], DISH);
@@ -125,24 +165,18 @@ box("dish-rim-back", [2.0, WALL_H, 0.1], [0, 1.975, 0.65], DISH);
 wedge("dish-exit", [1.4, 0.25, 1.6], [0, 1.725, 4.1], DISH, [0, 180, 0]);
 
 // --------------------------------------------------- leg 1: counter straight
-// x = 0, z 4.9 → 45.8, top 1.6 → 1.2 (uniform grade). The toothpaste dab
-// and wet patch are floor segments (not overlays), so there are no lips.
+// x = 0, z 4.9 → 45.8, top 1.6 → 1.2 (uniform grade). One continuous
+// floor box (see surfaceOverlay): the toothpaste dab and wet patch are
+// chamfered overlays on top.
 const L1_Z0 = 4.9;
 const L1_Z1 = 45.8;
 const L1_Y0 = 1.6;
 const L1_Y1 = 1.2;
 const l1Top = (z) => L1_Y0 + ((L1_Y1 - L1_Y0) * (z - L1_Z0)) / (L1_Z1 - L1_Z0);
-const leg1 = [
-  ["counter-1", COUNTER, 4.9, 9.0],
-  ["start-dab", MINT, 9.0, 13.0],
-  ["counter-2", COUNTER, 13.0, 18.0],
-  ["start-wet-patch", WET, 18.0, 21.0],
-  ["counter-3", COUNTER, 21.0, 45.8],
-];
-for (const [name, color, z0, z1] of leg1) {
-  floorZ(name, color, 0, z0, z1, l1Top(z0), l1Top(z1));
-}
+floorZ("counter", COUNTER, 0, L1_Z0, L1_Z1, L1_Y0, L1_Y1);
 wallsZ("counter", 0, L1_Z0, L1_Z1, L1_Y0, L1_Y1);
+surfaceOverlay("start-dab", "dab-lip", MINT, 0, 9.0, 13.0, l1Top, 1);
+surfaceOverlay("start-wet-patch", "wet-lip", WET, 0, 18.0, 21.0, l1Top, 1);
 
 // ------------------------------------------------------------ corner 1 pad
 // Flat pad (top 1.2) turning the route from +Z onto -X.
@@ -216,23 +250,17 @@ box(
 );
 
 // ------------------------------------------- leg 3: toothpaste straight
-// x = -44, z 43.8 → 14.0, top 1.3 → 1.15, two boost stripes.
+// x = -44, z 43.8 → 14.0, top 1.3 → 1.15: one continuous floor with
+// the two boost stripes as chamfered overlays (-Z travel).
 const L3_Z0 = 43.8;
 const L3_Z1 = 14.0;
 const L3_Y0 = 1.3;
 const L3_Y1 = 1.15;
 const l3Top = (z) => L3_Y1 + ((L3_Y0 - L3_Y1) * (z - L3_Z1)) / (L3_Z0 - L3_Z1);
-const leg3 = [
-  ["mint-run-1", COUNTER, 43.8, 38.0],
-  ["boost-stripe-1", MINT, 38.0, 33.0],
-  ["mint-run-2", COUNTER, 33.0, 27.0],
-  ["boost-stripe-2", MINT, 27.0, 22.0],
-  ["mint-run-3", COUNTER, 22.0, 14.0],
-];
-for (const [name, color, zHigh, zLow] of leg3) {
-  floorZ(name, color, -44.0, zLow, zHigh, l3Top(zLow), l3Top(zHigh));
-}
+floorZ("mint-run", COUNTER, -44.0, L3_Z1, L3_Z0, l3Top(L3_Z1), l3Top(L3_Z0));
 wallsZ("mint-run", -44.0, L3_Z1, L3_Z0, l3Top(L3_Z1), l3Top(L3_Z0));
+surfaceOverlay("boost-stripe-1", "boost-1-lip", MINT, -44.0, 33.0, 38.0, l3Top, -1);
+surfaceOverlay("boost-stripe-2", "boost-2-lip", MINT, -44.0, 22.0, 27.0, l3Top, -1);
 
 // ------------------------------------------------- drop and towel finish
 // Counter edge (1.15) → ledge (0.75) → towel pit (0.15): the recoverable

@@ -101,6 +101,8 @@
       "id": "wet-porcelain",
       "meshes": [
         "start-wet-patch",
+        "wet-lip-in",
+        "wet-lip-out",
         "basin-ramp-down",
         "basin-floor-e",
         "basin-floor-w",
@@ -117,8 +119,14 @@
       "id": "toothpaste",
       "meshes": [
         "start-dab",
+        "dab-lip-in",
+        "dab-lip-out",
         "boost-stripe-1",
+        "boost-1-lip-in",
+        "boost-1-lip-out",
         "boost-stripe-2",
+        "boost-2-lip-in",
+        "boost-2-lip-out",
         "shortcut-plank"
       ],
       "friction": 0.03,
