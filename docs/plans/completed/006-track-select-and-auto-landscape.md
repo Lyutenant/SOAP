@@ -12,11 +12,11 @@ down (commit 9b61c3e). Codex review round done same day — all three
 findings fixed (metadata.id must match the directory name, client-side
 duplicate-id rejection, hit-tested portrait e2e; commit 9c1f56f).
 
-Remaining before this plan moves to completed:
-
-- device pass rows in `docs/technical/DEVICE_CHECKLIST.md`: mid-run
-  rotation, safe areas while rotated, TRK round-trip and best times on
-  cards, and the twice-deferred FPS numbers.
+2026-07-25: COMPLETED. Device pass signed off ("feels all good") with
+all checklist rows filled, including the long-deferred FPS numbers:
+60 FPS on both tracks (the debug flag had been dropped by menu
+navigation — found on device, fixed in 7b484ad). PERFORMANCE.md
+records the first measured numbers.
 
 ## Goal
 

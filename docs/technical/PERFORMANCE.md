@@ -6,6 +6,11 @@ The game should feel smooth on the reference iPhone: **iPhone 17 Pro**
 (named after the first full device pass, 2026-07-25). Budgets below are
 anchored to it; retune them if the reference device changes.
 
+First measured numbers (2026-07-25, production deliverable): 60 FPS on
+both test-flat and bathroom-01 — on target. The display supports
+120 Hz; whether Safari grants the page a higher rAF rate has not been
+investigated and 60 remains the target.
+
 ## Runtime targets
 
 - target render rate: 60 FPS;
