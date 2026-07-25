@@ -27,12 +27,13 @@ and blob shadow under the soap, and the chase camera pulled back with
 smooth heading follow. Known quirk, deferred: throttling during the
 spawn settle can slide the soap backward off the dish.
 
-Remaining before this plan moves to completed:
-
-- owner feel pass on desktop (`pnpm dev`, `?track=bathroom-01&debug=1`)
-  and layout tweaks in `scripts/generate-bathroom-track.mjs`;
-- device pass rows in `docs/technical/DEVICE_CHECKLIST.md`;
-- Codex review.
+2026-07-25: COMPLETED. Owner desktop feel pass ("control is good"),
+Codex review round done (both findings fixed: authored albedo textures
+preserved, duplicate surface-node names rejected by validator and
+loader), and the full device pass on the reference iPhone 17 Pro via
+the VPS deliverable (b78310d) signed off — checklist rows filled in
+`docs/technical/DEVICE_CHECKLIST.md`. FPS numbers were not recorded
+this pass; capture them next session on device.
 
 ## Goal
 

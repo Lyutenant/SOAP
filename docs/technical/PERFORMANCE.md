@@ -2,7 +2,9 @@
 
 ## Reference target
 
-The game should feel smooth on the chosen reference iPhone.
+The game should feel smooth on the reference iPhone: **iPhone 17 Pro**
+(named after the first full device pass, 2026-07-25). Budgets below are
+anchored to it; retune them if the reference device changes.
 
 ## Runtime targets
 

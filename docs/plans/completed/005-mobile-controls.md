@@ -4,13 +4,14 @@
 
 Implementation complete and Codex-reviewed (two rounds; all findings
 fixed). First real-device session done on the VPS deliverable; results in
-`docs/technical/DEVICE_CHECKLIST.md`. Remaining before this plan moves to
-completed:
+`docs/technical/DEVICE_CHECKLIST.md`.
 
-- retest zoom on device (pinch and double-tap separately) after the
-  gesture-guard fix in `apps/game/src/preventZoom.ts`;
-- name the reference iPhone and record the `?debug=1` FPS number;
-- finish the unfilled checklist rows.
+2026-07-25: COMPLETED. Second device pass on the named reference iPhone
+(iPhone 17 Pro, deliverable b78310d): pinch and double-tap zoom both
+retested clean after the gesture-guard fix, all checklist rows filled,
+owner signed off. The `?debug=1` FPS number was not recorded this pass;
+capture it next device session (PERFORMANCE.md budgets anchor to the
+iPhone 17 Pro).
 
 Follow-ups queued for later plans (not blocking):
 
