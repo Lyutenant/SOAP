@@ -124,7 +124,17 @@ function wallsX(name, z, x0, x1, y0, y1, width = W) {
  * kicks — found as an intermittent full stall at the office-01 segment
  * seam (plan 007) and shared by this construction until migrated.
  */
-function surfaceOverlay(name, lipPrefix, color, x, z0, z1, topFn, dir, width = W) {
+function surfaceOverlay(
+  name,
+  lipPrefix,
+  color,
+  x,
+  z0,
+  z1,
+  topFn,
+  dir,
+  width = W,
+) {
   const pitch = deg(Math.atan((topFn(z0) - topFn(z1)) / (z1 - z0)));
   const RISE = 0.006; // slab top above the floor
   const LIP = 0.25; // lip length
@@ -259,8 +269,26 @@ const L3_Y1 = 1.15;
 const l3Top = (z) => L3_Y1 + ((L3_Y0 - L3_Y1) * (z - L3_Z1)) / (L3_Z0 - L3_Z1);
 floorZ("mint-run", COUNTER, -44.0, L3_Z1, L3_Z0, l3Top(L3_Z1), l3Top(L3_Z0));
 wallsZ("mint-run", -44.0, L3_Z1, L3_Z0, l3Top(L3_Z1), l3Top(L3_Z0));
-surfaceOverlay("boost-stripe-1", "boost-1-lip", MINT, -44.0, 33.0, 38.0, l3Top, -1);
-surfaceOverlay("boost-stripe-2", "boost-2-lip", MINT, -44.0, 22.0, 27.0, l3Top, -1);
+surfaceOverlay(
+  "boost-stripe-1",
+  "boost-1-lip",
+  MINT,
+  -44.0,
+  33.0,
+  38.0,
+  l3Top,
+  -1,
+);
+surfaceOverlay(
+  "boost-stripe-2",
+  "boost-2-lip",
+  MINT,
+  -44.0,
+  22.0,
+  27.0,
+  l3Top,
+  -1,
+);
 
 // ------------------------------------------------- drop and towel finish
 // Counter edge (1.15) → ledge (0.75) → towel pit (0.15): the recoverable

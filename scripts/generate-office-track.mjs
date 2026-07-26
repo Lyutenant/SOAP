@@ -130,7 +130,17 @@ function wallsX(name, z, x0, x1, y0, y1, width = W) {
  * the pitch) whose exposed edge gives the soap lateral ghost-collision
  * kicks — found as an intermittent full stall at the segment seam.
  */
-function surfaceOverlay(name, lipPrefix, color, x, z0, z1, topFn, dir, width = W) {
+function surfaceOverlay(
+  name,
+  lipPrefix,
+  color,
+  x,
+  z0,
+  z1,
+  topFn,
+  dir,
+  width = W,
+) {
   const pitch = deg(Math.atan((topFn(z0) - topFn(z1)) / (z1 - z0)));
   const RISE = 0.006; // slab top above the floor
   const LIP = 0.25; // lip length
@@ -214,13 +224,21 @@ keycaps.forEach(([x, z], i) => {
     rotationDeg: [0, (i % 2 === 0 ? 1 : -1) * 12, 0],
   });
 });
-wedge("notebook-ramp-up", [0.35, 0.25, 1.5], [1.1, 1.485, 22.95], NOTEBOOK, [
-  0, 0, 0,
-]);
+wedge(
+  "notebook-ramp-up",
+  [0.35, 0.25, 1.5],
+  [1.1, 1.485, 22.95],
+  NOTEBOOK,
+  [0, 0, 0],
+);
 box("notebook-plank", [0.35, 0.1, 8.6], [1.1, 1.56, 28.0], NOTEBOOK);
-wedge("notebook-ramp-down", [0.35, 0.25, 1.5], [1.1, 1.485, 33.05], NOTEBOOK, [
-  0, 180, 0,
-]);
+wedge(
+  "notebook-ramp-down",
+  [0.35, 0.25, 1.5],
+  [1.1, 1.485, 33.05],
+  NOTEBOOK,
+  [0, 180, 0],
+);
 
 // exit lane back to 1.4 m width, flat to the corner
 floorZ("desk-run-3", DESK, 0, 34.0, 38.6, 1.36, 1.36);

@@ -14,7 +14,7 @@ green (lint, typecheck, 61 unit, validate:tracks, 21 e2e ×2 runs).
 
 Two findings worth keeping:
 
-- Driving *on* a cylinder cap picks up lateral ghost-edge impulses from
+- Driving _on_ a cylinder cap picks up lateral ghost-edge impulses from
   the cap's triangle fan (soap veered ~0.36 m over 8 m and stalled
   against a wall; bathroom-baseline drift is ~0.008 m). The coaster
   became a box; cylinders remain fine side-on (pen divider) and as
@@ -40,13 +40,13 @@ preallocated from the declared surface ids), menu spec now asserts the
 Desk Dash card, PERFORMANCE.md corrected to 75 collision meshes / 85
 generator parts. Chasing a residual in-suite e2e flake with per-step
 tracing then found a third geometry lesson: flush pitched floor
-*segments* meet with a ~0.2 mm crevice (rotated boxes shorten by cos of
+_segments_ meet with a ~0.2 mm crevice (rotated boxes shorten by cos of
 the pitch), and the exposed edge intermittently stalled the soap dead
 at the segment seam with lateral ghost-collision kicks — input-phase
 dependent, so it surfaced only under degraded-browser suite load. Both
 straights are now single continuous floor boxes with the coffee patches
 as 6 mm chamfered overlays (`surfaceOverlay` in the generator: feathered
-lips, generous overlaps, every joint a ≤1 mm step *down* in the travel
+lips, generous overlaps, every joint a ≤1 mm step _down_ in the travel
 direction). bathroom-01 shared the latent flush-segment construction
 and was migrated the same day (owner-requested follow-up): continuous
 counter and mint-run floors, dab/wet-patch/boost stripes as chamfered
@@ -91,7 +91,7 @@ in the track menu.
     fast line, the toothpaste/wet-porcelain pattern combined);
   - `mouse-pad`: `lateralGripMultiplier` < 1 for the drift hairpin,
     per the design doc's "mouse-pad drift zone".
-  Exact values are feel-pass tuning constants in the generator.
+    Exact values are feel-pass tuning constants in the generator.
 - **Geometry authoring**: `scripts/generate-office-track.mjs` built on
   `scripts/lib/track-builder.mjs`, one declarative parts table like
   the bathroom generator; `tracks/office-01/{visual,collision}.glb`
