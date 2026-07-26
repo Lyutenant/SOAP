@@ -8,11 +8,32 @@ interface TouchState {
 }
 
 /**
+ * Merge held sources into `out` without allocating. With `comboBrake`
+ * (portrait one-hand layout, plan 009) both steer sides held becomes a
+ * straight brake; without it they cancel to nothing, as always.
+ */
+export function resolveSoapInput(
+  left: boolean,
+  right: boolean,
+  throttle: boolean,
+  brake: boolean,
+  comboBrake: boolean,
+  out: SoapInput,
+): SoapInput {
+  const both = left && right;
+  out.steer = both ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
+  out.throttle = throttle ? 1 : 0;
+  out.brake = brake || (comboBrake && both) ? 1 : 0;
+  return out;
+}
+
+/**
  * Merges keyboard state and on-screen touch controls into one SoapInput.
  * `update()` recomputes in place so the fixed-step loop reads it without
  * allocating. Touch elements are wired via `data-control` attributes.
  */
 export class PlayerInput {
+  constructor(private readonly comboBrake = false) {}
   private readonly pressed = new Set<string>();
   private readonly touch: TouchState = {
     steerLeft: false,
@@ -93,18 +114,14 @@ export class PlayerInput {
 
   update(): SoapInput {
     const has = (code: string) => this.pressed.has(code);
-    const right =
-      has("KeyD") || has("ArrowRight") || this.touch.steerRight ? 1 : 0;
-    const left =
-      has("KeyA") || has("ArrowLeft") || this.touch.steerLeft ? 1 : 0;
-    this.input.steer = right - left;
-    this.input.throttle =
-      has("KeyW") || has("ArrowUp") || this.touch.throttle ? 1 : 0;
-    this.input.brake =
-      has("KeyS") || has("ArrowDown") || has("Space") || this.touch.brake
-        ? 1
-        : 0;
-    return this.input;
+    return resolveSoapInput(
+      has("KeyA") || has("ArrowLeft") || this.touch.steerLeft,
+      has("KeyD") || has("ArrowRight") || this.touch.steerRight,
+      has("KeyW") || has("ArrowUp") || this.touch.throttle,
+      has("KeyS") || has("ArrowDown") || has("Space") || this.touch.brake,
+      this.comboBrake,
+      this.input,
+    );
   }
 
   consumeReset(): boolean {

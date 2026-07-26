@@ -160,7 +160,7 @@
         inset: 0;
       }
       @media (orientation: portrait) and (pointer: coarse) {
-        #game-root {
+        body:not(.layout-portrait) #game-root {
           inset: auto;
           top: 0;
           left: 100dvw;
@@ -171,7 +171,7 @@
         }
       }
       @media (orientation: portrait) {
-        body.force-touch #game-root {
+        body.force-touch:not(.layout-portrait) #game-root {
           inset: auto;
           top: 0;
           left: 100dvw;
@@ -180,6 +180,53 @@
           transform: rotate(90deg);
           transform-origin: top left;
         }
+      }
+
+      /* Portrait one-hand prototype (plan 009, ?layout=portrait): the
+         game stays un-rotated; the lower screen splits into two
+         brake/steer halves with a boost button at the seam. The corner
+         buttons hide — one thumb drives everything. */
+      body.layout-portrait #ctl-left,
+      body.layout-portrait #ctl-right,
+      body.layout-portrait #ctl-throttle,
+      body.layout-portrait #ctl-brake {
+        display: none;
+      }
+      #portrait-zones {
+        display: none;
+      }
+      body.layout-portrait #portrait-zones {
+        display: block;
+      }
+      .zone {
+        position: fixed;
+        bottom: 0;
+        width: 50%;
+        height: 42dvh;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .zone:active {
+        background: rgba(232, 230, 227, 0.08);
+      }
+      #zone-left {
+        left: 0;
+      }
+      #zone-right {
+        right: 0;
+      }
+      /* After the zones in the DOM so it paints and hit-tests above
+         the seam they share. */
+      #ctl-boost {
+        width: 4rem;
+        height: 4rem;
+        left: 50%;
+        margin-left: -2rem;
+        bottom: calc(env(safe-area-inset-bottom) + 1rem);
+      }
+      body.layout-portrait #debug-overlay {
+        bottom: calc(42dvh + 0.5rem);
       }
 
       /* Track select: a plain page, never rotated. */
@@ -272,6 +319,11 @@
         <div class="ctl" id="ctl-throttle" data-control="throttle">GO</div>
         <div class="ctl" id="ctl-respawn" data-control="respawn">R</div>
         <div class="ctl" id="ctl-restart" data-control="restart">&#8635;</div>
+        <div id="portrait-zones">
+          <div class="zone" id="zone-left" data-control="steerLeft"></div>
+          <div class="zone" id="zone-right" data-control="steerRight"></div>
+          <div class="ctl" id="ctl-boost" data-control="throttle">GO</div>
+        </div>
       </div>
     </div>
     <div id="track-menu" class="hidden"></div>

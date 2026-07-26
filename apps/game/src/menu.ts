@@ -65,6 +65,52 @@ async function fetchTrackTitle(
 }
 
 /**
+ * A prototype-flag toggle: flips `?param=value` in the address bar, so
+ * the cards' flag preservation carries it into the game and back — no
+ * hand-typed query strings on the phone.
+ */
+function createFlagToggle(
+  root: HTMLElement,
+  id: string,
+  captionText: string,
+  param: string,
+  value: string,
+): HTMLLabelElement {
+  const toggle = document.createElement("label");
+  toggle.className = "menu-toggle";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.id = id;
+  checkbox.checked =
+    new URLSearchParams(window.location.search).get(param) === value;
+  const caption = document.createElement("span");
+  caption.textContent = captionText;
+  toggle.append(checkbox, caption);
+  checkbox.addEventListener("change", () => {
+    const params = new URLSearchParams(window.location.search);
+    if (checkbox.checked) {
+      params.set(param, value);
+    } else {
+      params.delete(param);
+    }
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      query === "" ? window.location.pathname : `?${query}`,
+    );
+    for (const card of root.querySelectorAll<HTMLAnchorElement>(
+      "a.track-card",
+    )) {
+      const cardParams = new URLSearchParams(window.location.search);
+      cardParams.set("track", card.dataset.trackId ?? "");
+      card.href = `?${cardParams.toString()}`;
+    }
+  });
+  return toggle;
+}
+
+/**
  * Build the track-select screen inside `root`. Each card is a plain
  * link to `?track=<id>`, so starting a track goes through the normal
  * boot-and-validate path. Throws MenuLoadError on a bad index; the
@@ -81,41 +127,27 @@ export async function showTrackMenu(root: HTMLElement): Promise<void> {
   tagline.className = "menu-tagline";
   tagline.textContent = "Pick a track";
 
-  // Model B prototype toggle (plan 008): flips ?model=b in the address
-  // bar, so the cards' flag preservation carries it into the game and
-  // back — no hand-typed query strings on the phone.
-  const toggle = document.createElement("label");
-  toggle.className = "menu-toggle";
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.id = "model-b-toggle";
-  checkbox.checked =
-    new URLSearchParams(window.location.search).get("model") === "b";
-  const caption = document.createElement("span");
-  caption.textContent = "Consumable-soap prototype (Model B)";
-  toggle.append(checkbox, caption);
-  checkbox.addEventListener("change", () => {
-    const params = new URLSearchParams(window.location.search);
-    if (checkbox.checked) {
-      params.set("model", "b");
-    } else {
-      params.delete("model");
-    }
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      query === "" ? window.location.pathname : `?${query}`,
-    );
-    for (const card of root.querySelectorAll<HTMLAnchorElement>(
-      "a.track-card",
-    )) {
-      const cardParams = new URLSearchParams(window.location.search);
-      cardParams.set("track", card.dataset.trackId ?? "");
-      card.href = `?${cardParams.toString()}`;
-    }
-  });
-  root.append(heading, tagline, toggle);
+  root.append(
+    heading,
+    tagline,
+    // Model B prototype (plan 008).
+    createFlagToggle(
+      root,
+      "model-b-toggle",
+      "Consumable-soap prototype (Model B)",
+      "model",
+      "b",
+    ),
+    // Portrait one-hand prototype (plan 009). Checked, the game runs
+    // Model B regardless of the toggle above (the layout implies it).
+    createFlagToggle(
+      root,
+      "portrait-toggle",
+      "Portrait one-hand prototype",
+      "layout",
+      "portrait",
+    ),
+  );
 
   ids.forEach((id, i) => {
     const card = document.createElement("a");

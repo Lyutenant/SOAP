@@ -44,12 +44,29 @@ const SOAP_SIZE = { width: 0.05, height: 0.025, depth: 0.08 };
 
 /**
  * Chase framing (docs/game-design/OVERVIEW.md): far enough back and low
- * enough that several meters of corridor ahead stay in frame.
+ * enough that several meters of corridor ahead stay in frame. Babylon's
+ * fov is the vertical angle (0.8 is the engine default).
  */
-const CAMERA_RADIUS = 1.3;
-const CAMERA_BETA = 1.05; // polar angle from +Y: ~30° above the horizon, clears the walls
-/** How fast the camera swings behind the soap's heading, per second. */
-const CAMERA_FOLLOW_RATE = 2.5;
+const LANDSCAPE_CAMERA = {
+  radius: 1.3,
+  beta: 1.05, // polar angle from +Y: ~30° above the horizon, clears the walls
+  /** How fast the camera swings behind the soap's heading, per second. */
+  followRate: 2.5,
+  fov: 0.8,
+};
+/**
+ * Portrait prototype (plan 009): a tall frame shows ~0.46x the
+ * horizontal angle, so sit further back, more overhead, and with a
+ * wider vertical fov to keep the corridor ahead readable; follow
+ * faster because corners exit the narrow frame sooner. Starting
+ * values — expected to move during the on-device feel pass.
+ */
+const PORTRAIT_CAMERA = {
+  radius: 1.7,
+  beta: 0.95,
+  followRate: 3.5,
+  fov: 1.0,
+};
 
 /**
  * Model B prototype constants (plan 008; not accepted design). Dev-only
@@ -146,15 +163,23 @@ export async function createGame(
   // coordinates and GLB coordinates are the same space.
   scene.useRightHandedSystem = true;
 
+  // Portrait one-hand prototype (plan 009): un-rotated portrait frame,
+  // its own camera tuning, and Model B implied — with no self-throttle
+  // there is nothing for the one-thumb layout to drive under Model A.
+  const portrait =
+    new URLSearchParams(window.location.search).get("layout") === "portrait";
+  const cameraTuning = portrait ? PORTRAIT_CAMERA : LANDSCAPE_CAMERA;
+
   const camera = new ArcRotateCamera(
     "camera",
     -Math.PI / 2,
-    CAMERA_BETA,
-    CAMERA_RADIUS,
+    cameraTuning.beta,
+    cameraTuning.radius,
     new Vector3(0, SOAP_SIZE.height / 2, 0),
     scene,
   );
   camera.minZ = 0.01;
+  camera.fov = cameraTuning.fov;
   // The chase camera is code-owned: no attachControl, so touches and mouse
   // gestures (pinch, drag-orbit, wheel) can never move it during driving.
 
@@ -198,6 +223,7 @@ export async function createGame(
   // Handling Model B prototype behind ?model=b (plan 008): consumable
   // controller, start launch, wear, dev pickups. Default stays Model A.
   const modelB =
+    portrait ||
     new URLSearchParams(window.location.search).get("model") === "b";
   const consumable = modelB
     ? new ConsumableSoapController(DEFAULT_CONSUMABLE_SOAP_CONFIG)
@@ -273,7 +299,9 @@ export async function createGame(
     statSurfaces.set(surface.id, false);
   }
 
-  const input = new PlayerInput();
+  // Portrait's two halves double as the straight brake when both are
+  // held (comboBrake); the default layout keeps them cancelling.
+  const input = new PlayerInput(portrait);
   input.attachKeyboard(window);
   input.attachTouchControls(document);
 
@@ -398,7 +426,7 @@ export async function createGame(
       const delta = desiredAlpha - camera.alpha;
       const shortest = Math.atan2(Math.sin(delta), Math.cos(delta));
       const dt = engine.getDeltaTime() / 1000;
-      camera.alpha += shortest * Math.min(1, CAMERA_FOLLOW_RATE * dt);
+      camera.alpha += shortest * Math.min(1, cameraTuning.followRate * dt);
     }
 
     // Project the blob shadow onto whatever track geometry is below.

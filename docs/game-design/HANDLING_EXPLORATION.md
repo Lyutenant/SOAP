@@ -113,3 +113,36 @@ Round 3 (owner feedback from the round-2 build):
   counter now only runs with zero boost charges. Stopped with charges
   left, the game waits for the player to burst out; death is reserved
   for a stop with nothing to spend. Awaiting re-test.
+
+## Portrait one-hand prototype (plan 009, 2026-07-26)
+
+The owner is evaluating a portrait, one-handed, Temple-Run-style
+direction. Implemented behind `?layout=portrait` (menu toggle
+"Portrait one-hand prototype"), built directly on Model B — with no
+self-throttle there is nothing for a one-thumb layout to drive under
+Model A, so the flag implies `?model=b`:
+
+- the plan-006 auto-landscape rotation is bypassed; the game fills the
+  portrait viewport un-rotated;
+- the lower ~42% of the screen splits into two touch halves that feed
+  the existing steer-left/right inputs — Model B's left/right brakes —
+  so one thumb steers; holding both halves is a straight brake
+  (`comboBrake` in `apps/game/src/input.ts`; the default layout keeps
+  the both-sides-cancel behavior, pinned by a unit test);
+- a small `GO` button at the seam between the halves spends boost
+  charges;
+- portrait camera tuning (`PORTRAIT_CAMERA` in `apps/game/src/game.ts`:
+  further back, more overhead, wider vertical FOV, faster follow) —
+  starting values, expected to move on device.
+
+Accepting portrait as the real mode (doc rewrites, default change,
+track/camera authoring for the tall frame) is a separate decision.
+
+### Portrait verdict (owner, on the reference iPhone)
+
+Pending. Known watch items for the pass: 90° corners were authored for
+the landscape frame and may read late in the narrow view (a look-ahead
+camera offset is the obvious next lever); a thumb sliding across the
+midline keeps its original half's brake until lifted (pointer
+capture); boost-button placement at the seam vs. a side edge is a
+CSS-only change, decided by thumb feel.
