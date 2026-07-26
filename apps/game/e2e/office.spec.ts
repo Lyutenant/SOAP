@@ -14,9 +14,9 @@ test("office-01: the coffee spill boosts the start straight", async ({
   page,
 }) => {
   // Runs late in the suite, where the headless browser is at its most
-  // frame-starved: the ~6 game-second drive can stretch past the 30 s
-  // default test budget in wall time.
-  test.slow();
+  // frame-starved: dilation above 8x has been observed there, so the
+  // ~7 game-second drive gets a budget to match.
+  test.setTimeout(180_000);
   await gotoGame(page, "/?track=office-01");
 
   // On the coaster at the start grid: no declared surface underneath.
@@ -24,11 +24,24 @@ test("office-01: the coffee spill boosts the start straight", async ({
     null,
   );
 
+  // Do not throttle during the spawn settle: the known plan-004 quirk
+  // (throttle mid-settle slides the soap backward) reproduces under
+  // extreme frame starvation late in the suite. Wait for rest on the
+  // coaster first — a game-state condition, immune to time dilation.
+  await page.waitForFunction(
+    () => {
+      const debug = window.__SOAP_DEBUG__!;
+      const y = debug.position()[1];
+      return y > 1.75 && y < 1.78 && debug.horizontalSpeed() < 0.05;
+    },
+    undefined,
+    { timeout: 30_000 },
+  );
   await page.keyboard.down("KeyW");
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.race().passed >= 1,
     undefined,
-    { timeout: 60_000 },
+    { timeout: 120_000 },
   );
   await page.keyboard.up("KeyW");
 

@@ -24,4 +24,5 @@ export type { ConsumableSoapConfig } from "./consumable";
 export {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
+  isStalledStep,
 } from "./consumable";

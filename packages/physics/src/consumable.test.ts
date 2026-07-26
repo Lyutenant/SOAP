@@ -3,6 +3,7 @@ import { DEFAULT_SOAP_CONTROLLER_CONFIG } from "./config";
 import {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
+  isStalledStep,
 } from "./consumable";
 import { createSoapBodyState, createSoapForces } from "./controller";
 import { NEUTRAL_SURFACE_MODIFIER } from "./surface";
@@ -35,12 +36,11 @@ describe("no self-propulsion", () => {
     expect(sim.position.z).toBe(0);
   });
 
-  it("momentum decays under baseline drag, throttle or not", () => {
+  it("momentum is preserved on a neutral surface (zero baseline drag)", () => {
     const { sim } = makeSim();
     sim.velocity.z = 3;
     sim.run({ steer: 0, throttle: 1, brake: 0 }, 2, DT);
-    expect(sim.horizontalSpeed()).toBeLessThan(3);
-    expect(sim.horizontalSpeed()).toBeGreaterThan(0);
+    expect(sim.horizontalSpeed()).toBeCloseTo(3, 6);
   });
 });
 
@@ -102,29 +102,32 @@ describe("differential friction steering", () => {
 });
 
 describe("wear", () => {
-  it("braking wears the bar faster than rolling; standing still wears nothing", () => {
+  it("only braking wears the bar; coasting and standing still wear nothing", () => {
     const rolling = makeSim();
     rolling.sim.velocity.z = 3;
     rolling.sim.run(COAST, 1, DT);
-    const rollingWear = 1 - rolling.controller.massFraction;
-    expect(rollingWear).toBeGreaterThan(0);
+    expect(rolling.controller.massFraction).toBe(1);
 
     const grinding = makeSim();
     grinding.sim.velocity.z = 3;
     grinding.sim.run(BOTH_BRAKES, 1, DT);
-    expect(1 - grinding.controller.massFraction).toBeGreaterThan(rollingWear);
+    expect(grinding.controller.massFraction).toBeLessThan(1);
 
     const parked = makeSim();
     parked.sim.run(BOTH_BRAKES, 1, DT);
     expect(parked.controller.massFraction).toBe(1);
   });
 
-  it("wet terrain wears slower than dry (lateral grip as the friction proxy)", () => {
-    const dry = makeSim();
+  it("with rolling wear configured, wet terrain wears slower than dry", () => {
+    // Rolling wear defaults to 0 (neutral surfaces); the surface-scaled
+    // wear path stays tunable for special terrain.
+    const worn = { ...cfg, rollingWearRate: 0.01 };
+    const dry = makeSim(worn);
     dry.sim.velocity.z = 3;
     dry.sim.run(COAST, 1, DT);
+    expect(dry.controller.massFraction).toBeLessThan(1);
 
-    const wet = makeSim();
+    const wet = makeSim(worn);
     wet.sim.velocity.z = 3;
     wet.sim.run(COAST, 1, DT, WET);
 
@@ -149,6 +152,24 @@ describe("wear", () => {
     expect(controller.massFraction).toBe(0.5);
     controller.resetMass();
     expect(controller.massFraction).toBe(1);
+  });
+});
+
+describe("stall-death predicate", () => {
+  it("counts only a genuine stop with no rescue in hand", () => {
+    // Stopped, no charges: stalled.
+    expect(isStalledStep(cfg, 0.05, 0, 0)).toBe(true);
+    // Stopped but holding a boost charge: the player can burst out.
+    expect(isStalledStep(cfg, 0.05, 0, 1)).toBe(false);
+    // Rolling at speed: not stalled.
+    expect(isStalledStep(cfg, 3, 0, 0)).toBe(false);
+    // Falling (or bouncing) with low horizontal speed: not stalled —
+    // the failHeight respawn owns falls.
+    expect(isStalledStep(cfg, 0.05, -3, 0)).toBe(false);
+    expect(isStalledStep(cfg, 0.05, 0.8, 0)).toBe(false);
+    // Threshold edges: exactly at the configured speeds is not below.
+    expect(isStalledStep(cfg, cfg.stallSpeed, 0, 0)).toBe(false);
+    expect(isStalledStep(cfg, 0.05, cfg.stallVerticalSpeed, 0)).toBe(false);
   });
 });
 

@@ -15,6 +15,7 @@ declare global {
         maxSpeed: number;
         surfaces: string[];
         mass: number | null;
+        charges: number | null;
       };
       wearOut(): void;
       race(): {

@@ -78,6 +78,12 @@ export class SoapRig {
     size: { width: number; height: number; depth: number },
     /** Alternate handling model; defaults to the accepted SoapController. */
     controller?: SoapStepper,
+    /**
+     * Soap-shape contact friction. Model B passes 0: neutral surfaces
+     * must not bleed speed, and all handling friction comes from the
+     * controller anyway.
+     */
+    contactFriction = 0.05,
   ) {
     this.controller = controller ?? new SoapController(config);
 
@@ -91,7 +97,7 @@ export class SoapRig {
     // Havok copies the vertices at shape creation; the source mesh is done.
     hullSource.dispose();
     // Handling comes from the controller, not contact friction.
-    shape.material = { friction: 0.05, restitution: 0.1 };
+    shape.material = { friction: contactFriction, restitution: 0.1 };
     // Membership lets the surface raycast (started inside the soap) skip it.
     shape.filterMembershipMask = SOAP_FILTER_GROUP;
     this.body = new PhysicsBody(mesh, PhysicsMotionType.DYNAMIC, false, scene);
@@ -181,5 +187,25 @@ export class SoapRig {
    */
   queueLaunch(speed: number): void {
     this.pendingLaunchSpeed = speed;
+  }
+
+  /**
+   * True while a queued launch has not been applied yet. Boost spends
+   * must wait it out: the launch's setLinearVelocity would wipe an
+   * impulse applied in the same window (and eat the charge).
+   */
+  get launchPending(): boolean {
+    return this.pendingLaunchSpeed !== null;
+  }
+
+  /**
+   * Instant speed change along the soap's facing (Model B boost-charge
+   * burst). An impulse, not a velocity write, so mid-collision physics
+   * stays sane.
+   */
+  boostImpulse(deltaV: number, bodyMass: number): void {
+    this.mesh.getDirectionToRef(Axis.Z, this.tmp);
+    this.tmp.scaleInPlace(deltaV * bodyMass);
+    this.body.applyImpulse(this.tmp, this.mesh.absolutePosition);
   }
 }

@@ -21,6 +21,34 @@ duplicated between the two configs), and the zero-mass respawn gained
 real e2e coverage via a `wearOut()` dev probe (grinding to zero
 organically takes ~50 m, too slow for a spec).
 
+Round 2 (same day, after the owner's device verdict "iterate" —
+stranding reproduced): neutral surfaces (zero baseline drag and rolling
+wear; the bar wears only from braking), sustained near-stop is death
+(checkpoint respawn + relaunch), and pickups now grant boost charges
+(start 2, cap 3) spent with the throttle input as an instant burst.
+Verdict details in `HANDLING_EXPLORATION.md`. The office spec also
+gained a settle-wait before throttling — its new late-suite slot
+reproduced the known plan-004 settle quirk under frame starvation.
+Full suite green: 74 unit, 25 e2e, four consecutive worst-case chained
+runs. Awaiting the round-2 device re-test.
+
+Round 3 (owner feedback from the round-2 build): brake-steer torque
+cut to ~parity with the default model (was ~4x, "extremely
+sensitive"); stall death now fires only with zero boost charges — a
+stopped soap with a rescue in hand waits for the player to burst out
+(e2e: stop-with-charges holds still, the burst escapes from
+standstill, and only an exhausted stop dies). Track-design principle
+recorded for the eventual retrofit: majority-neutral terrain, boost
+and friction as short kart-style zones. Existing tracks deliberately
+unchanged. Full suite green, three worst-case chained runs.
+
+Second Codex review round (after rounds 2–3): two doc/comment
+staleness fixes applied by the reviewer, two coverage gaps closed on
+our side — the stall-death policy became a pure unit-tested predicate
+(`isStalledStep`, thresholds moved into the config), and the
+launch-pending boost gate gained deterministic e2e coverage via a
+synthetic keydown dispatched in the same JS task as `wearOut()`.
+
 Originally: draft for owner review. Executes the "agreed next step" recorded in
 `docs/game-design/HANDLING_EXPLORATION.md`: prototype the
 soap-as-consumable handling model as a config-switchable alternate
@@ -43,6 +71,17 @@ models back-to-back on device and record a verdict.
 
 ## In scope
 
+> **Round-2 deltas** (owner iteration after the round-1 device verdict;
+> authoritative where they contradict the round-1 bullets below):
+> baseline drag and rolling wear default to zero — neutral surfaces
+> preserve momentum and the bar wears only from braking; sustained
+> near-stop (not counting vertical falls) is a fail state that respawns
+> and relaunches; dev pickups grant boost charges (start 2, cap 3)
+> instead of restoring mass; the throttle input is the boost button —
+> one charge per press, an instant burst, ignored while a launch is
+> pending; Model B zeroes the soap's Havok contact friction so the
+> neutral floor cannot bleed speed.
+
 - **`ConsumableSoapController` in `packages/physics`**: same fixed-step
   forces-only contract and `SurfaceModifier` input as `SoapController`,
   own typed config. Behavior: no self-propulsion (momentum comes from
@@ -51,31 +90,34 @@ models back-to-back on device and record a verdict.
   slow the soap and yaw it toward the harder-braked side (differential
   friction steering); both-brakes as straight braking with the current
   grip/recovery role.
-- **Soap resource**: mass starts at 100%; drained per-step by brake
-  friction and by surface contact scaled with surface friction (dry
-  fast-wearing, wet slow-wearing — terrain choice becomes a health
-  tradeoff). At zero: respawn at the last checkpoint with a configured
-  fraction restored (also the stranding answer under test: respawn
-  restores the start-launch speed). Visual wear: the soap mesh scales
-  down with mass; the collider stays constant in this prototype
-  (collider shrink is a recorded open question, config-flagged off).
+- **Soap resource**: mass starts at 100%; round 2 defaults wear to
+  brake friction only, with the surface-scaled rolling-wear path kept
+  tunable for special terrain. At zero: respawn at the last checkpoint
+  with a configured fraction restored (also the stranding answer under
+  test: respawn restores the start-launch speed). Visual wear: the soap
+  mesh scales down with mass; the collider stays constant in this
+  prototype (collider shrink is a recorded open question, config-flagged
+  off).
 - **Input mapping (prototype-only, no touch UI redesign)**: existing
   axes reinterpreted under `?model=b` — A/left = left brake, D/right =
-  right brake, S/Space/brake button = both. Throttle input is ignored.
-  Touch steer zones become the two brakes, so current controls work
-  unmodified.
+  right brake, S/Space/brake button = both. Round 2 reuses throttle as
+  the boost button: one charge per press, ignored while launch is
+  pending. Touch steer zones become the two brakes, so current controls
+  work unmodified.
 - **Game wiring**: `?model=b` query flag selects the controller in the
   rig (flag survives the menu round-trip like `?debug=1`); start
-  launch impulse; a minimal HUD mass readout; dev-only pickups behind
-  the flag — hardcoded positions per track in game code (explicitly
-  not track format), restoring a mass fraction on touch.
+  launch impulse; minimal HUD mass and boost readouts; dev-only pickups
+  behind the flag — hardcoded positions per track in game code
+  (explicitly not track format), granting boost charges on touch.
 - **Tests**: unit — no self-acceleration, asymmetric brake yaws toward
-  the braked side, mass drain monotonic under friction and scaled by
-  surface, pickup restore clamps at 100%, and a regression proving the
-  default model's output is untouched. e2e — `?model=b` on bathroom-01
-  launches and descends the counter, braking drains the mass probe
-  (`stepStats` extended with mass), zero-mass respawn restores it; all
-  existing specs pass unmodified.
+  the braked side, neutral coasting preserves momentum, brake wear
+  drains mass, optional rolling wear is surface-scaled, restore clamps
+  at 100%, and a regression proving the default model's output is
+  untouched. e2e — `?model=b` launches and descends the counter,
+  braking drains the mass probe (`stepStats` extended with mass and
+  charges), zero-mass respawn restores it, pickups grant charges,
+  boost spending is edge-triggered, and exhausted sustained stop
+  respawns/relaunches; all existing specs pass unmodified.
 - **Docs**: `HANDLING_EXPLORATION.md` gains a prototype-findings
   section and the A/B verdict; `DEVICE_CHECKLIST.md` gains the A/B
   pass rows. No other design docs change in this plan.
@@ -111,8 +153,9 @@ models back-to-back on device and record a verdict.
   unmodified;
 - `?model=b` plays test-flat, bathroom-01, and office-01: start launch
   moves the soap, braking steers it, mass wears visibly and reads in
-  the HUD, zero mass respawns with partial restore, a dev pickup
-  restores mass;
+  the HUD, zero mass respawns with partial restore, a dev pickup grants
+  a boost charge, the throttle spends one as a burst, and sustained
+  near-stop with no charges is a fail state;
 - Model B unit tests pass (drain math, differential yaw, no
   self-acceleration, pickup clamp);
 - new e2e spec green in the full chained suite (the plan-007 worst-case
@@ -131,7 +174,7 @@ models back-to-back on device and record a verdict.
    zero-mass respawn rule, `stepStats` mass probe → verify: unit
    tests; manual wear-down run.
 4. Dev pickups behind the flag on all three tracks → verify: manual
-   pickup restore; e2e spec `model-b.spec.ts`.
+   charge pickup and spend; e2e spec `model-b.spec.ts`.
 5. Chained-suite runs, `HANDLING_EXPLORATION.md` prototype notes,
    checklist rows, deliverable → verify: full suite ×3; owner A/B
    device pass and verdict.

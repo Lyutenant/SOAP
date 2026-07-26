@@ -52,11 +52,13 @@ iPhone; decide by feel. Only then update `SOAP_HANDLING.md`,
 `CORE_GAMEPLAY.md`, and the track format — each via the normal approval
 workflow. None of the ideas above are final.
 
-## Prototype (plan 008, 2026-07-25)
+## Prototype round 1 (plan 008, 2026-07-25)
 
 Implemented behind `?model=b` on every track; the default game is
-untouched (pinned-trajectory regression test). How the prototype maps
-the ideas:
+untouched (pinned-trajectory regression test). How round 1 mapped the
+ideas — **superseded where the round-2 verdict section below says so**
+(wear is now brake-only, pickups grant boost charges, throttle is the
+boost button):
 
 - `ConsumableSoapController` in `packages/physics`: no self-propulsion;
   left/right analog brakes reinterpret the existing steer axis (A/D,
@@ -80,4 +82,34 @@ Tuning constants: `DEFAULT_CONSUMABLE_SOAP_CONFIG` in
 
 ### A/B verdict (owner, on the reference iPhone)
 
-Pending.
+Round 1 (2026-07-25): **iterate**. The predicted stranding failure
+reproduced immediately — the soap stopped and could no longer move.
+Owner direction for round 2, quoted in intent:
+
+- most track surface should be neutral — no acceleration, no friction:
+  momentum is preserved and becomes the managed resource;
+- speed reaching zero means dead (respawn), replacing soft stranding;
+- boost becomes a collected item, consumed each time it is used.
+
+Round 2 changes (same prototype, still no format change): baseline
+drag and rolling wear zeroed (wear now comes only from braking);
+sustained near-stop triggers the fail respawn with a fresh launch;
+dev pickups grant boost charges (start 2, cap 3) instead of restoring
+mass; the throttle input returns as the boost button — one charge per
+press, an instant burst along the heading.
+
+Round 3 (owner feedback from the round-2 build):
+
+- **Track-design principle for Model B** (guidance for the retrofit
+  plan if the model is accepted; existing tracks unchanged for now):
+  the large majority of terrain should be neutral surface. Boost and
+  friction elements must be short, localized zones — kart-game pads
+  and hazards, seconds of influence, not long stretches. The current
+  tracks' long zones (bathroom's wet basin most of all) predate this.
+- **Turning was extremely sensitive**: `brakeSteerTorque` cut from
+  8e-4 to 3e-4 — roughly steering parity with the default model at
+  speed instead of ~4x.
+- **Stall death fired while a rescue was still in hand**: the stall
+  counter now only runs with zero boost charges. Stopped with charges
+  left, the game waits for the player to burst out; death is reserved
+  for a stop with nothing to spend. Awaiting re-test.

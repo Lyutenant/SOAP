@@ -35,12 +35,16 @@ export interface ConsumableSoapConfig {
   padForce: number;
   /** Forward speed in m/s at which a unit-strength pad's push fades to zero. */
   maxPadSpeed: number;
-  /** Speed in m/s the game launches the soap with at the start (and restore-respawns). */
+  /** Speed in m/s the game launches the soap with at the start and after respawns. */
   launchSpeed: number;
   /** Wear per meter traveled at full one-sided brake, as a fraction of the bar. */
   brakeWearRate: number;
   /** Wear per meter traveled on a neutral surface, scaled by lateral grip. */
   rollingWearRate: number;
+  /** Horizontal speed in m/s below which the soap counts as stopped. */
+  stallSpeed: number;
+  /** Vertical speed in m/s above which the soap counts as falling, not stalled. */
+  stallVerticalSpeed: number;
   /** Yaw angular-velocity damping, in N·m·s. */
   yawDamping: number;
   /** Upright-restoring spring torque, in N·m per unit of tilt. */
@@ -53,14 +57,17 @@ export interface ConsumableSoapConfig {
 
 /**
  * Starting point for the A/B prototype; expected to change during feel
- * passes. Wear budget intuition: a ~90 s lap at ~3 m/s wears ~25% from
- * rolling contact, and full-brake grinding costs ~1%/m on top.
+ * passes. Round-2 direction (owner, HANDLING_EXPLORATION.md): neutral
+ * surfaces — zero baseline drag and zero rolling wear, so momentum is
+ * preserved and the bar wears only when braking (~1%/m at full brake).
  */
 export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   mass: 0.1,
-  forwardDrag: 0.15,
+  forwardDrag: 0,
   brakeDrag: 2,
-  brakeSteerTorque: 8e-4,
+  // Round 3: 8e-4 was "extremely sensitive" on device — roughly 4x the
+  // default model's authority at speed. Start near parity instead.
+  brakeSteerTorque: 3e-4,
   brakeSteerSpeedFalloff: 0.35,
   baseLateralGrip: 4,
   gripSpeedFalloff: 0.3,
@@ -69,7 +76,9 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   maxPadSpeed: 6,
   launchSpeed: 4,
   brakeWearRate: 0.01,
-  rollingWearRate: 0.001,
+  rollingWearRate: 0,
+  stallSpeed: 0.2,
+  stallVerticalSpeed: 0.5,
   yawDamping: 1.2e-4,
   uprightSpring: 2e-4,
   uprightDamping: 5e-5,
@@ -80,14 +89,34 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
 const MIN_HEADING_LENGTH = 1e-3;
 
 /**
+ * Model B fail-state predicate: one step counts toward stall death only
+ * when the soap is stopped with no rescue in hand — a soap that is
+ * falling or bouncing (vertical motion) is not stalled, and a stopped
+ * soap holding boost charges waits for the player to burst out.
+ * The caller owns the consecutive-step counter and its threshold.
+ */
+export function isStalledStep(
+  config: Pick<ConsumableSoapConfig, "stallSpeed" | "stallVerticalSpeed">,
+  horizontalSpeed: number,
+  verticalSpeed: number,
+  boostCharges: number,
+): boolean {
+  return (
+    boostCharges === 0 &&
+    horizontalSpeed < config.stallSpeed &&
+    Math.abs(verticalSpeed) < config.stallVerticalSpeed
+  );
+}
+
+/**
  * Handling Model B: the soap is a consumable. No self-propulsion —
  * momentum comes from the start launch, gravity, and boost surfaces
  * read as acceleration pads. The existing SoapInput is reinterpreted:
  * steer -1/1 is the left/right analog brake, brake is both, throttle
  * is ignored. Asymmetric braking yaws the nose toward the harder-braked
- * side (differential friction); braking and rolling contact wear the
- * bar down (`massFraction`), scaled by the surface's lateral grip so
- * wet terrain wears slower than dry.
+ * side (differential friction); braking wears the bar down
+ * (`massFraction`). Optional rolling wear is still surface-scaled for
+ * special terrain, but defaults to zero for neutral surfaces.
  *
  * step() is allocation-free; call it only from the fixed-step loop.
  */
@@ -208,9 +237,9 @@ export class ConsumableSoapController implements SoapStepper {
     out.torque.x += -state.angularVelocity.x * cfg.uprightDamping;
     out.torque.z += -state.angularVelocity.z * cfg.uprightDamping;
 
-    // Wear: grinding the brakes and rolling contact both consume the
-    // bar, proportional to distance covered this step. Lateral grip is
-    // the terrain-friction proxy, so wet (low grip) wears slowly.
+    // Wear: grinding the brakes consumes the bar, proportional to
+    // distance covered this step. Rolling wear is optional and uses
+    // lateral grip as the terrain-friction proxy.
     const wearRate =
       cfg.brakeWearRate * (brakeLeft + brakeRight) +
       cfg.rollingWearRate * surface.lateralGripMultiplier;

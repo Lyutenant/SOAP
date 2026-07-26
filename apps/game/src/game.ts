@@ -18,6 +18,7 @@ import {
   DEFAULT_SOAP_CONTROLLER_CONFIG,
   GRAVITY,
   PHYSICS_STEP_SECONDS,
+  isStalledStep,
 } from "@soap/physics";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 // GPU-dependent, tree-shaken side effects: on GPUs with float-render
@@ -55,12 +56,19 @@ const CAMERA_FOLLOW_RATE = 2.5;
  * pickups are hardcoded per track — deliberately not track format 1.x.
  */
 const MODEL_B_RESPAWN_MASS = 0.35;
-const MODEL_B_PICKUP_RESTORE = 0.25;
 const MODEL_B_PICKUP_RADIUS = 0.25;
+/** Boost-charge economy (round 2): pickups grant charges, W spends one. */
+const MODEL_B_START_CHARGES = 2;
+const MODEL_B_MAX_CHARGES = 3;
+const MODEL_B_BOOST_DELTA_V = 2.5;
+/** Steps of consecutive stall (isStalledStep) before the fail respawn. */
+const MODEL_B_STALL_STEPS = 60;
 /** Visual-only wear: the collider stays constant in this prototype. */
 const MODEL_B_MIN_VISUAL_SCALE = 0.35;
 const MODEL_B_PICKUPS: Record<string, [number, number, number][]> = {
-  "test-flat": [[0, 0.15, 8]],
+  // Early enough that the pickup → boost e2e choreography fits on the
+  // 12 m strip before the soap coasts off the end.
+  "test-flat": [[0, 0.15, 5]],
   "bathroom-01": [
     [-26.0, 0.85, 46.85],
     [-44.0, 1.35, 30.0],
@@ -82,7 +90,12 @@ export interface GameHandles {
    * e2e assertions cannot miss short-lived states when frames stall.
    * `mass` is the consumable model's remaining bar; null under Model A.
    */
-  stepStats(): { maxSpeed: number; surfaces: string[]; mass: number | null };
+  stepStats(): {
+    maxSpeed: number;
+    surfaces: string[];
+    mass: number | null;
+    charges: number | null;
+  };
   /** e2e-only: wear the bar to zero so the zero-mass respawn can be tested. No-op under Model A. */
   wearOut(): void;
   race(): {
@@ -201,31 +214,39 @@ export async function createGame(
     rigConfig,
     SOAP_SIZE,
     consumable ?? undefined,
+    // Model B: zero contact friction, or Havok bleeds speed on the
+    // "neutral" floor and momentum-preservation breaks (review finding).
+    consumable !== null ? 0 : undefined,
   );
+  let boostCharges = MODEL_B_START_CHARGES;
+  let boostHeld = false;
+  let stallSteps = 0;
+  const stallVelocity = new Vector3();
   const launchIfModelB = () => {
     if (consumable !== null) {
       rig.queueLaunch(consumable.config.launchSpeed);
+      stallSteps = 0;
     }
   };
   const spawn = race.respawnTarget();
   rig.teleport(spawn.position, spawn.rotation);
   launchIfModelB();
 
-  const pickups = (modelB ? (MODEL_B_PICKUPS[track.manifest.metadata.id] ?? []) : []).map(
-    (position, i) => {
-      const mesh = MeshBuilder.CreateTorus(
-        `dev-pickup-${i}`,
-        { diameter: 0.3, thickness: 0.05, tessellation: 20 },
-        scene,
-      );
-      const material = new StandardMaterial(`dev-pickup-mat-${i}`, scene);
-      material.diffuseColor = new Color3(0.98, 0.83, 0.2);
-      material.emissiveColor = new Color3(0.5, 0.4, 0.05);
-      mesh.material = material;
-      mesh.position.set(...position);
-      return { mesh, collected: false };
-    },
-  );
+  const pickups = (
+    modelB ? (MODEL_B_PICKUPS[track.manifest.metadata.id] ?? []) : []
+  ).map((position, i) => {
+    const mesh = MeshBuilder.CreateTorus(
+      `dev-pickup-${i}`,
+      { diameter: 0.3, thickness: 0.05, tessellation: 20 },
+      scene,
+    );
+    const material = new StandardMaterial(`dev-pickup-mat-${i}`, scene);
+    material.diffuseColor = new Color3(0.98, 0.83, 0.2);
+    material.emissiveColor = new Color3(0.5, 0.4, 0.05);
+    mesh.material = material;
+    mesh.position.set(...position);
+    return { mesh, collected: false };
+  });
 
   // Blob shadow: a dark disc projected onto the ground below the soap
   // gives the height/drift cue that flat lighting cannot.
@@ -265,6 +286,7 @@ export async function createGame(
       const start = race.respawnTarget();
       rig.teleport(start.position, start.rotation);
       consumable?.resetMass();
+      boostCharges = MODEL_B_START_CHARGES;
       launchIfModelB();
       for (const pickup of pickups) {
         pickup.collected = false;
@@ -273,17 +295,37 @@ export async function createGame(
     } else if (input.consumeReset() || soap.position.y < race.failHeight) {
       const target = race.respawnTarget();
       rig.teleport(target.position, target.rotation);
+      boostCharges = Math.max(boostCharges, MODEL_B_START_CHARGES);
       launchIfModelB();
-    } else if (consumable !== null && consumable.massFraction === 0) {
-      // The bar wore away: the consumable model's fail state. Respawn
-      // with a partial bar and launch speed (the stranding answer under
-      // test — see plan 008).
+    } else if (
+      consumable !== null &&
+      (consumable.massFraction === 0 || stallSteps >= MODEL_B_STALL_STEPS)
+    ) {
+      // Model B fail states: the bar wore away, or the soap stopped —
+      // with no self-propulsion, sustained near-stop is death (round 2
+      // direction, HANDLING_EXPLORATION.md). Respawn keeps a partial
+      // bar, refills starting charges, and relaunches.
       const target = race.respawnTarget();
       rig.teleport(target.position, target.rotation);
-      consumable.resetMass(MODEL_B_RESPAWN_MASS);
+      if (consumable.massFraction === 0) {
+        consumable.resetMass(MODEL_B_RESPAWN_MASS);
+      }
+      boostCharges = Math.max(boostCharges, MODEL_B_START_CHARGES);
       launchIfModelB();
     }
     if (consumable !== null) {
+      // Stall-death policy lives in isStalledStep (unit-tested): a
+      // falling soap is not stalled, and a stopped soap with charges
+      // left waits for the player's rescue burst.
+      rig.body.getLinearVelocityToRef(stallVelocity);
+      stallSteps = isStalledStep(
+        consumable.config,
+        rig.horizontalSpeed(),
+        stallVelocity.y,
+        boostCharges,
+      )
+        ? stallSteps + 1
+        : 0;
       for (const pickup of pickups) {
         if (!pickup.collected) {
           const dx = soap.position.x - pickup.mesh.position.x;
@@ -293,10 +335,23 @@ export async function createGame(
           if (dx * dx + dy * dy + dz * dz < r * r) {
             pickup.collected = true;
             pickup.mesh.isVisible = false;
-            consumable.restore(MODEL_B_PICKUP_RESTORE);
+            boostCharges = Math.min(boostCharges + 1, MODEL_B_MAX_CHARGES);
           }
         }
       }
+      // The throttle input is the boost button: one charge per press.
+      // While a launch is pending its setLinearVelocity would wipe the
+      // impulse, so the press is ignored and the charge kept.
+      if (
+        frameInput.throttle > 0 &&
+        !boostHeld &&
+        boostCharges > 0 &&
+        !rig.launchPending
+      ) {
+        boostCharges -= 1;
+        rig.boostImpulse(MODEL_B_BOOST_DELTA_V, consumable.config.mass);
+      }
+      boostHeld = frameInput.throttle > 0;
     }
     surfaces.update(soap.position);
     rig.applyStep(frameInput, surfaces.modifier);
@@ -375,7 +430,12 @@ export async function createGame(
     }
 
     debugVectors.update(soap.absolutePosition, debugVelocity, debugHeading);
-    hud.update(race, bestTime, consumable?.massFraction ?? null);
+    hud.update(
+      race,
+      bestTime,
+      consumable?.massFraction ?? null,
+      consumable !== null ? boostCharges : null,
+    );
   });
 
   if (new URLSearchParams(window.location.search).get("debug") === "1") {
@@ -418,6 +478,7 @@ export async function createGame(
         .filter(([, seen]) => seen)
         .map(([id]) => id),
       mass: consumable?.massFraction ?? null,
+      charges: consumable !== null ? boostCharges : null,
     }),
     wearOut: () => consumable?.resetMass(0),
     race: () => ({

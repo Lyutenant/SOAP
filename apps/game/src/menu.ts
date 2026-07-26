@@ -80,11 +80,47 @@ export async function showTrackMenu(root: HTMLElement): Promise<void> {
   const tagline = document.createElement("p");
   tagline.className = "menu-tagline";
   tagline.textContent = "Pick a track";
-  root.append(heading, tagline);
+
+  // Model B prototype toggle (plan 008): flips ?model=b in the address
+  // bar, so the cards' flag preservation carries it into the game and
+  // back — no hand-typed query strings on the phone.
+  const toggle = document.createElement("label");
+  toggle.className = "menu-toggle";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.id = "model-b-toggle";
+  checkbox.checked =
+    new URLSearchParams(window.location.search).get("model") === "b";
+  const caption = document.createElement("span");
+  caption.textContent = "Consumable-soap prototype (Model B)";
+  toggle.append(checkbox, caption);
+  checkbox.addEventListener("change", () => {
+    const params = new URLSearchParams(window.location.search);
+    if (checkbox.checked) {
+      params.set("model", "b");
+    } else {
+      params.delete("model");
+    }
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      query === "" ? window.location.pathname : `?${query}`,
+    );
+    for (const card of root.querySelectorAll<HTMLAnchorElement>(
+      "a.track-card",
+    )) {
+      const cardParams = new URLSearchParams(window.location.search);
+      cardParams.set("track", card.dataset.trackId ?? "");
+      card.href = `?${cardParams.toString()}`;
+    }
+  });
+  root.append(heading, tagline, toggle);
 
   ids.forEach((id, i) => {
     const card = document.createElement("a");
     card.className = "track-card";
+    card.dataset.trackId = id;
     // Preserve flags like ?debug=1 or ?touch=1 across menu navigation.
     const params = new URLSearchParams(window.location.search);
     params.set("track", id);
