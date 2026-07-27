@@ -114,6 +114,42 @@ Round 3 (owner feedback from the round-2 build):
   left, the game waits for the player to burst out; death is reserved
   for a stop with nothing to spend. Awaiting re-test.
 
+Round 4 (owner feedback from the portrait build, 2026-07-26): turning
+still too sensitive. Owner's intent, paraphrased: one-sided braking
+should yaw the soap **body** relatively quickly while the **velocity
+vector** rotates only slowly through lateral friction — visible drift,
+which is also exactly what `SOAP_HANDLING.md` prescribes. Analysis
+found the controller fighting that intent three ways, all fixed:
+
+- **One-sided braking was boosting lateral grip** — the brake average
+  fed the grip boost, gluing velocity to heading 1.75x harder at the
+  moment drift should open. Now only the both-sided overlap
+  (`min(brakeLeft, brakeRight)`) boosts grip: one side opens a drift,
+  both sides is the grip/recovery brake (as `SOAP_HANDLING.md` always
+  described it).
+- **Steering authority grew with speed** (saturating at ~2.9x; ~2.4x
+  Model A at 6 m/s — the round-3 "parity" held only near 2 m/s). New
+  curve `fwd / (1 + (fwd/brakeSteerPeakSpeed)^2)` peaks at
+  `brakeSteerPeakSpeed` (3 m/s) and tapers above: going fast means
+  wider, more committed drifts (owner decision).
+- **`yawDamping` doubled** (1.2e-4 → 2e-4): terminal yaw rate at the
+  authority peak drops ~215°/s → ~130°/s, and body rotation stops
+  sooner after release (τ 0.62 s → 0.37 s).
+
+Owner decisions recorded: authority tapers at speed; **spin-out stays
+possible** when a one-side brake is overheld (no drift clamp) — from
+pad speed a held brake drifts past 60°; from launch speed it
+self-limits near ~50°. Both-brakes recovers. Unit tests pin all four
+behaviors via `SoapSim.driftAngle()`; `?debug=1` now shows a live
+`drift °` readout for correlating device feel with these constants.
+Fallback levers left untouched for the device pass: `baseLateralGrip`
+(4) and `gripSpeedFalloff` (0.3), still shared with Model A's values.
+
+Round-4 verdict (owner, 2026-07-27): **the drifting feels right** —
+the round-4 constants stand as the Model B control baseline. Remaining
+focus shifts to the owner's second consideration: track design for
+this handling model.
+
 ## Portrait one-hand prototype (plan 009, 2026-07-26)
 
 The owner is evaluating a portrait, one-handed, Temple-Run-style

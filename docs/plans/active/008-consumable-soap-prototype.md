@@ -49,6 +49,22 @@ our side — the stall-death policy became a pure unit-tested predicate
 launch-pending boost gate gained deterministic e2e coverage via a
 synthetic keydown dispatched in the same JS task as `wearOut()`.
 
+Round 4 (2026-07-26, owner feedback from the portrait build: "turning
+still too sensitive", with the drift intuition that the body should
+yaw faster than the velocity vector rotates): grip boost decoupled
+from one-sided braking (only the both-brake overlap adds grip, so a
+one-sided brake opens a drift instead of gluing velocity to heading);
+steering authority reshaped to peak at `brakeSteerPeakSpeed` (3 m/s,
+replaces `brakeSteerSpeedFalloff`) and taper above it; `yawDamping`
+doubled to 2e-4 (~130°/s terminal yaw at the peak). Owner decisions:
+authority tapers at speed; spin-out stays possible on an overheld
+one-side brake (no clamp), both-brakes recovers. Five drift unit
+tests added via the previously unused `SoapSim.driftAngle()`;
+`?debug=1` gained a drift-angle readout for the tuning loop. Details
+in `HANDLING_EXPLORATION.md` round 4. Verdict (owner, 2026-07-27):
+the drifting feels right — round-4 constants stand as the control
+baseline.
+
 Originally: draft for owner review. Executes the "agreed next step" recorded in
 `docs/game-design/HANDLING_EXPLORATION.md`: prototype the
 soap-as-consumable handling model as a config-switchable alternate

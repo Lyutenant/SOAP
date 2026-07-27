@@ -23,13 +23,16 @@ export interface ConsumableSoapConfig {
   brakeDrag: number;
   /** Yaw torque in N·m at full one-sided brake and unit steering authority. */
   brakeSteerTorque: number;
-  /** Shapes how friction-steering authority saturates with speed, in s/m. */
-  brakeSteerSpeedFalloff: number;
+  /**
+   * Forward speed in m/s where friction-steering authority peaks;
+   * authority tapers off above it (fast = wider, more committed drifts).
+   */
+  brakeSteerPeakSpeed: number;
   /** Lateral-velocity damping rate at standstill, in 1/s. */
   baseLateralGrip: number;
   /** How quickly lateral grip falls off with speed, in s/m. */
   gripSpeedFalloff: number;
-  /** Fractional lateral-grip increase at full combined brake. */
+  /** Fractional lateral-grip increase at full both-sided (overlap) brake. */
   brakeGripBoost: number;
   /** Pad force in newtons per unit of surface boost above 1. */
   padForce: number;
@@ -66,9 +69,11 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   forwardDrag: 0,
   brakeDrag: 2,
   // Round 3: 8e-4 was "extremely sensitive" on device — roughly 4x the
-  // default model's authority at speed. Start near parity instead.
+  // default model's authority at speed. Round 4 keeps the torque but
+  // tapers authority above brakeSteerPeakSpeed and raises yawDamping,
+  // so the peak yaw rate lands near ~130°/s instead of ~215°/s.
   brakeSteerTorque: 3e-4,
-  brakeSteerSpeedFalloff: 0.35,
+  brakeSteerPeakSpeed: 3,
   baseLateralGrip: 4,
   gripSpeedFalloff: 0.3,
   brakeGripBoost: 1.5,
@@ -79,7 +84,9 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   rollingWearRate: 0,
   stallSpeed: 0.2,
   stallVerticalSpeed: 0.5,
-  yawDamping: 1.2e-4,
+  // Round 4: doubled next to the taper — caps the terminal yaw rate and
+  // stops the body's rotation sooner after the brake releases.
+  yawDamping: 2e-4,
   uprightSpring: 2e-4,
   uprightDamping: 5e-5,
   uprightMaxAngleDeg: 70,
@@ -156,6 +163,10 @@ export class ConsumableSoapController implements SoapStepper {
     const brakeLeft = clamp(Math.max(-steer, 0) + both, 0, 1);
     const brakeRight = clamp(Math.max(steer, 0) + both, 0, 1);
     const combined = (brakeLeft + brakeRight) / 2;
+    // Only the both-sided component of braking adds lateral grip (round
+    // 4): a one-sided brake must open a drift — body yaws, velocity
+    // lags — not glue the velocity to the heading harder.
+    const overlap = Math.min(brakeLeft, brakeRight);
 
     set(out.force, 0, 0, 0);
     set(out.torque, 0, 0, 0);
@@ -200,10 +211,13 @@ export class ConsumableSoapController implements SoapStepper {
 
       // Differential friction steering: one-sided drag yaws the nose
       // toward the braked side. Authority grows from zero with forward
-      // speed (friction needs motion) and saturates. Positive yaw
-      // torque turns the nose left in this right-handed Y-up world.
+      // speed (friction needs motion), peaks at brakeSteerPeakSpeed,
+      // and tapers above it — going fast means wider, more committed
+      // drifts (SOAP_HANDLING.md). Positive yaw torque turns the nose
+      // left in this right-handed Y-up world.
       const fwd = Math.max(forwardSpeed, 0);
-      const authority = fwd / (1 + fwd * cfg.brakeSteerSpeedFalloff);
+      const peakRatio = fwd / cfg.brakeSteerPeakSpeed;
+      const authority = fwd / (1 + peakRatio * peakRatio);
       out.torque.y +=
         (brakeLeft - brakeRight) *
         cfg.brakeSteerTorque *
@@ -218,12 +232,13 @@ export class ConsumableSoapController implements SoapStepper {
       -cfg.forwardDrag * surface.forwardDragMultiplier * cfg.mass,
     );
 
-    // Lateral grip, weaker at speed, stronger under brake (same drift
-    // shape as the default model).
+    // Lateral grip, weaker at speed, stronger only under the both-sided
+    // brake — the grip/recovery tool. Steering (one-sided braking) does
+    // not add grip, so the drift it opens survives.
     const grip =
       ((cfg.baseLateralGrip * surface.lateralGripMultiplier) /
         (1 + speed * cfg.gripSpeedFalloff)) *
-      (1 + combined * cfg.brakeGripBoost);
+      (1 + overlap * cfg.brakeGripBoost);
     addScaled(out.force, this.lateral, -grip * cfg.mass);
 
     out.torque.y += -state.angularVelocity.y * cfg.yawDamping;

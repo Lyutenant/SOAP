@@ -212,6 +212,88 @@ describe("degenerate orientations", () => {
   });
 });
 
+describe("drift: body yaws, velocity lags (round 4)", () => {
+  it("a one-sided brake opens a visible drift window within half a second", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = cfg.launchSpeed;
+    sim.run(LEFT_BRAKE, 0.5, DT);
+    // The nose leads the velocity vector: drift, not an on-rails turn.
+    expect(sim.driftAngle()).toBeGreaterThan((10 * Math.PI) / 180);
+    expect(Math.abs(sim.yaw)).toBeGreaterThan(sim.driftAngle() / 2);
+  });
+
+  it("one-sided braking does not boost lateral grip; both-sided does", () => {
+    // Pure lateral motion: heading +Z, velocity +X. The lateral damping
+    // force is then the only x-force, so it can be read directly.
+    const lateralForceX = (input: {
+      steer: number;
+      throttle: number;
+      brake: number;
+    }) => {
+      const controller = new ConsumableSoapController(cfg);
+      const state = createSoapBodyState();
+      const out = createSoapForces();
+      state.forward.z = 1;
+      state.linearVelocity.x = 3;
+      controller.step(state, input, out);
+      return out.force.x;
+    };
+    const coast = lateralForceX(COAST);
+    const oneSided = lateralForceX(LEFT_BRAKE);
+    const bothSided = lateralForceX(BOTH_BRAKES);
+    expect(coast).toBeLessThan(0);
+    expect(oneSided).toBeCloseTo(coast, 12);
+    expect(bothSided).toBeLessThan(coast * 1.5);
+  });
+
+  it("overholding a one-sided brake at pad speed spins the soap out (no drift clamp)", () => {
+    // From launch speed the brake starves the drift near ~50°; from pad
+    // speed it grows past control — speed is what makes overholding risky.
+    const { sim } = makeSim();
+    sim.velocity.z = cfg.maxPadSpeed;
+    let maxDrift = 0;
+    for (let t = 0; t < 2; t += DT) {
+      sim.step(LEFT_BRAKE, DT);
+      maxDrift = Math.max(maxDrift, sim.driftAngle());
+    }
+    expect(maxDrift).toBeGreaterThan((60 * Math.PI) / 180);
+  });
+
+  it("the both-sided brake recovers a drift faster than coasting or steering", () => {
+    const drifted = () => {
+      const { sim } = makeSim();
+      sim.velocity.z = 3;
+      sim.yaw = (30 * Math.PI) / 180;
+      return sim;
+    };
+    const gripped = drifted();
+    gripped.run(BOTH_BRAKES, 0.5, DT);
+    const coasted = drifted();
+    coasted.run(COAST, 0.5, DT);
+    const steered = drifted();
+    steered.run(LEFT_BRAKE, 0.5, DT);
+    expect(gripped.driftAngle()).toBeLessThan(coasted.driftAngle());
+    expect(coasted.driftAngle()).toBeLessThan(steered.driftAngle());
+  });
+
+  it("steering authority peaks at brakeSteerPeakSpeed and tapers above it", () => {
+    const torqueAt = (forwardSpeed: number) => {
+      const controller = new ConsumableSoapController(cfg);
+      const state = createSoapBodyState();
+      const out = createSoapForces();
+      state.forward.z = 1;
+      state.linearVelocity.z = forwardSpeed;
+      controller.step(state, LEFT_BRAKE, out);
+      return out.torque.y;
+    };
+    const atPeak = torqueAt(cfg.brakeSteerPeakSpeed);
+    const fast = torqueAt(cfg.brakeSteerPeakSpeed * 2);
+    expect(atPeak).toBeGreaterThan(0);
+    expect(fast).toBeGreaterThan(0);
+    expect(fast).toBeLessThan(atPeak);
+  });
+});
+
 describe("default model regression", () => {
   it("the default controller's trajectory is untouched by Model B's existence", () => {
     // Pinned from the default model before Model B landed (plan 008).

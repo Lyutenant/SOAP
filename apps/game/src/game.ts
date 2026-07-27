@@ -469,7 +469,21 @@ export async function createGame(
   if (new URLSearchParams(window.location.search).get("debug") === "1") {
     const debugElement = document.getElementById("debug-overlay");
     if (debugElement !== null) {
-      new DebugOverlay(debugElement, scene, engine);
+      // Drift readout for handling tuning (plan 008 round 4): the angle
+      // between horizontal heading and velocity, from the vectors the
+      // render observer above keeps fresh.
+      new DebugOverlay(debugElement, scene, engine, () => {
+        const speed = Math.hypot(debugVelocity.x, debugVelocity.z);
+        const heading = Math.hypot(debugHeading.x, debugHeading.z);
+        if (speed < 0.1 || heading < 1e-3) {
+          return null;
+        }
+        const cos =
+          (debugVelocity.x * debugHeading.x +
+            debugVelocity.z * debugHeading.z) /
+          (speed * heading);
+        return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+      });
     }
   }
 
