@@ -218,6 +218,13 @@ Round-5 verdict (owner, 2026-07-27): **the control feels better** —
 auto-cruise stands. Control baseline: round-4 drift steering plus
 round-5 auto-cruise, weathervane, and unconditional stall death.
 
+2026-07-27: the round-1 "naturally analog on touch" idea is now real —
+the portrait layout's analog thumb pad (plan 009 round 2) maps thumb
+position to continuous steer/brake forces, and wear scales with the
+analog brake force automatically (`brakeWearRate × force × distance`).
+The physics constants above were tuned against digital full-force
+input; analog feathering is expected to read gentler.
+
 ## Portrait one-hand prototype (plan 009, 2026-07-26)
 
 The owner is evaluating a portrait, one-handed, Temple-Run-style

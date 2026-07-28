@@ -7,10 +7,47 @@ interface TouchState {
   brake: boolean;
 }
 
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+/** Fraction of the pad half-width around the center seam with no steer. */
+export const STEER_DEAD_ZONE = 0.12;
+/** Fraction of the pad height from the top with no brake. */
+export const BRAKE_DEAD_ZONE = 0.25;
+
+/**
+ * Map a thumb position on the analog pad to analog forces (plan 009
+ * round 2): horizontal distance from the center seam toward an edge is
+ * that side's steer/brake force, depth below the top dead band is the
+ * symmetric brake force — which Model B turns into faster soap wear
+ * for free. `xNorm`/`yNorm` are 0..1 across the pad rect (top-left
+ * origin); positions outside saturate at full force.
+ */
+export function resolvePadPosition(
+  xNorm: number,
+  yNorm: number,
+): { steer: number; brake: number } {
+  const centered = clamp(xNorm * 2 - 1, -1, 1);
+  const magnitude = clamp(
+    (Math.abs(centered) - STEER_DEAD_ZONE) / (1 - STEER_DEAD_ZONE),
+    0,
+    1,
+  );
+  const steer = Math.sign(centered) * magnitude;
+  const brake = clamp(
+    (clamp(yNorm, 0, 1) - BRAKE_DEAD_ZONE) / (1 - BRAKE_DEAD_ZONE),
+    0,
+    1,
+  );
+  return { steer, brake };
+}
+
 /**
  * Merge held sources into `out` without allocating. With `comboBrake`
  * (portrait one-hand layout, plan 009) both steer sides held becomes a
- * straight brake; without it they cancel to nothing, as always.
+ * straight brake; without it they cancel to nothing, as always. The
+ * analog pad's continuous forces add onto the digital sources: steer
+ * sums and clamps, brake takes the strongest source.
  */
 export function resolveSoapInput(
   left: boolean,
@@ -18,12 +55,16 @@ export function resolveSoapInput(
   throttle: boolean,
   brake: boolean,
   comboBrake: boolean,
+  analogSteer: number,
+  analogBrake: number,
   out: SoapInput,
 ): SoapInput {
   const both = left && right;
-  out.steer = both ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
+  const digitalSteer = both ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
+  out.steer = clamp(digitalSteer + clamp(analogSteer, -1, 1), -1, 1);
   out.throttle = throttle ? 1 : 0;
-  out.brake = brake || (comboBrake && both) ? 1 : 0;
+  const digitalBrake = brake || (comboBrake && both) ? 1 : 0;
+  out.brake = Math.max(digitalBrake, clamp(analogBrake, 0, 1));
   return out;
 }
 
@@ -41,6 +82,7 @@ export class PlayerInput {
     throttle: false,
     brake: false,
   };
+  private readonly analog = { steer: 0, brake: 0 };
   private resetQueued = false;
   private restartQueued = false;
   readonly input: SoapInput = { steer: 0, throttle: 0, brake: 0 };
@@ -103,6 +145,69 @@ export class PlayerInput {
     }
   }
 
+  /**
+   * Wire the portrait analog pad (plan 009 round 2): thumb position on
+   * the pad maps continuously to steer/brake via resolvePadPosition.
+   * First pointer wins; later touches are ignored until it lifts. The
+   * optional indicator element follows the thumb (CSS margins center
+   * it on the point) so the commanded position is visible.
+   */
+  attachAnalogPad(pad: HTMLElement, indicator?: HTMLElement): void {
+    let activePointer: number | null = null;
+    const apply = (event: PointerEvent) => {
+      const rect = pad.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        return;
+      }
+      const force = resolvePadPosition(
+        (event.clientX - rect.left) / rect.width,
+        (event.clientY - rect.top) / rect.height,
+      );
+      this.analog.steer = force.steer;
+      this.analog.brake = force.brake;
+      // Live feedback: the pad's fill bars read these custom
+      // properties (index.html), so the commanded forces are visible.
+      pad.style.setProperty("--steer", String(force.steer));
+      pad.style.setProperty("--brake", String(force.brake));
+      if (indicator !== undefined) {
+        indicator.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
+      }
+    };
+    const release = (event: PointerEvent) => {
+      if (event.pointerId !== activePointer) {
+        return;
+      }
+      activePointer = null;
+      this.analog.steer = 0;
+      this.analog.brake = 0;
+      pad.style.setProperty("--steer", "0");
+      pad.style.setProperty("--brake", "0");
+      indicator?.classList.remove("active");
+    };
+    pad.addEventListener("pointerdown", (event) => {
+      if (activePointer !== null) {
+        return;
+      }
+      activePointer = event.pointerId;
+      event.preventDefault();
+      try {
+        pad.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic events (tests) have no active pointer to capture.
+      }
+      indicator?.classList.add("active");
+      apply(event);
+    });
+    pad.addEventListener("pointermove", (event) => {
+      if (event.pointerId === activePointer) {
+        apply(event);
+      }
+    });
+    pad.addEventListener("pointerup", release);
+    pad.addEventListener("pointercancel", release);
+    pad.addEventListener("contextmenu", (event) => event.preventDefault());
+  }
+
   /** Release everything held; used on blur and when the page is hidden. */
   clear(): void {
     this.pressed.clear();
@@ -110,6 +215,8 @@ export class PlayerInput {
     this.touch.steerRight = false;
     this.touch.throttle = false;
     this.touch.brake = false;
+    this.analog.steer = 0;
+    this.analog.brake = 0;
   }
 
   update(): SoapInput {
@@ -120,6 +227,8 @@ export class PlayerInput {
       has("KeyW") || has("ArrowUp") || this.touch.throttle,
       has("KeyS") || has("ArrowDown") || has("Space") || this.touch.brake,
       this.comboBrake,
+      this.analog.steer,
+      this.analog.brake,
       this.input,
     );
   }

@@ -299,11 +299,18 @@ export async function createGame(
     statSurfaces.set(surface.id, false);
   }
 
-  // Portrait's two halves double as the straight brake when both are
-  // held (comboBrake); the default layout keeps them cancelling.
+  // Portrait keeps comboBrake for keyboard (A+D = straight brake); the
+  // default layout keeps them cancelling.
   const input = new PlayerInput(portrait);
   input.attachKeyboard(window);
   input.attachTouchControls(document);
+  // Analog thumb pad (plan 009 round 2): only hit-testable in the
+  // portrait layout, where #portrait-zones is displayed.
+  const analogPad = document.getElementById("analog-pad");
+  const padDot = document.getElementById("pad-dot");
+  if (analogPad !== null) {
+    input.attachAnalogPad(analogPad, padDot ?? undefined);
+  }
 
   // Fires once per fixed lockstep, never per render frame.
   scene.onBeforeStepObservable.add(() => {

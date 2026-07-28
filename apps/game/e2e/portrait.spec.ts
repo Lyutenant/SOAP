@@ -29,10 +29,9 @@ test("layout=portrait renders un-rotated with the one-hand zones", async ({
     }),
   ).toEqual({ width: 390, height: 844 });
 
-  // One-hand layout: zones and boost in, corner buttons out, the
+  // One-hand layout: analog pad and boost in, corner buttons out, the
   // meta controls still reachable top-right.
-  await expect(page.locator("#zone-left")).toBeVisible();
-  await expect(page.locator("#zone-right")).toBeVisible();
+  await expect(page.locator("#analog-pad")).toBeVisible();
   await expect(page.locator("#ctl-boost")).toBeVisible();
   await expect(page.locator("#ctl-respawn")).toBeVisible();
   for (const hidden of ["#ctl-left", "#ctl-right", "#ctl-throttle"]) {
@@ -46,11 +45,19 @@ test("layout=portrait renders un-rotated with the one-hand zones", async ({
   ).not.toBeNull();
 });
 
-test("one thumb drives: a zone steers, both zones brake, boost bursts, respawn recovers", async ({
+test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respawn recovers", async ({
   page,
 }) => {
   test.slow();
   await gotoGame(page, "/?touch=1&layout=portrait&track=test-flat");
+
+  const pad = page.locator("#analog-pad");
+  const box = await pad.boundingBox();
+  expect(box).not.toBeNull();
+  const at = (xNorm: number, yNorm: number) => ({
+    clientX: box!.x + box!.width * xNorm,
+    clientY: box!.y + box!.height * yNorm,
+  });
 
   // Model B's start launch moves the soap with no input at all.
   await page.waitForFunction(
@@ -60,39 +67,57 @@ test("one thumb drives: a zone steers, both zones brake, boost bursts, respawn r
   );
   const start = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
 
-  // Right half = right brake: the path yaws sideways.
-  await page
-    .locator("#zone-right")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 1 });
+  // Center-top is the neutral dead zone: holding it changes nothing —
+  // the soap keeps cruising — and the thumb dot appears while held.
+  await pad.dispatchEvent("pointerdown", {
+    ...touch,
+    pointerId: 1,
+    ...at(0.5, 0.06),
+  });
+  await expect(page.locator("#pad-dot")).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(
+    await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
+  ).toBeGreaterThan(3.5);
+  await pad.dispatchEvent("pointerup", { ...touch, pointerId: 1 });
+  await expect(page.locator("#pad-dot")).toBeHidden();
+
+  // Left edge, above the brake band = full left steer: the path yaws
+  // and the pad's live feedback reflects the commanded force.
+  await pad.dispatchEvent("pointerdown", {
+    ...touch,
+    pointerId: 2,
+    ...at(0.03, 0.1),
+  });
+  expect(
+    await page.evaluate(() =>
+      Number(
+        document
+          .getElementById("analog-pad")!
+          .style.getPropertyValue("--steer"),
+      ),
+    ),
+  ).toBeLessThan(-0.9);
   await page.waitForFunction(
     (startX) => Math.abs(window.__SOAP_DEBUG__!.position()[0] - startX) > 0.05,
     start[0],
     { timeout: 30_000 },
   );
-  await page
-    .locator("#zone-right")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 1 });
+  await pad.dispatchEvent("pointerup", { ...touch, pointerId: 2 });
 
-  // Both halves = straight brake (comboBrake): speed drops well below
-  // the launch speed, settling at the round-5 floor (~0.8 m/s) — the
-  // cruise acceleration means a held brake slows but never strands.
-  await page
-    .locator("#zone-left")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 2 });
-  await page
-    .locator("#zone-right")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 3, isPrimary: false });
+  // Bottom center = hard straight brake: speed drops toward the
+  // round-5 floor (~0.8 m/s) — a held brake slows but never strands.
+  await pad.dispatchEvent("pointerdown", {
+    ...touch,
+    pointerId: 3,
+    ...at(0.5, 0.95),
+  });
   await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 1,
+    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 1.5,
     undefined,
     { timeout: 30_000 },
   );
-  await page
-    .locator("#zone-left")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 2 });
-  await page
-    .locator("#zone-right")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 3, isPrimary: false });
+  await pad.dispatchEvent("pointerup", { ...touch, pointerId: 3 });
 
   // The boost button spends exactly one charge as a burst. (Charges are
   // read, not assumed: the launch path may or may not have crossed the
@@ -119,8 +144,13 @@ test("one thumb drives: a zone steers, both zones brake, boost bursts, respawn r
     await page.evaluate(() => window.__SOAP_DEBUG__!.stepStats().charges),
   ).toBe(chargesBefore! - 1);
 
-  // Respawn stays reachable top-right; Model B relaunches from the
-  // start, so catch the soap back near the origin rather than at rest.
+  // Respawn stays reachable top-right; Model B teleports back to the
+  // last checkpoint (start or the z=4 gate, depending on how far the
+  // run got) and relaunches, so assert a clear jump backward instead
+  // of a fixed target.
+  const zBefore = await page.evaluate(
+    () => window.__SOAP_DEBUG__!.position()[2],
+  );
   await page
     .locator("#ctl-respawn")
     .dispatchEvent("pointerdown", { ...touch, pointerId: 5 });
@@ -128,8 +158,8 @@ test("one thumb drives: a zone steers, both zones brake, boost bursts, respawn r
     .locator("#ctl-respawn")
     .dispatchEvent("pointerup", { ...touch, pointerId: 5 });
   await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.position()[2] < 1,
-    undefined,
+    (z) => window.__SOAP_DEBUG__!.position()[2] < z - 2,
+    zBefore,
     { timeout: 5_000 },
   );
 });

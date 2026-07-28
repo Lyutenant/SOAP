@@ -1,6 +1,39 @@
 # Plan 009: Portrait One-Hand Prototype (Temple-Run Layout)
 
-## Status (2026-07-26)
+## Status round 2 (2026-07-27): analog thumb pad
+
+Owner direction: analog steering is necessary ("designed great, it can
+make this game stupidly funny"). iPhones have no pressure sensing
+(3D Touch is dead hardware), so the analog signal is thumb position.
+The two half-zones became one continuous 2D surface (`#analog-pad`):
+horizontal distance from the center seam = that side's steer/brake
+force, depth below the top quarter = symmetric brake force — which
+Model B already turns into proportionally faster soap wear, no physics
+change. Center-top is the neutral dead zone; the boost GO button moved
+there so hard-braking can never fat-thumb a charge away; a translucent
+dot follows the thumb. Input merge: pad steer sums-and-clamps with the
+digital keyboard, pad brake takes the strongest source
+(`resolvePadPosition` / extended `resolveSoapInput` in
+`apps/game/src/input.ts`, both unit-tested). This also fixed the
+round-1 wart where a thumb sliding across the midline kept its
+original half's brake. Round-4/5 physics constants unchanged —
+analog feathering is expected to read gentler on device, judged at
+the verdict.
+
+First-build owner feedback applied: the pad shrank to the bottom
+fifth of the screen (20dvh) and is now visibly delineated (bordered
+panel, dashed center seam, edge arrows); the GO button became a box
+sitting on top of the pad instead of a circle inside it; and the
+commanded forces are visible live — a green steer bar grows from the
+seam toward the thumb side and a red-tinted brake fill rises from the
+pad bottom (CSS `--steer`/`--brake` custom properties set by
+`PlayerInput`, pinned by e2e). A second feedback pass made the pad a
+dark gradient scrim (12% → 50%, deepening toward the hard-brake
+bottom) with brighter seam/arrows/border, visible without blocking
+the track view. Round-2 verdict (owner, 2026-07-27): **the control
+feels good** — the analog pad stands as the portrait control surface.
+
+## Status round 1 (2026-07-26)
 
 Scope approved by the owner (portrait direction, built on Model B,
 prototype behind a flag, touch-halves controls). Builds directly on

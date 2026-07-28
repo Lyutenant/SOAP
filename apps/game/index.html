@@ -198,35 +198,105 @@
       body.layout-portrait #portrait-zones {
         display: block;
       }
-      .zone {
+      /* Analog pad (plan 009 round 2): one continuous 2D surface —
+         thumb x from the center seam = steer force, depth below the
+         top band = brake force. Visibly delineated (owner feedback):
+         bordered panel, center seam, edge arrows, and live fill bars
+         driven by the --steer/--brake custom properties PlayerInput
+         sets on the pad. */
+      #analog-pad {
         position: fixed;
         bottom: 0;
-        width: 50%;
-        height: 42dvh;
+        left: 0;
+        width: 100%;
+        height: 20dvh;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+        /* Dark scrim, deepening toward the hard-brake bottom: clearly
+           a control surface without washing out the track above it. */
+        background: linear-gradient(
+          to bottom,
+          rgba(26, 29, 33, 0.12),
+          rgba(26, 29, 33, 0.5)
+        );
+        border-top: 1px solid rgba(232, 230, 227, 0.45);
+        overflow: hidden;
       }
-      .zone:active {
-        background: rgba(232, 230, 227, 0.08);
+      #analog-pad > * {
+        pointer-events: none;
       }
-      #zone-left {
-        left: 0;
+      /* Brake depth: fills the pad bottom-up, red-tinted like grinding. */
+      #pad-brake-fill {
+        position: absolute;
+        inset: 0;
+        background: rgba(240, 168, 160, 0.22);
+        transform: scaleY(var(--brake, 0));
+        transform-origin: bottom;
       }
-      #zone-right {
-        right: 0;
-      }
-      /* After the zones in the DOM so it paints and hit-tests above
-         the seam they share. */
-      #ctl-boost {
-        width: 4rem;
-        height: 4rem;
+      /* Steer deflection: grows from the seam toward the thumb side. */
+      #pad-steer-fill {
+        position: absolute;
+        top: 0;
         left: 50%;
-        margin-left: -2rem;
-        bottom: calc(env(safe-area-inset-bottom) + 1rem);
+        width: 50%;
+        height: 0.3rem;
+        background: #9fe8a0;
+        transform: scaleX(var(--steer, 0));
+        transform-origin: left;
+      }
+      #pad-seam {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        border-left: 2px dashed rgba(232, 230, 227, 0.4);
+      }
+      .pad-hint {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        color: rgba(232, 230, 227, 0.45);
+        font-family: system-ui, sans-serif;
+        font-size: 1.4rem;
+      }
+      #pad-hint-left {
+        left: 0.75rem;
+      }
+      #pad-hint-right {
+        right: 0.75rem;
+      }
+      /* Thumb indicator: centered on the touch point by the negative
+         margins; PlayerInput moves it via transform. */
+      #pad-dot {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 2.5rem;
+        height: 2.5rem;
+        margin: -1.25rem 0 0 -1.25rem;
+        border-radius: 50%;
+        border: 2px solid rgba(232, 230, 227, 0.5);
+        background: rgba(232, 230, 227, 0.2);
+        pointer-events: none;
+        display: none;
+      }
+      #pad-dot.active {
+        display: block;
+      }
+      /* Box button sitting on top of the pad (owner feedback): out of
+         the pad's hit area entirely, so a boost tap never collides
+         with a steer or brake gesture. */
+      #ctl-boost {
+        width: 7rem;
+        height: 3rem;
+        border-radius: 0.75rem;
+        left: 50%;
+        margin-left: -3.5rem;
+        bottom: calc(20dvh + 0.75rem);
       }
       body.layout-portrait #debug-overlay {
-        bottom: calc(42dvh + 0.5rem);
+        bottom: calc(20dvh + 4.25rem);
       }
 
       /* Track select: a plain page, never rotated. */
@@ -320,8 +390,14 @@
         <div class="ctl" id="ctl-respawn" data-control="respawn">R</div>
         <div class="ctl" id="ctl-restart" data-control="restart">&#8635;</div>
         <div id="portrait-zones">
-          <div class="zone" id="zone-left" data-control="steerLeft"></div>
-          <div class="zone" id="zone-right" data-control="steerRight"></div>
+          <div id="analog-pad">
+            <div id="pad-brake-fill"></div>
+            <div id="pad-steer-fill"></div>
+            <div id="pad-seam"></div>
+            <div class="pad-hint" id="pad-hint-left">&#9664;</div>
+            <div class="pad-hint" id="pad-hint-right">&#9654;</div>
+          </div>
+          <div id="pad-dot"></div>
           <div class="ctl" id="ctl-boost" data-control="throttle">GO</div>
         </div>
       </div>

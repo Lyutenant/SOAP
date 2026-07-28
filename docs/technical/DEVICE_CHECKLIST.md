@@ -74,8 +74,11 @@ with Plan 009 — hold the phone portrait, drive with one thumb:
 | Check                                                            | Result (date, device, notes) |
 | ---------------------------------------------------------------- | ---------------------------- |
 | Game fills the portrait screen un-rotated; menu/game round-trip  |                              |
-| One thumb: halves steer, both halves brake, GO button boosts     |                              |
-| Boost button placement at the seam feels right (vs. a side edge) |                              |
+| One thumb: pad edge steers, pad bottom brakes, GO button boosts  |                              |
+| Analog steer grades continuously from center seam to edge        |                              |
+| Analog brake grades continuously top-to-bottom; wear drain reads |                              |
+| Neutral dead zone findable by feel; GO tap never fires mid-brake |                              |
+| Thumb dot, steer bar, and brake fill visible and tracking        |                              |
 | Corners readable in the tall frame on bathroom-01 and office-01  |                              |
 | Meta buttons (R/restart/TRK) reachable; safe areas respected     |                              |
 | `?debug=1` FPS in portrait on test-flat (record the number)      |                              |
