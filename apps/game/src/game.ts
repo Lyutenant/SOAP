@@ -343,14 +343,13 @@ export async function createGame(
     }
     if (consumable !== null) {
       // Stall-death policy lives in isStalledStep (unit-tested): a
-      // falling soap is not stalled, and a stopped soap with charges
-      // left waits for the player's rescue burst.
+      // falling soap is not stalled. Round 5: auto-cruise means a
+      // sustained stop is always a wall pin, so death is unconditional.
       rig.body.getLinearVelocityToRef(stallVelocity);
       stallSteps = isStalledStep(
         consumable.config,
         rig.horizontalSpeed(),
         stallVelocity.y,
-        boostCharges,
       )
         ? stallSteps + 1
         : 0;

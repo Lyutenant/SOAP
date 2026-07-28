@@ -17,7 +17,15 @@ import { addScaled, copy, dot, length, set, vec3 } from "./vec3";
 export interface ConsumableSoapConfig {
   /** Soap body mass in kilograms (physics mass, not the wear resource). */
   mass: number;
-  /** Baseline drag on horizontal velocity, in 1/s. */
+  /**
+   * Fixed inherent acceleration along the heading, in m/s² (round 5).
+   * Together with `forwardDrag` it gives the emergent top speed
+   * `cruiseAccel / forwardDrag`, which the soap converges to from
+   * below (turn-scrub self-recovers) and from above (boost overspeed
+   * decays); only items or booster terrain push past it.
+   */
+  cruiseAccel: number;
+  /** Speed-proportional drag on horizontal velocity, in 1/s. */
   forwardDrag: number;
   /** Extra drag on the forward velocity component at full combined brake, in 1/s. */
   brakeDrag: number;
@@ -28,6 +36,13 @@ export interface ConsumableSoapConfig {
    * authority tapers off above it (fast = wider, more committed drifts).
    */
   brakeSteerPeakSpeed: number;
+  /**
+   * Weathervane torque in N·m: with the brakes released the nose
+   * swings toward the velocity vector, so contact knocks straighten
+   * out instead of being driven off-line by the cruise acceleration
+   * (round 5). Any brake press disables it — held drift is untouched.
+   */
+  alignTorque: number;
   /** Lateral-velocity damping rate at standstill, in 1/s. */
   baseLateralGrip: number;
   /** How quickly lateral grip falls off with speed, in s/m. */
@@ -66,7 +81,13 @@ export interface ConsumableSoapConfig {
  */
 export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   mass: 0.1,
-  forwardDrag: 0,
+  // Round 5 (supersedes the round-2 momentum-preservation rule):
+  // auto-cruise at cruiseAccel / forwardDrag = 4 m/s = launchSpeed,
+  // converging with τ = 1/forwardDrag = 2 s. Full both-sided braking
+  // floors out at cruiseAccel / (forwardDrag + brakeDrag) = 0.8 m/s —
+  // the soap never fully stops on open ground.
+  cruiseAccel: 2,
+  forwardDrag: 0.5,
   brakeDrag: 2,
   // Round 3: 8e-4 was "extremely sensitive" on device — roughly 4x the
   // default model's authority at speed. Round 4 keeps the torque but
@@ -74,6 +95,7 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   // so the peak yaw rate lands near ~130°/s instead of ~215°/s.
   brakeSteerTorque: 3e-4,
   brakeSteerPeakSpeed: 3,
+  alignTorque: 8e-4,
   baseLateralGrip: 4,
   gripSpeedFalloff: 0.3,
   brakeGripBoost: 1.5,
@@ -96,34 +118,37 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
 const MIN_HEADING_LENGTH = 1e-3;
 
 /**
- * Model B fail-state predicate: one step counts toward stall death only
- * when the soap is stopped with no rescue in hand — a soap that is
- * falling or bouncing (vertical motion) is not stalled, and a stopped
- * soap holding boost charges waits for the player to burst out.
- * The caller owns the consecutive-step counter and its threshold.
+ * Model B fail-state predicate: one step counts toward stall death when
+ * the soap is stopped; a soap that is falling or bouncing (vertical
+ * motion) is not stalled. Since round 5 the cruise acceleration makes
+ * open-ground stops impossible, so a sustained stop can only mean the
+ * soap is pinned nose-first against geometry — where brake steering
+ * has no authority and a boost fires into the wall, so waiting for a
+ * player rescue (the round-3 charge gate) would be a trap. The caller
+ * owns the consecutive-step counter and its threshold.
  */
 export function isStalledStep(
   config: Pick<ConsumableSoapConfig, "stallSpeed" | "stallVerticalSpeed">,
   horizontalSpeed: number,
   verticalSpeed: number,
-  boostCharges: number,
 ): boolean {
   return (
-    boostCharges === 0 &&
     horizontalSpeed < config.stallSpeed &&
     Math.abs(verticalSpeed) < config.stallVerticalSpeed
   );
 }
 
 /**
- * Handling Model B: the soap is a consumable. No self-propulsion —
- * momentum comes from the start launch, gravity, and boost surfaces
- * read as acceleration pads. The existing SoapInput is reinterpreted:
- * steer -1/1 is the left/right analog brake, brake is both, throttle
- * is ignored. Asymmetric braking yaws the nose toward the harder-braked
- * side (differential friction); braking wears the bar down
- * (`massFraction`). Optional rolling wear is still surface-scaled for
- * special terrain, but defaults to zero for neutral surfaces.
+ * Handling Model B: the soap is a consumable that auto-cruises. A fixed
+ * inherent acceleration against speed-proportional drag converges the
+ * soap to an emergent top speed (round 5); gravity, boost surfaces
+ * (read as acceleration pads), and the start launch push past or start
+ * it. The existing SoapInput is reinterpreted: steer -1/1 is the
+ * left/right analog brake, brake is both, throttle is ignored.
+ * Asymmetric braking yaws the nose toward the harder-braked side
+ * (differential friction); braking wears the bar down (`massFraction`).
+ * Optional rolling wear is still surface-scaled for special terrain,
+ * but defaults to zero for neutral surfaces.
  *
  * step() is allocation-free; call it only from the fixed-step loop.
  */
@@ -188,9 +213,13 @@ export class ConsumableSoapController implements SoapStepper {
     }
 
     if (hasHeading) {
+      // Inherent cruise acceleration (round 5): always on, so scrubbed
+      // speed self-restores and the soap cannot strand. The baseline
+      // drag below caps the emergent top speed.
+      addScaled(out.force, this.headingH, cfg.cruiseAccel * cfg.mass);
+
       // Acceleration pads: any surface boost above neutral pushes along
-      // the heading, fading to zero at the pad speed cap — the model's
-      // only propulsion besides gravity and the start launch.
+      // the heading, fading to zero at the pad speed cap.
       const padStrength = Math.max(surface.boostMultiplier - 1, 0);
       if (padStrength > 0) {
         const cap = cfg.maxPadSpeed * surface.boostMultiplier;
@@ -223,9 +252,25 @@ export class ConsumableSoapController implements SoapStepper {
         cfg.brakeSteerTorque *
         surface.steeringMultiplier *
         authority;
+
+      // Weathervane: brakes released, the nose swings toward the
+      // velocity vector (cross_y = sin of the heading→velocity angle),
+      // fading in with speed. Any brake press hands the nose fully to
+      // the player, so held drift keeps its round-4 feel.
+      const alignScale = 1 - Math.max(brakeLeft, brakeRight);
+      if (alignScale > 0 && speed > cfg.stallSpeed) {
+        const crossY =
+          (this.headingH.z * this.velocityH.x -
+            this.headingH.x * this.velocityH.z) /
+          speed;
+        out.torque.y +=
+          cfg.alignTorque * crossY * alignScale * (speed / (1 + speed));
+      }
     }
 
-    // Baseline drag on all horizontal motion.
+    // Speed-proportional drag on all horizontal motion: the other half
+    // of the auto-cruise pair. The surface multiplier scales it, so
+    // friction terrain lowers the local top speed and slick raises it.
     addScaled(
       out.force,
       this.velocityH,

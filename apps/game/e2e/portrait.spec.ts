@@ -74,8 +74,8 @@ test("one thumb drives: a zone steers, both zones brake, boost bursts, respawn r
     .dispatchEvent("pointerup", { ...touch, pointerId: 1 });
 
   // Both halves = straight brake (comboBrake): speed drops well below
-  // the launch speed. Stopping is safe — charges are in hand, so the
-  // stall fail state waits for the player (plan 008 round 3).
+  // the launch speed, settling at the round-5 floor (~0.8 m/s) — the
+  // cruise acceleration means a held brake slows but never strands.
   await page
     .locator("#zone-left")
     .dispatchEvent("pointerdown", { ...touch, pointerId: 2 });

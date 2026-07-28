@@ -56,6 +56,15 @@ function chamferedBoxPositions(
  * `applyStep` must be called once per fixed physics step and is
  * allocation-free.
  */
+/**
+ * Steps a queued launch stays inert after teleport's prestep window so
+ * spawn contacts settle. Firing 4 m/s into a fresh dish-lip contact —
+ * or letting the round-5 cruise force press the frictionless soap into
+ * it first — ricochets the launch backward (found by the round-5
+ * bathroom respawn probes).
+ */
+const LAUNCH_SETTLE_STEPS = 10;
+
 export class SoapRig {
   readonly body: PhysicsBody;
   private readonly controller: SoapStepper;
@@ -64,7 +73,9 @@ export class SoapRig {
   private readonly tmp = new Vector3();
   private readonly tmpForce = new Vector3();
   private readonly tmpTorque = new Vector3();
+  private readonly tmpCenter = new Vector3();
   private pendingLaunchSpeed: number | null = null;
+  private launchSettleSteps = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -110,22 +121,37 @@ export class SoapRig {
     input: SoapInput,
     surface: Readonly<SurfaceModifier> = NEUTRAL_SURFACE_MODIFIER,
   ): void {
-    // A queued launch waits out teleport's prestep window: while
+    // A queued launch first waits out teleport's prestep window (while
     // disablePreStep is false the next prestep pushes the mesh
-    // transform into the body and can clobber a directly-set velocity
-    // (seen as a dead launch under long first frames).
-    if (this.pendingLaunchSpeed !== null && this.body.disablePreStep) {
+    // transform into the body and can clobber a directly-set velocity),
+    // then keeps the soap inert for a short settle window before the
+    // velocity is set — see LAUNCH_SETTLE_STEPS.
+    // getDirectionToRef bakes the mesh's world scale into the vector,
+    // and Model B shrinks the mesh with wear — normalize, or a worn
+    // soap launches and boosts slower and reads as tilted to the
+    // upright spring (round-5 finding: a 0.35-mass respawn launched at
+    // 0.7x speed and pinned on track furniture).
+    if (this.pendingLaunchSpeed !== null) {
+      if (!this.body.disablePreStep) {
+        return;
+      }
+      if (this.launchSettleSteps > 0) {
+        this.launchSettleSteps -= 1;
+        return;
+      }
       this.mesh.getDirectionToRef(Axis.Z, this.tmp);
-      this.tmp.scaleInPlace(this.pendingLaunchSpeed);
+      this.tmp.normalize().scaleInPlace(this.pendingLaunchSpeed);
       this.body.setLinearVelocity(this.tmp);
       this.pendingLaunchSpeed = null;
     }
     this.mesh.getDirectionToRef(Axis.Z, this.tmp);
+    this.tmp.normalize();
     this.state.forward.x = this.tmp.x;
     this.state.forward.y = this.tmp.y;
     this.state.forward.z = this.tmp.z;
 
     this.mesh.getDirectionToRef(Axis.Y, this.tmp);
+    this.tmp.normalize();
     this.state.up.x = this.tmp.x;
     this.state.up.y = this.tmp.y;
     this.state.up.z = this.tmp.z;
@@ -147,7 +173,14 @@ export class SoapRig {
       this.forces.force.y,
       this.forces.force.z,
     );
-    this.body.applyForce(this.tmpForce, this.mesh.absolutePosition);
+    // Apply at the body's current center, never mesh.absolutePosition:
+    // the mesh transform syncs once per render frame while this runs
+    // per fixed substep, so in catch-up frames the stale point sits up
+    // to several centimeters off-center and the offset turns pure
+    // forces into spurious yaw torque (plan 008 round 5 found this as
+    // a runaway launch spin once an always-on cruise force existed).
+    this.body.getObjectCenterWorldToRef(this.tmpCenter);
+    this.body.applyForce(this.tmpForce, this.tmpCenter);
     this.tmpTorque.set(
       this.forces.torque.x,
       this.forces.torque.y,
@@ -187,6 +220,7 @@ export class SoapRig {
    */
   queueLaunch(speed: number): void {
     this.pendingLaunchSpeed = speed;
+    this.launchSettleSteps = LAUNCH_SETTLE_STEPS;
   }
 
   /**
@@ -205,7 +239,9 @@ export class SoapRig {
    */
   boostImpulse(deltaV: number, bodyMass: number): void {
     this.mesh.getDirectionToRef(Axis.Z, this.tmp);
-    this.tmp.scaleInPlace(deltaV * bodyMass);
-    this.body.applyImpulse(this.tmp, this.mesh.absolutePosition);
+    this.tmp.normalize().scaleInPlace(deltaV * bodyMass);
+    // Body center, not mesh position — see applyStep.
+    this.body.getObjectCenterWorldToRef(this.tmpCenter);
+    this.body.applyImpulse(this.tmp, this.tmpCenter);
   }
 }

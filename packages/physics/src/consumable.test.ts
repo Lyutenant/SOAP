@@ -28,19 +28,59 @@ function makeSim(config = cfg) {
 const PAD = { ...NEUTRAL_SURFACE_MODIFIER, boostMultiplier: 1.5 };
 const WET = { ...NEUTRAL_SURFACE_MODIFIER, lateralGripMultiplier: 0.3 };
 
-describe("no self-propulsion", () => {
-  it("full throttle from rest goes nowhere", () => {
+// Round 5 supersedes the round-2 momentum-preservation rule: a fixed
+// inherent acceleration against speed-proportional drag converges the
+// soap to the emergent top speed cruiseAccel / forwardDrag from either
+// side. Throttle still propels nothing (it is the boost button).
+const TOP_SPEED = cfg.cruiseAccel / cfg.forwardDrag;
+
+describe("auto-cruise", () => {
+  it("from rest the soap cruises up to top speed on its own", () => {
     const { sim } = makeSim();
-    sim.run({ steer: 0, throttle: 1, brake: 0 }, 2, DT);
-    expect(sim.horizontalSpeed()).toBe(0);
-    expect(sim.position.z).toBe(0);
+    sim.run(COAST, 6, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.85);
+    expect(sim.horizontalSpeed()).toBeLessThanOrEqual(TOP_SPEED * 1.01);
   });
 
-  it("momentum is preserved on a neutral surface (zero baseline drag)", () => {
+  it("converges to top speed from below and from above", () => {
+    const slow = makeSim().sim;
+    slow.velocity.z = 2;
+    slow.run(COAST, 2, DT);
+    expect(slow.horizontalSpeed()).toBeGreaterThan(2.5);
+    expect(slow.horizontalSpeed()).toBeLessThan(TOP_SPEED);
+
+    const fast = makeSim().sim;
+    fast.velocity.z = 6;
+    fast.run(COAST, 2, DT);
+    expect(fast.horizontalSpeed()).toBeLessThan(5.5);
+    expect(fast.horizontalSpeed()).toBeGreaterThan(TOP_SPEED);
+
+    slow.run(COAST, 6, DT);
+    fast.run(COAST, 6, DT);
+    expect(slow.horizontalSpeed()).toBeCloseTo(TOP_SPEED, 1);
+    expect(fast.horizontalSpeed()).toBeCloseTo(TOP_SPEED, 1);
+  });
+
+  it("a scrubbed turn self-recovers to cruise (the stranding fix)", () => {
     const { sim } = makeSim();
-    sim.velocity.z = 3;
-    sim.run({ steer: 0, throttle: 1, brake: 0 }, 2, DT);
-    expect(sim.horizontalSpeed()).toBeCloseTo(3, 6);
+    sim.velocity.z = TOP_SPEED;
+    sim.run(LEFT_BRAKE, 1, DT);
+    expect(sim.horizontalSpeed()).toBeLessThan(2.5);
+    sim.run(COAST, 3, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.8);
+  });
+
+  it("full both-sided braking floors the speed but never stops", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(BOTH_BRAKES, 3, DT);
+    const floor = sim.horizontalSpeed();
+    expect(floor).toBeGreaterThan(0.4);
+    expect(floor).toBeLessThan(1.2);
+    sim.run(BOTH_BRAKES, 2, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(0.4);
+    sim.run(COAST, 3, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(3);
   });
 });
 
@@ -55,10 +95,12 @@ describe("acceleration pads (boost surfaces)", () => {
     );
   });
 
-  it("a neutral surface at rest imparts nothing", () => {
-    const { sim } = makeSim();
-    sim.run(COAST, 1, DT);
-    expect(sim.horizontalSpeed()).toBe(0);
+  it("a pad accelerates harder than plain auto-cruise", () => {
+    const onPad = makeSim().sim;
+    onPad.run(COAST, 1, DT, PAD);
+    const plain = makeSim().sim;
+    plain.run(COAST, 1, DT);
+    expect(onPad.horizontalSpeed()).toBeGreaterThan(plain.horizontalSpeed());
   });
 });
 
@@ -102,7 +144,7 @@ describe("differential friction steering", () => {
 });
 
 describe("wear", () => {
-  it("only braking wears the bar; coasting and standing still wear nothing", () => {
+  it("only braking wears the bar; coasting wears nothing", () => {
     const rolling = makeSim();
     rolling.sim.velocity.z = 3;
     rolling.sim.run(COAST, 1, DT);
@@ -113,9 +155,15 @@ describe("wear", () => {
     grinding.sim.run(BOTH_BRAKES, 1, DT);
     expect(grinding.controller.massFraction).toBeLessThan(1);
 
-    const parked = makeSim();
-    parked.sim.run(BOTH_BRAKES, 1, DT);
-    expect(parked.controller.massFraction).toBe(1);
+    // Round 5: "parked with brakes held" no longer exists on open
+    // ground — the cruise acceleration creeps the soap at the floor
+    // speed, so a held brake grinds slowly instead of resting free.
+    const creeping = makeSim();
+    creeping.sim.run(BOTH_BRAKES, 1, DT);
+    expect(creeping.controller.massFraction).toBeLessThan(1);
+    expect(creeping.controller.massFraction).toBeGreaterThan(
+      grinding.controller.massFraction,
+    );
   });
 
   it("with rolling wear configured, wet terrain wears slower than dry", () => {
@@ -156,20 +204,20 @@ describe("wear", () => {
 });
 
 describe("stall-death predicate", () => {
-  it("counts only a genuine stop with no rescue in hand", () => {
-    // Stopped, no charges: stalled.
-    expect(isStalledStep(cfg, 0.05, 0, 0)).toBe(true);
-    // Stopped but holding a boost charge: the player can burst out.
-    expect(isStalledStep(cfg, 0.05, 0, 1)).toBe(false);
+  it("counts a genuine stop; falls are not stalls", () => {
+    // Round 5: auto-cruise makes open-ground stops impossible, so any
+    // sustained stop is a wall pin — death regardless of charges (the
+    // round-3 charge gate would trap a pinned soap).
+    expect(isStalledStep(cfg, 0.05, 0)).toBe(true);
     // Rolling at speed: not stalled.
-    expect(isStalledStep(cfg, 3, 0, 0)).toBe(false);
+    expect(isStalledStep(cfg, 3, 0)).toBe(false);
     // Falling (or bouncing) with low horizontal speed: not stalled —
     // the failHeight respawn owns falls.
-    expect(isStalledStep(cfg, 0.05, -3, 0)).toBe(false);
-    expect(isStalledStep(cfg, 0.05, 0.8, 0)).toBe(false);
+    expect(isStalledStep(cfg, 0.05, -3)).toBe(false);
+    expect(isStalledStep(cfg, 0.05, 0.8)).toBe(false);
     // Threshold edges: exactly at the configured speeds is not below.
-    expect(isStalledStep(cfg, cfg.stallSpeed, 0, 0)).toBe(false);
-    expect(isStalledStep(cfg, 0.05, cfg.stallVerticalSpeed, 0)).toBe(false);
+    expect(isStalledStep(cfg, cfg.stallSpeed, 0)).toBe(false);
+    expect(isStalledStep(cfg, 0.05, cfg.stallVerticalSpeed)).toBe(false);
   });
 });
 
@@ -246,20 +294,31 @@ describe("drift: body yaws, velocity lags (round 4)", () => {
     expect(bothSided).toBeLessThan(coast * 1.5);
   });
 
-  it("overholding a one-sided brake at pad speed spins the soap out (no drift clamp)", () => {
-    // From launch speed the brake starves the drift near ~50°; from pad
-    // speed it grows past control — speed is what makes overholding risky.
-    const { sim } = makeSim();
-    sim.velocity.z = cfg.maxPadSpeed;
-    let maxDrift = 0;
-    for (let t = 0; t < 2; t += DT) {
-      sim.step(LEFT_BRAKE, DT);
-      maxDrift = Math.max(maxDrift, sim.driftAngle());
-    }
-    expect(maxDrift).toBeGreaterThan((60 * Math.PI) / 180);
+  it("overheld drift deepens with speed and is never clamped", () => {
+    // Round 5's cruise drag bleeds speed during a hold, so drift
+    // practically tops out near ~50° instead of spinning free — but
+    // the mechanism has no clamp: more entry speed always digs deeper.
+    const maxDriftFrom = (entrySpeed: number) => {
+      const { sim } = makeSim();
+      sim.velocity.z = entrySpeed;
+      let maxDrift = 0;
+      for (let t = 0; t < 2; t += DT) {
+        sim.step(LEFT_BRAKE, DT);
+        maxDrift = Math.max(maxDrift, sim.driftAngle());
+      }
+      return maxDrift;
+    };
+    const fromCruise = maxDriftFrom(cfg.launchSpeed);
+    const fromBoosted = maxDriftFrom(8);
+    expect(fromCruise).toBeGreaterThan((30 * Math.PI) / 180);
+    expect(fromBoosted).toBeGreaterThan((45 * Math.PI) / 180);
+    expect(fromBoosted).toBeGreaterThan(fromCruise);
   });
 
-  it("the both-sided brake recovers a drift faster than coasting or steering", () => {
+  it("releasing or gripping recovers a drift; a held one-sided brake digs it", () => {
+    // Two recovery tools since round 5: coasting weathervanes the nose
+    // to the path, the both-sided brake grips the path to the nose.
+    // Either beats holding the drift open with a one-sided brake.
     const drifted = () => {
       const { sim } = makeSim();
       sim.velocity.z = 3;
@@ -272,8 +331,37 @@ describe("drift: body yaws, velocity lags (round 4)", () => {
     coasted.run(COAST, 0.5, DT);
     const steered = drifted();
     steered.run(LEFT_BRAKE, 0.5, DT);
-    expect(gripped.driftAngle()).toBeLessThan(coasted.driftAngle());
+    expect(gripped.driftAngle()).toBeLessThan((5 * Math.PI) / 180);
+    expect(coasted.driftAngle()).toBeLessThan((5 * Math.PI) / 180);
+    expect(gripped.driftAngle()).toBeLessThan(steered.driftAngle());
     expect(coasted.driftAngle()).toBeLessThan(steered.driftAngle());
+  });
+
+  it("a knocked nose weathervanes back while coasting; braking hands it to the player", () => {
+    // A contact knock leaves the nose 30° off the velocity. Coasting,
+    // the align torque plus grip converge nose and path (the cruise
+    // acceleration would otherwise drive the soap off-line).
+    const knocked = (config = cfg) => {
+      const { sim } = makeSim(config);
+      sim.velocity.z = 3;
+      sim.yaw = (30 * Math.PI) / 180;
+      return sim;
+    };
+    const aligned = knocked();
+    aligned.run(COAST, 1, DT);
+    expect(aligned.driftAngle()).toBeLessThan((10 * Math.PI) / 180);
+
+    const noAlign = knocked({ ...cfg, alignTorque: 0 });
+    noAlign.run(COAST, 1, DT);
+    expect(aligned.driftAngle()).toBeLessThan(noAlign.driftAngle());
+
+    // Any full brake press disables the weathervane: a held one-sided
+    // brake must keep digging the drift, not fight it (round 4 feel).
+    const steered = knocked();
+    steered.run(LEFT_BRAKE, 0.5, DT);
+    const steeredNoAlign = knocked({ ...cfg, alignTorque: 0 });
+    steeredNoAlign.run(LEFT_BRAKE, 0.5, DT);
+    expect(steered.yaw).toBeCloseTo(steeredNoAlign.yaw, 10);
   });
 
   it("steering authority peaks at brakeSteerPeakSpeed and tapers above it", () => {

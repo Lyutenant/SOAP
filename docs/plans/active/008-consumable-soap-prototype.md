@@ -65,6 +65,30 @@ in `HANDLING_EXPLORATION.md` round 4. Verdict (owner, 2026-07-27):
 the drifting feels right — round-4 constants stand as the control
 baseline.
 
+Round 5 (2026-07-27, owner: soap too easily loses all speed and gets
+stuck after turns): auto-cruise motion — fixed inherent acceleration
+(`cruiseAccel` 2 m/s²) plus speed-proportional drag (`forwardDrag`
+re-activated at 0.5) giving an emergent 4 m/s top speed the soap
+converges to from either side; supersedes round-2 momentum
+preservation. Owner decisions: full both-brake floors at 0.8 m/s and
+never stops on open ground (stall death wall-pin-only, unit-covered;
+its open-ground e2e replaced by a floor-and-recover spec); top speed
+= launchSpeed with the launch kept. Round-2 unit pins rewritten as
+convergence/floor/turn-recovery pins; spin-out test re-pinned as
+"drift deepens with speed, never clamped" (the cruise drag softens
+the practical ceiling to ~50°, a flagged device question). The
+always-on force also required a weathervane align torque (nose swings
+to the velocity while coasting; any brake press disables it) and
+surfaced three latent SoapRig bugs, all fixed: forces applied at the
+lagging mesh position (spurious yaw torque), direction vectors scaled
+by wear shrink (slow launches/boosts, wrong tilt reading), and
+launches fired into unsettled spawn contacts (ricochets — launches
+now settle 10 steps first). Stall death is unconditional again
+(round-3 charge gate reversed: a stop now always means a wall pin).
+Details in `HANDLING_EXPLORATION.md` round 5. Verdict (owner,
+2026-07-27): the control feels better — auto-cruise stands as part of
+the Model B control baseline.
+
 Originally: draft for owner review. Executes the "agreed next step" recorded in
 `docs/game-design/HANDLING_EXPLORATION.md`: prototype the
 soap-as-consumable handling model as a config-switchable alternate

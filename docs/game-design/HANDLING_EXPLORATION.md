@@ -150,6 +150,74 @@ the round-4 constants stand as the Model B control baseline. Remaining
 focus shifts to the owner's second consideration: track design for
 this handling model.
 
+Round 5 (owner feedback, 2026-07-27): the soap too easily loses all
+speed and gets stuck, even from a normal turn. Owner's proposed
+mechanism, implemented as specified: a **fixed inherent acceleration**
+(`cruiseAccel`, 2 m/s²) against a **speed-proportional drag**
+(`forwardDrag` re-activated at 0.5 1/s) gives an emergent top speed
+`cruiseAccel / forwardDrag = 4 m/s` — the soap converges to cruise
+from below (a scrubbed turn self-recovers in a few seconds) and from
+above (boost overspeed decays gracefully), and cannot exceed top speed
+without items or booster terrain. **This supersedes the round-2
+"neutral surfaces preserve momentum" rule**: momentum is no longer the
+managed resource; line and drift are the skill, speed self-restores.
+
+Owner decisions: the acceleration is always on, so full both-sided
+braking settles at a **floor speed** (`cruiseAccel / (forwardDrag +
+brakeDrag)` = 0.8 m/s) and the soap **never fully stops on open
+ground** — stall death becomes wall-pin-only (predicate unchanged,
+unit-covered; its open-ground e2e choreography was removed by
+design). Top speed equals `launchSpeed`, so the start launch simply
+places the soap at cruise.
+
+Consequences recorded:
+
+- `forwardDragMultiplier` is live again: friction terrain lowers the
+  local top speed, slick terrain raises it — a track-design lever for
+  the retrofit plan. Existing tracks' zones now shade top speed;
+  device findings are verdict data.
+- The cruise drag bleeds speed during long brake holds, so overheld
+  drift now practically tops out near ~50° (was ~70° from pad speed
+  in round 4) — softer spin-outs. The no-clamp property is kept and
+  pinned (drift still deepens with entry speed); whether the shallower
+  ceiling still "feels right" is a round-5 device question.
+- "Parked" no longer exists: a held brake creeps at the floor speed
+  and grinds the bar slowly.
+- **Weathervane** (`alignTorque`, new): because the cruise force
+  drives wherever the nose points, a contact knock used to be driven
+  off-line into walls. With the brakes released the nose now swings
+  gently toward the velocity vector; any brake press hands the nose
+  fully to the player, so held drift keeps its round-4 feel. Coasting
+  and the both-brake are now two distinct recovery tools (nose-to-path
+  vs path-to-nose), both unit-pinned.
+- **Stall death is unconditional again** (round-3 charge gate
+  reversed): with auto-cruise, a sustained stop can only mean the
+  soap is pinned nose-first against geometry, where brake steering
+  has no authority and a boost fires into the wall — waiting for a
+  player rescue would be a trap, so a ~1 s pin respawns regardless of
+  charges.
+
+The always-on cruise force also exposed three latent engine-binding
+bugs in `SoapRig` (apps/game/src/soap.ts), all fixed and benefiting
+Model A too:
+
+- controller forces were applied at `mesh.absolutePosition`, which
+  lags the body during catch-up frames — the offset turned pure forces
+  into spurious yaw torque (seen as a runaway launch spin: 124° drift
+  within half a second);
+- `getDirectionToRef` bakes the mesh's world scale into direction
+  vectors, so a wear-shrunken soap launched and boosted at 0.7x speed
+  and read as tilted to the upright spring — directions are now
+  normalized;
+- launches fired into fresh spawn contacts (or after the cruise force
+  had pressed the frictionless soap into the dish lip) ricocheted
+  backward — a queued launch now keeps the soap inert for a 10-step
+  settle window after the teleport before setting the velocity.
+
+Round-5 verdict (owner, 2026-07-27): **the control feels better** —
+auto-cruise stands. Control baseline: round-4 drift steering plus
+round-5 auto-cruise, weathervane, and unconditional stall death.
+
 ## Portrait one-hand prototype (plan 009, 2026-07-26)
 
 The owner is evaluating a portrait, one-handed, Temple-Run-style

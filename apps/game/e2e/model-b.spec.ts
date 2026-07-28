@@ -97,9 +97,9 @@ test("model=b pickups grant boost charges and W spends one as a burst", async ({
     undefined,
     { timeout: 30_000 },
   );
-  // Momentum-preservation regression (Havok contact friction must be
-  // neutral under Model B): after 6 m of coasting the 4 m/s launch
-  // speed is essentially intact.
+  // Cruise-holding regression (round 5; also pins that Havok contact
+  // friction stays neutral under Model B): launch speed equals the
+  // emergent top speed, so after 6 m of coasting the 4 m/s is intact.
   expect(
     await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
   ).toBeGreaterThan(3.7);
@@ -162,15 +162,17 @@ test("model=b charge economy: holding spends once, exhausts, then no-ops", async
   await expect(page.locator("#hud")).toContainText("Boost×0");
 });
 
-test("model=b sustained stop is death: respawn and relaunch", async ({
+test("model=b full brake floors the speed; release auto-recovers to cruise", async ({
   page,
 }) => {
   test.slow();
   await gotoGame(page, "/?track=test-flat&model=b");
 
-  // Brake the launch down to a crawl and release. With charges in
-  // hand this is NOT death (round 3): the game must sit still and let
-  // the player burst out.
+  // Round 5: the cruise acceleration is always on, so a held brake
+  // settles at a floor speed instead of stopping — the soap can no
+  // longer strand on open ground (stall death is wall-pin-only, and
+  // its open-ground e2e choreography no longer exists by design;
+  // isStalledStep keeps unit coverage).
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.position()[2] > 0.5,
     undefined,
@@ -178,51 +180,20 @@ test("model=b sustained stop is death: respawn and relaunch", async ({
   );
   await page.keyboard.down("KeyS");
   await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 0.15,
+    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 1.2,
     undefined,
     { timeout: 30_000 },
   );
-  await page.keyboard.up("KeyS");
-  await page.waitForTimeout(2_500);
-  expect(
-    await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
-  ).toBeLessThan(0.5);
-
-  // The boost rescue: a burst from standstill gets the soap moving.
-  await page.keyboard.press("KeyW");
-  await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() > 2,
-    undefined,
-    { timeout: 10_000 },
+  await page.waitForTimeout(1_500);
+  const floored = await page.evaluate(() =>
+    window.__SOAP_DEBUG__!.horizontalSpeed(),
   );
-
-  // Exhaust the remaining charges in local burst-then-stop cycles
-  // (bursting them away while rolling could carry the soap off the
-  // short strip, and the fall respawn would refill charges). Once the
-  // soap is stopped with nothing left, this IS death: the respawn
-  // relaunches with no input (at whichever checkpoint is last; the
-  // assertion is location-agnostic).
-  await page.keyboard.down("KeyS");
-  await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 0.15,
-    undefined,
-    { timeout: 30_000 },
-  );
+  expect(floored).toBeGreaterThan(0.3);
+  expect(floored).toBeLessThan(1.5);
   await page.keyboard.up("KeyS");
-  while (
-    ((await page.evaluate(() => window.__SOAP_DEBUG__!.stepStats().charges)) ??
-      0) > 0
-  ) {
-    await page.keyboard.press("KeyW");
-    await page.waitForTimeout(200);
-    await page.keyboard.down("KeyS");
-    await page.waitForFunction(
-      () => window.__SOAP_DEBUG__!.horizontalSpeed() < 0.15,
-      undefined,
-      { timeout: 30_000 },
-    );
-    await page.keyboard.up("KeyS");
-  }
+
+  // Release: cruise recovers with no input at all — the fix for the
+  // owner's "lose all speed and stuck after a turn" report.
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.horizontalSpeed() > 3,
     undefined,
