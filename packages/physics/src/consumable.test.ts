@@ -80,6 +80,49 @@ describe("auto-cruise", () => {
   });
 });
 
+describe("corner-exit recovery boost", () => {
+  const noBoost = { ...cfg, recoveryAccelBoost: 0 };
+
+  it("recovers from a scrub faster than the plain cruise pair", () => {
+    const boosted = makeSim().sim;
+    boosted.velocity.z = 1;
+    boosted.run(COAST, 1, DT);
+    const plain = makeSim(noBoost).sim;
+    plain.velocity.z = 1;
+    plain.run(COAST, 1, DT);
+    expect(boosted.horizontalSpeed()).toBeGreaterThan(
+      plain.horizontalSpeed() + 0.5,
+    );
+  });
+
+  it("does not move the cruise equilibrium", () => {
+    const { sim } = makeSim();
+    sim.run(COAST, 12, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.98);
+    expect(sim.horizontalSpeed()).toBeLessThanOrEqual(TOP_SPEED * 1.01);
+  });
+
+  it("leaves decay from above cruise (boost tails) bit-identical", () => {
+    const tail = (config = cfg) => {
+      const { sim } = makeSim(config);
+      sim.velocity.z = 6;
+      sim.run(COAST, 2, DT);
+      return sim.horizontalSpeed();
+    };
+    expect(tail()).toBe(tail(noBoost));
+  });
+
+  it("leaves the full both-brake floor where it always was", () => {
+    const floor = (config = cfg) => {
+      const { sim } = makeSim(config);
+      sim.velocity.z = 3;
+      sim.run(BOTH_BRAKES, 4, DT);
+      return sim.horizontalSpeed();
+    };
+    expect(floor()).toBeCloseTo(floor(noBoost), 6);
+  });
+});
+
 describe("acceleration pads (boost surfaces)", () => {
   it("a pad accelerates the soap from rest and caps its speed", () => {
     const { sim } = makeSim();
@@ -343,13 +386,17 @@ describe("drift: body yaws, velocity lags (round 4)", () => {
       sim.yaw = (30 * Math.PI) / 180;
       return sim;
     };
+    // Compare mid-recovery (0.5 s): by 1 s lateral grip has both runs
+    // near-converged and the margin is noise (the recovery boost's
+    // extra along-heading push closed most of the visible gap).
     const aligned = knocked();
-    aligned.run(COAST, 1, DT);
-    expect(aligned.driftAngle()).toBeLessThan((10 * Math.PI) / 180);
-
+    aligned.run(COAST, 0.5, DT);
     const noAlign = knocked({ ...cfg, alignTorque: 0 });
-    noAlign.run(COAST, 1, DT);
+    noAlign.run(COAST, 0.5, DT);
     expect(aligned.driftAngle()).toBeLessThan(noAlign.driftAngle());
+
+    aligned.run(COAST, 0.5, DT);
+    expect(aligned.driftAngle()).toBeLessThan((10 * Math.PI) / 180);
 
     // Any full brake press disables the weathervane: a held one-sided
     // brake must keep digging the drift, not fight it (round 4 feel).

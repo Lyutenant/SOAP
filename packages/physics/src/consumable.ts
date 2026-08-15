@@ -26,6 +26,17 @@ export interface ConsumableSoapConfig {
    * decays); only items or booster terrain push past it.
    */
   cruiseAccel: number;
+  /**
+   * Extra cruise acceleration below the emergent cruise speed, as a
+   * fraction of `cruiseAccel` at standstill fading linearly to zero at
+   * cruise speed. Corner exits recover with time constant
+   * 1/(forwardDrag·(1+boost)) instead of 1/forwardDrag, while the
+   * cruise speed itself and decay from above (boost tails) are
+   * untouched. Scaled down by the combined brake so the both-brake
+   * floor stays put (owner report 2026-08-15: post-brake slow driving
+   * felt boring).
+   */
+  recoveryAccelBoost: number;
   /** Speed-proportional drag on horizontal velocity, in 1/s. */
   forwardDrag: number;
   /** Extra drag on the forward velocity component at full combined brake, in 1/s. */
@@ -87,6 +98,8 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   // floors out at cruiseAccel / (forwardDrag + brakeDrag) = 0.8 m/s —
   // the soap never fully stops on open ground.
   cruiseAccel: 2,
+  // Recovery time constant below cruise: 2 s → 0.8 s.
+  recoveryAccelBoost: 1.5,
   forwardDrag: 0.5,
   brakeDrag: 2,
   // Round 3: 8e-4 was "extremely sensitive" on device — roughly 4x the
@@ -215,8 +228,21 @@ export class ConsumableSoapController implements SoapStepper {
     if (hasHeading) {
       // Inherent cruise acceleration (round 5): always on, so scrubbed
       // speed self-restores and the soap cannot strand. The baseline
-      // drag below caps the emergent top speed.
-      addScaled(out.force, this.headingH, cfg.cruiseAccel * cfg.mass);
+      // drag below caps the emergent top speed. Below cruise speed a
+      // recovery boost (fading to zero exactly at cruise, so the
+      // equilibrium stays A/D) snaps corner exits back; the combined
+      // brake scales it away so braking still floors where it always
+      // did.
+      const cruiseSpeed = cfg.cruiseAccel / cfg.forwardDrag;
+      const recovery =
+        cfg.recoveryAccelBoost *
+        Math.max(0, 1 - Math.max(forwardSpeed, 0) / cruiseSpeed) *
+        (1 - combined);
+      addScaled(
+        out.force,
+        this.headingH,
+        cfg.cruiseAccel * (1 + recovery) * cfg.mass,
+      );
 
       // Acceleration pads: any surface boost above neutral pushes along
       // the heading, fading to zero at the pad speed cap.

@@ -225,6 +225,18 @@ analog brake force automatically (`brakeWearRate × force × distance`).
 The physics constants above were tuned against digital full-force
 input; analog feathering is expected to read gentler.
 
+Post-acceptance tuning (2026-08-15, owner report from the plan-010
+device pass: "once braking, the soap slows down and feels a bit boring
+during that slow-driving"): a below-cruise recovery boost
+(`recoveryAccelBoost` 1.5) — extra cruise acceleration fading linearly
+to zero at cruise speed, scaled away by the combined brake. Corner-exit
+recovery time constant drops 2 s → 0.8 s; cruise speed, boost-tail
+decay, and the both-brake floor are unchanged (each pinned by a unit
+test). Rejected for now: proportional cruise/drag retune (couples
+recovery to boost decay and moves the brake floor) and a drift-release
+speed reward (a real mechanic, kept as a candidate for after the plan-
+011 corner-exit pads land).
+
 Final A/B verdict (owner, 2026-08-15): **keep**. The consumable-soap
 idea stands as the direction — "it might require more twitching, but I
 like this idea." Further tuning rounds are expected but happen inside

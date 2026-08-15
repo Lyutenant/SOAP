@@ -30,7 +30,12 @@ Existing momentum persists through turns, creating drift.
 A fixed inherent acceleration along the heading, against
 speed-proportional drag, converges the soap to an emergent top speed
 (~4 m/s) from either side: scrubbed speed self-recovers after turns,
-and boost overspeed decays gracefully. A full both-sided brake floors
+and boost overspeed decays gracefully. Recovery from below is
+deliberately faster than decay from above (a below-cruise recovery
+boost that fades out exactly at cruise speed): corner exits snap back
+in under a second instead of dragging, while boost tails keep their
+lazy decay. Braking scales the recovery boost away, so the both-brake
+floor is unaffected. A full both-sided brake floors
 out near 0.8 m/s — on open ground the soap never fully stops, so a
 sustained stop can only mean a wall pin (see failure below). While
 coasting, a weathervane torque swings the nose toward the velocity so
