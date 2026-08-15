@@ -43,18 +43,17 @@ export function resolvePadPosition(
 }
 
 /**
- * Merge held sources into `out` without allocating. With `comboBrake`
- * (portrait one-hand layout, plan 009) both steer sides held becomes a
- * straight brake; without it they cancel to nothing, as always. The
- * analog pad's continuous forces add onto the digital sources: steer
- * sums and clamps, brake takes the strongest source.
+ * Merge held sources into `out` without allocating. Both steer sides
+ * held is a straight brake — steering is differential braking, so
+ * left+right means both brakes down. The analog pad's continuous forces
+ * add onto the digital sources: steer sums and clamps, brake takes the
+ * strongest source.
  */
 export function resolveSoapInput(
   left: boolean,
   right: boolean,
   throttle: boolean,
   brake: boolean,
-  comboBrake: boolean,
   analogSteer: number,
   analogBrake: number,
   out: SoapInput,
@@ -63,7 +62,7 @@ export function resolveSoapInput(
   const digitalSteer = both ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
   out.steer = clamp(digitalSteer + clamp(analogSteer, -1, 1), -1, 1);
   out.throttle = throttle ? 1 : 0;
-  const digitalBrake = brake || (comboBrake && both) ? 1 : 0;
+  const digitalBrake = brake || both ? 1 : 0;
   out.brake = Math.max(digitalBrake, clamp(analogBrake, 0, 1));
   return out;
 }
@@ -74,7 +73,6 @@ export function resolveSoapInput(
  * allocating. Touch elements are wired via `data-control` attributes.
  */
 export class PlayerInput {
-  constructor(private readonly comboBrake = false) {}
   private readonly pressed = new Set<string>();
   private readonly touch: TouchState = {
     steerLeft: false,
@@ -226,7 +224,6 @@ export class PlayerInput {
       has("KeyD") || has("ArrowRight") || this.touch.steerRight,
       has("KeyW") || has("ArrowUp") || this.touch.throttle,
       has("KeyS") || has("ArrowDown") || has("Space") || this.touch.brake,
-      this.comboBrake,
       this.analog.steer,
       this.analog.brake,
       this.input,

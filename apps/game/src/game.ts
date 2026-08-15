@@ -15,7 +15,6 @@ import HavokPhysics from "@babylonjs/havok";
 import {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
-  DEFAULT_SOAP_CONTROLLER_CONFIG,
   GRAVITY,
   PHYSICS_STEP_SECONDS,
   isStalledStep,
@@ -43,46 +42,54 @@ import { SurfaceTracker } from "./track/surfaces";
 const SOAP_SIZE = { width: 0.05, height: 0.025, depth: 0.08 };
 
 /**
- * Chase framing (docs/game-design/OVERVIEW.md): far enough back and low
- * enough that several meters of corridor ahead stay in frame. Babylon's
- * fov is the vertical angle (0.8 is the engine default).
+ * Chase framing for the portrait frame (docs/game-design/OVERVIEW.md):
+ * a tall frame shows ~0.46x the horizontal angle of the old landscape
+ * one, so the camera sits further back, more overhead, and with a wider
+ * vertical fov (Babylon's fov is the vertical angle) to keep the
+ * corridor ahead readable; it follows fast because corners exit the
+ * narrow frame sooner. Desktop shares the tuning: the un-rotated fill
+ * layout just shows more of the sides in a wide window.
  */
-const LANDSCAPE_CAMERA = {
-  radius: 1.3,
-  beta: 1.05, // polar angle from +Y: ~30° above the horizon, clears the walls
-  /** How fast the camera swings behind the soap's heading, per second. */
-  followRate: 2.5,
-  fov: 0.8,
-};
-/**
- * Portrait prototype (plan 009): a tall frame shows ~0.46x the
- * horizontal angle, so sit further back, more overhead, and with a
- * wider vertical fov to keep the corridor ahead readable; follow
- * faster because corners exit the narrow frame sooner. Starting
- * values — expected to move during the on-device feel pass.
- */
-const PORTRAIT_CAMERA = {
+const CAMERA = {
   radius: 1.7,
-  beta: 0.95,
+  beta: 0.95, // polar angle from +Y
+  /** How fast the camera swings behind the soap's heading, per second. */
   followRate: 3.5,
   fov: 1.0,
+  /**
+   * Look-ahead: seconds of horizontal velocity the camera target leads
+   * the soap by, clamped to lookAheadMax meters. 90° corners were
+   * authored for the wide landscape frame and read late in the tall
+   * one; leading along the velocity buys the reaction time back
+   * (plan 010, the carried-forward plan-009 watch item). At the 4 m/s
+   * cruise the lead is the full clamp; it fades out toward a stop.
+   *
+   * The clamp is bounded by the frame, not the corners: the camera
+   * hangs radius·sin(beta) ≈ 1.38 m behind the target, so a lead of L
+   * puts the soap only 1.38 − L m in front of the camera and it drops
+   * out of the bottom of the ~57° vertical frame once L passes ~0.9
+   * (owner report: "I don't see the soap at all"). 0.5 keeps the soap
+   * in the lower third at full cruise.
+   */
+  lookAheadTime: 0.35,
+  lookAheadMax: 0.5,
 };
 
-/**
- * Model B prototype constants (plan 008; not accepted design). Dev-only
- * pickups are hardcoded per track — deliberately not track format 1.x.
- */
-const MODEL_B_RESPAWN_MASS = 0.35;
-const MODEL_B_PICKUP_RADIUS = 0.25;
-/** Boost-charge economy (round 2): pickups grant charges, W spends one. */
-const MODEL_B_START_CHARGES = 2;
-const MODEL_B_MAX_CHARGES = 3;
-const MODEL_B_BOOST_DELTA_V = 2.5;
+/** Fraction of the bar restored by a zero-mass respawn. */
+const RESPAWN_MASS = 0.35;
+const PICKUP_RADIUS = 0.25;
+/** Boost-charge economy: pickups grant charges, the GO button spends one. */
+const START_CHARGES = 2;
+const MAX_CHARGES = 3;
+const BOOST_DELTA_V = 2.5;
 /** Steps of consecutive stall (isStalledStep) before the fail respawn. */
-const MODEL_B_STALL_STEPS = 60;
-/** Visual-only wear: the collider stays constant in this prototype. */
-const MODEL_B_MIN_VISUAL_SCALE = 0.35;
-const MODEL_B_PICKUPS: Record<string, [number, number, number][]> = {
+const STALL_STEPS = 60;
+/** Visual-only wear: the collider stays constant (collider shrink is a
+ * recorded open question, deliberately off). */
+const MIN_VISUAL_SCALE = 0.35;
+/** Dev-only pickups, hardcoded per track — real pickup entities are
+ * track-format 1.2 work (plan 011), so these stay out of the format. */
+const DEV_PICKUPS: Record<string, [number, number, number][]> = {
   // Early enough that the pickup → boost e2e choreography fits on the
   // 12 m strip before the soap coasts off the end.
   "test-flat": [[0, 0.15, 5]],
@@ -105,15 +112,15 @@ export interface GameHandles {
   /**
    * Peak speed and surfaces seen, accumulated inside the fixed step so
    * e2e assertions cannot miss short-lived states when frames stall.
-   * `mass` is the consumable model's remaining bar; null under Model A.
+   * `mass` is the remaining bar, 1 down to 0.
    */
   stepStats(): {
     maxSpeed: number;
     surfaces: string[];
-    mass: number | null;
-    charges: number | null;
+    mass: number;
+    charges: number;
   };
-  /** e2e-only: wear the bar to zero so the zero-mass respawn can be tested. No-op under Model A. */
+  /** e2e-only: wear the bar to zero so the zero-mass respawn can be tested. */
   wearOut(): void;
   race(): {
     passed: number;
@@ -163,23 +170,16 @@ export async function createGame(
   // coordinates and GLB coordinates are the same space.
   scene.useRightHandedSystem = true;
 
-  // Portrait one-hand prototype (plan 009): un-rotated portrait frame,
-  // its own camera tuning, and Model B implied — with no self-throttle
-  // there is nothing for the one-thumb layout to drive under Model A.
-  const portrait =
-    new URLSearchParams(window.location.search).get("layout") === "portrait";
-  const cameraTuning = portrait ? PORTRAIT_CAMERA : LANDSCAPE_CAMERA;
-
   const camera = new ArcRotateCamera(
     "camera",
     -Math.PI / 2,
-    cameraTuning.beta,
-    cameraTuning.radius,
+    CAMERA.beta,
+    CAMERA.radius,
     new Vector3(0, SOAP_SIZE.height / 2, 0),
     scene,
   );
   camera.minZ = 0.01;
-  camera.fov = cameraTuning.fov;
+  camera.fov = CAMERA.fov;
   // The chase camera is code-owned: no attachControl, so touches and mouse
   // gestures (pinch, drag-orbit, wheel) can never move it during driving.
 
@@ -220,59 +220,43 @@ export async function createGame(
   soapMaterial.diffuseColor = new Color3(0.95, 0.87, 0.55);
   soap.material = soapMaterial;
 
-  // Handling Model B prototype behind ?model=b (plan 008): consumable
-  // controller, start launch, wear, dev pickups. Default stays Model A.
-  const modelB =
-    portrait ||
-    new URLSearchParams(window.location.search).get("model") === "b";
-  const consumable = modelB
-    ? new ConsumableSoapController(DEFAULT_CONSUMABLE_SOAP_CONFIG)
-    : null;
-  // The rig's config sets the Havok body mass; it must be the ACTIVE
-  // model's mass, or the controller's force scaling silently diverges
-  // from the body it pushes.
-  const rigConfig = consumable
-    ? { ...DEFAULT_SOAP_CONTROLLER_CONFIG, mass: consumable.config.mass }
-    : DEFAULT_SOAP_CONTROLLER_CONFIG;
+  const consumable = new ConsumableSoapController(
+    DEFAULT_CONSUMABLE_SOAP_CONFIG,
+  );
   const rig = new SoapRig(
     scene,
     soap,
-    rigConfig,
+    consumable,
+    consumable.config.mass,
     SOAP_SIZE,
-    consumable ?? undefined,
-    // Model B: zero contact friction, or Havok bleeds speed on the
-    // "neutral" floor and momentum-preservation breaks (review finding).
-    consumable !== null ? 0 : undefined,
   );
-  let boostCharges = MODEL_B_START_CHARGES;
+  let boostCharges = START_CHARGES;
   let boostHeld = false;
   let stallSteps = 0;
   const stallVelocity = new Vector3();
-  const launchIfModelB = () => {
-    if (consumable !== null) {
-      rig.queueLaunch(consumable.config.launchSpeed);
-      stallSteps = 0;
-    }
+  const launch = () => {
+    rig.queueLaunch(consumable.config.launchSpeed);
+    stallSteps = 0;
   };
   const spawn = race.respawnTarget();
   rig.teleport(spawn.position, spawn.rotation);
-  launchIfModelB();
+  launch();
 
-  const pickups = (
-    modelB ? (MODEL_B_PICKUPS[track.manifest.metadata.id] ?? []) : []
-  ).map((position, i) => {
-    const mesh = MeshBuilder.CreateTorus(
-      `dev-pickup-${i}`,
-      { diameter: 0.3, thickness: 0.05, tessellation: 20 },
-      scene,
-    );
-    const material = new StandardMaterial(`dev-pickup-mat-${i}`, scene);
-    material.diffuseColor = new Color3(0.98, 0.83, 0.2);
-    material.emissiveColor = new Color3(0.5, 0.4, 0.05);
-    mesh.material = material;
-    mesh.position.set(...position);
-    return { mesh, collected: false };
-  });
+  const pickups = (DEV_PICKUPS[track.manifest.metadata.id] ?? []).map(
+    (position, i) => {
+      const mesh = MeshBuilder.CreateTorus(
+        `dev-pickup-${i}`,
+        { diameter: 0.3, thickness: 0.05, tessellation: 20 },
+        scene,
+      );
+      const material = new StandardMaterial(`dev-pickup-mat-${i}`, scene);
+      material.diffuseColor = new Color3(0.98, 0.83, 0.2);
+      material.emissiveColor = new Color3(0.5, 0.4, 0.05);
+      mesh.material = material;
+      mesh.position.set(...position);
+      return { mesh, collected: false };
+    },
+  );
 
   // Blob shadow: a dark disc projected onto the ground below the soap
   // gives the height/drift cue that flat lighting cannot.
@@ -299,13 +283,9 @@ export async function createGame(
     statSurfaces.set(surface.id, false);
   }
 
-  // Portrait keeps comboBrake for keyboard (A+D = straight brake); the
-  // default layout keeps them cancelling.
-  const input = new PlayerInput(portrait);
+  const input = new PlayerInput();
   input.attachKeyboard(window);
   input.attachTouchControls(document);
-  // Analog thumb pad (plan 009 round 2): only hit-testable in the
-  // portrait layout, where #portrait-zones is displayed.
   const analogPad = document.getElementById("analog-pad");
   const padDot = document.getElementById("pad-dot");
   if (analogPad !== null) {
@@ -320,9 +300,9 @@ export async function createGame(
       finishRecorded = false;
       const start = race.respawnTarget();
       rig.teleport(start.position, start.rotation);
-      consumable?.resetMass();
-      boostCharges = MODEL_B_START_CHARGES;
-      launchIfModelB();
+      consumable.resetMass();
+      boostCharges = START_CHARGES;
+      launch();
       for (const pickup of pickups) {
         pickup.collected = false;
         pickup.mesh.isVisible = true;
@@ -330,63 +310,58 @@ export async function createGame(
     } else if (input.consumeReset() || soap.position.y < race.failHeight) {
       const target = race.respawnTarget();
       rig.teleport(target.position, target.rotation);
-      boostCharges = Math.max(boostCharges, MODEL_B_START_CHARGES);
-      launchIfModelB();
-    } else if (
-      consumable !== null &&
-      (consumable.massFraction === 0 || stallSteps >= MODEL_B_STALL_STEPS)
-    ) {
-      // Model B fail states: the bar wore away, or the soap stopped —
-      // with no self-propulsion, sustained near-stop is death (round 2
-      // direction, HANDLING_EXPLORATION.md). Respawn keeps a partial
-      // bar, refills starting charges, and relaunches.
+      boostCharges = Math.max(boostCharges, START_CHARGES);
+      launch();
+    } else if (consumable.massFraction === 0 || stallSteps >= STALL_STEPS) {
+      // Fail states: the bar wore away, or the soap stopped — with no
+      // self-propulsion, sustained near-stop is death (SOAP_HANDLING.md).
+      // Respawn keeps a partial bar, refills starting charges, and
+      // relaunches.
       const target = race.respawnTarget();
       rig.teleport(target.position, target.rotation);
       if (consumable.massFraction === 0) {
-        consumable.resetMass(MODEL_B_RESPAWN_MASS);
+        consumable.resetMass(RESPAWN_MASS);
       }
-      boostCharges = Math.max(boostCharges, MODEL_B_START_CHARGES);
-      launchIfModelB();
+      boostCharges = Math.max(boostCharges, START_CHARGES);
+      launch();
     }
-    if (consumable !== null) {
-      // Stall-death policy lives in isStalledStep (unit-tested): a
-      // falling soap is not stalled. Round 5: auto-cruise means a
-      // sustained stop is always a wall pin, so death is unconditional.
-      rig.body.getLinearVelocityToRef(stallVelocity);
-      stallSteps = isStalledStep(
-        consumable.config,
-        rig.horizontalSpeed(),
-        stallVelocity.y,
-      )
-        ? stallSteps + 1
-        : 0;
-      for (const pickup of pickups) {
-        if (!pickup.collected) {
-          const dx = soap.position.x - pickup.mesh.position.x;
-          const dy = soap.position.y - pickup.mesh.position.y;
-          const dz = soap.position.z - pickup.mesh.position.z;
-          const r = MODEL_B_PICKUP_RADIUS;
-          if (dx * dx + dy * dy + dz * dz < r * r) {
-            pickup.collected = true;
-            pickup.mesh.isVisible = false;
-            boostCharges = Math.min(boostCharges + 1, MODEL_B_MAX_CHARGES);
-          }
+    // Stall-death policy lives in isStalledStep (unit-tested): a
+    // falling soap is not stalled. Auto-cruise means a sustained stop
+    // is always a wall pin, so death is unconditional.
+    rig.body.getLinearVelocityToRef(stallVelocity);
+    stallSteps = isStalledStep(
+      consumable.config,
+      rig.horizontalSpeed(),
+      stallVelocity.y,
+    )
+      ? stallSteps + 1
+      : 0;
+    for (const pickup of pickups) {
+      if (!pickup.collected) {
+        const dx = soap.position.x - pickup.mesh.position.x;
+        const dy = soap.position.y - pickup.mesh.position.y;
+        const dz = soap.position.z - pickup.mesh.position.z;
+        const r = PICKUP_RADIUS;
+        if (dx * dx + dy * dy + dz * dz < r * r) {
+          pickup.collected = true;
+          pickup.mesh.isVisible = false;
+          boostCharges = Math.min(boostCharges + 1, MAX_CHARGES);
         }
       }
-      // The throttle input is the boost button: one charge per press.
-      // While a launch is pending its setLinearVelocity would wipe the
-      // impulse, so the press is ignored and the charge kept.
-      if (
-        frameInput.throttle > 0 &&
-        !boostHeld &&
-        boostCharges > 0 &&
-        !rig.launchPending
-      ) {
-        boostCharges -= 1;
-        rig.boostImpulse(MODEL_B_BOOST_DELTA_V, consumable.config.mass);
-      }
-      boostHeld = frameInput.throttle > 0;
     }
+    // The throttle input is the boost button: one charge per press.
+    // While a launch is pending its setLinearVelocity would wipe the
+    // impulse, so the press is ignored and the charge kept.
+    if (
+      frameInput.throttle > 0 &&
+      !boostHeld &&
+      boostCharges > 0 &&
+      !rig.launchPending
+    ) {
+      boostCharges -= 1;
+      rig.boostImpulse(BOOST_DELTA_V, consumable.config.mass);
+    }
+    boostHeld = frameInput.throttle > 0;
     surfaces.update(soap.position);
     rig.applyStep(frameInput, surfaces.modifier);
     statMaxSpeed = Math.max(statMaxSpeed, rig.horizontalSpeed());
@@ -394,12 +369,8 @@ export async function createGame(
     if (statSurface !== null) {
       statSurfaces.set(statSurface, true);
     }
-    // Model B has no throttle; the run begins at the launch itself.
-    race.update(
-      soap.position,
-      modelB || frameInput.throttle > 0,
-      PHYSICS_STEP_SECONDS,
-    );
+    // There is no self-throttle; the run begins at the launch itself.
+    race.update(soap.position, true, PHYSICS_STEP_SECONDS);
     if (race.finished && race.finishSeconds !== null && !finishRecorded) {
       finishRecorded = true;
       bestTime = recordTime(track.manifest.metadata.id, race.finishSeconds);
@@ -417,10 +388,22 @@ export async function createGame(
     membership: 0xffffffff,
     collideWith: TRACK_FILTER_GROUP,
   };
+  const lookAhead = new Vector3();
   scene.onBeforeRenderObservable.add(() => {
-    camera.target.copyFrom(soap.position);
     rig.body.getLinearVelocityToRef(debugVelocity);
     soap.getDirectionToRef(Axis.Z, debugHeading);
+
+    // Camera target leads the soap along its horizontal velocity (see
+    // CAMERA.lookAheadTime); a respawn zeroes velocity, so the target
+    // snaps back with the teleport itself.
+    lookAhead
+      .set(debugVelocity.x, 0, debugVelocity.z)
+      .scaleInPlace(CAMERA.lookAheadTime);
+    const lead = lookAhead.length();
+    if (lead > CAMERA.lookAheadMax) {
+      lookAhead.scaleInPlace(CAMERA.lookAheadMax / lead);
+    }
+    camera.target.copyFrom(soap.position).addInPlace(lookAhead);
 
     // Swing the camera behind the soap's heading (shortest arc), so the
     // corridor ahead stays in frame through turns.
@@ -432,7 +415,7 @@ export async function createGame(
       const delta = desiredAlpha - camera.alpha;
       const shortest = Math.atan2(Math.sin(delta), Math.cos(delta));
       const dt = engine.getDeltaTime() / 1000;
-      camera.alpha += shortest * Math.min(1, cameraTuning.followRate * dt);
+      camera.alpha += shortest * Math.min(1, CAMERA.followRate * dt);
     }
 
     // Project the blob shadow onto whatever track geometry is below.
@@ -455,21 +438,14 @@ export async function createGame(
 
     // Visual wear: volume-preserving-ish shrink, floored for readability.
     // The physics shape is untouched (collider shrink is out of scope).
-    if (consumable !== null) {
-      const scale = Math.max(
-        MODEL_B_MIN_VISUAL_SCALE,
-        Math.cbrt(consumable.massFraction),
-      );
-      soap.scaling.setAll(scale);
-    }
+    const scale = Math.max(
+      MIN_VISUAL_SCALE,
+      Math.cbrt(consumable.massFraction),
+    );
+    soap.scaling.setAll(scale);
 
     debugVectors.update(soap.absolutePosition, debugVelocity, debugHeading);
-    hud.update(
-      race,
-      bestTime,
-      consumable?.massFraction ?? null,
-      consumable !== null ? boostCharges : null,
-    );
+    hud.update(race, bestTime, consumable.massFraction, boostCharges);
   });
 
   if (new URLSearchParams(window.location.search).get("debug") === "1") {
@@ -478,18 +454,24 @@ export async function createGame(
       // Drift readout for handling tuning (plan 008 round 4): the angle
       // between horizontal heading and velocity, from the vectors the
       // render observer above keeps fresh.
-      new DebugOverlay(debugElement, scene, engine, () => {
-        const speed = Math.hypot(debugVelocity.x, debugVelocity.z);
-        const heading = Math.hypot(debugHeading.x, debugHeading.z);
-        if (speed < 0.1 || heading < 1e-3) {
-          return null;
-        }
-        const cos =
-          (debugVelocity.x * debugHeading.x +
-            debugVelocity.z * debugHeading.z) /
-          (speed * heading);
-        return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
-      });
+      new DebugOverlay(
+        debugElement,
+        scene,
+        engine,
+        () => {
+          const speed = Math.hypot(debugVelocity.x, debugVelocity.z);
+          const heading = Math.hypot(debugHeading.x, debugHeading.z);
+          if (speed < 0.1 || heading < 1e-3) {
+            return null;
+          }
+          const cos =
+            (debugVelocity.x * debugHeading.x +
+              debugVelocity.z * debugHeading.z) /
+            (speed * heading);
+          return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+        },
+        () => lookAhead.length(),
+      );
     }
   }
 
@@ -525,10 +507,10 @@ export async function createGame(
       surfaces: [...statSurfaces.entries()]
         .filter(([, seen]) => seen)
         .map(([id]) => id),
-      mass: consumable?.massFraction ?? null,
-      charges: consumable !== null ? boostCharges : null,
+      mass: consumable.massFraction,
+      charges: boostCharges,
     }),
-    wearOut: () => consumable?.resetMass(0),
+    wearOut: () => consumable.resetMass(0),
     race: () => ({
       passed: race.passedCount,
       total: race.totalCount,

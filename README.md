@@ -56,20 +56,25 @@ an existing nginx via the included snippet). Keep it behind Tailscale.
 
 Run `pnpm dev` (Vite binds all interfaces) and open
 `http://<this-machine's-tailscale-name>:5173` in iPhone Safari over
-Tailscale, landscape. Touch controls appear automatically on touch
-devices (`?touch=1` forces them; `?debug=1` adds an FPS overlay).
+Tailscale, portrait, one-handed. Touch controls appear automatically on
+touch devices (`?touch=1` forces them; `?debug=1` adds an FPS overlay).
 Record findings in `docs/technical/DEVICE_CHECKLIST.md`.
 
-### Controls (development scene)
+### Controls
 
-- `W` / `↑` — throttle
-- `A` `D` / `←` `→` — steer
-- `S` / `↓` / `Space` — brake/grip
+The soap drives itself (auto-cruise); steering is braking
+(`docs/game-design/SOAP_HANDLING.md`). Keyboard:
+
+- `A` `D` / `←` `→` — left/right brake (steer toward the braked side)
+- `S` / `↓` / `Space` (or `A`+`D`) — both brakes: straight brake + grip
+- `W` / `↑` — spend a boost charge
 - `R` — respawn at the last passed checkpoint (start if none)
 - `Enter` — restart the run from the start grid
 
-On touch devices: steer arrows bottom-left, GRIP/GO bottom-right,
-respawn (`R`) and restart (`↻`) top-right.
+On touch: the analog pad on the bottom fifth of the screen — thumb
+position left/right of the seam brakes that side, deeper is harder
+braking — with the boost GO button at its top-center; respawn (`R`),
+restart (`↻`), and track menu (`TRK`) top-right.
 
 Debug overlay: green line = velocity, blue line = heading; the gap between
 them is the drift angle.

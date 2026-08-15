@@ -10,9 +10,10 @@ import { NEUTRAL_SURFACE_MODIFIER, type SurfaceModifier } from "./surface";
 import { addScaled, copy, dot, length, set, vec3 } from "./vec3";
 
 /**
- * Tuning for the consumable-soap handling model (Model B). Prototype
- * status: see docs/game-design/HANDLING_EXPLORATION.md and plan 008.
- * All feel constants live here, none in the controller.
+ * Tuning for the consumable-soap handling model — the accepted model
+ * (docs/game-design/SOAP_HANDLING.md; HANDLING_EXPLORATION.md records
+ * how it was reached). All feel constants live here, none in the
+ * controller.
  */
 export interface ConsumableSoapConfig {
   /** Soap body mass in kilograms (physics mass, not the wear resource). */
@@ -74,10 +75,9 @@ export interface ConsumableSoapConfig {
 }
 
 /**
- * Starting point for the A/B prototype; expected to change during feel
- * passes. Round-2 direction (owner, HANDLING_EXPLORATION.md): neutral
- * surfaces — zero baseline drag and zero rolling wear, so momentum is
- * preserved and the bar wears only when braking (~1%/m at full brake).
+ * The accepted control baseline (plan 008 rounds 4–5); expected to keep
+ * moving during feel passes. Neutral surfaces — zero baseline wear, so
+ * the bar wears only when braking (~1%/m at full brake).
  */
 export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
   mass: 0.1,
@@ -118,7 +118,7 @@ export const DEFAULT_CONSUMABLE_SOAP_CONFIG: ConsumableSoapConfig = {
 const MIN_HEADING_LENGTH = 1e-3;
 
 /**
- * Model B fail-state predicate: one step counts toward stall death when
+ * Fail-state predicate: one step counts toward stall death when
  * the soap is stopped; a soap that is falling or bouncing (vertical
  * motion) is not stalled. Since round 5 the cruise acceleration makes
  * open-ground stops impossible, so a sustained stop can only mean the
@@ -139,7 +139,7 @@ export function isStalledStep(
 }
 
 /**
- * Handling Model B: the soap is a consumable that auto-cruises. A fixed
+ * The soap handling model: the soap is a consumable that auto-cruises. A fixed
  * inherent acceleration against speed-proportional drag converges the
  * soap to an emergent top speed (round 5); gravity, boost surfaces
  * (read as acceleration pads), and the start launch push past or start

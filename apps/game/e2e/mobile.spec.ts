@@ -1,107 +1,182 @@
 import { expect, test } from "@playwright/test";
 import { gotoGame } from "./helpers";
 
-test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+/**
+ * The portrait one-hand layout is the game (plan 010): un-rotated
+ * portrait frame, analog thumb pad, boost button. Assertions read
+ * per-step stepStats where short-lived states could hide in stalled
+ * frames.
+ */
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const touch = { pointerType: "touch", isPrimary: true, bubbles: true };
 
-test("touch controls drive, steer, and respawn the soap", async ({ page }) => {
-  await gotoGame(page, "/?touch=1&track=test-flat");
-
-  await expect(page.locator("#ctl-throttle")).toBeVisible();
-  await expect(page.locator("#ctl-left")).toBeVisible();
-  const start = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
-
-  // Simultaneous throttle + steer on two pointers. Short enough that the
-  // soap cannot reach the first checkpoint gate at z = 4.
-  await page
-    .locator("#ctl-throttle")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 1 });
-  await page
-    .locator("#ctl-right")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 2, isPrimary: false });
-  await page.waitForTimeout(1000);
-  await page
-    .locator("#ctl-throttle")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 1 });
-  await page
-    .locator("#ctl-right")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 2, isPrimary: false });
-
-  const speed = await page.evaluate(() =>
-    window.__SOAP_DEBUG__!.horizontalSpeed(),
-  );
-  const moved = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
-  expect(speed).toBeGreaterThan(0.3);
-  expect(Math.abs(moved[2] - start[2])).toBeGreaterThan(0.1);
-  // Steering curved the path sideways.
-  expect(Math.abs(moved[0] - start[0])).toBeGreaterThan(0.01);
-
-  // Touch respawn returns to the start: confirm no checkpoint was passed,
-  // then wait for the teleport itself instead of a tuned sleep.
-  expect(await page.evaluate(() => window.__SOAP_DEBUG__!.race().passed)).toBe(
-    0,
-  );
-  await page
-    .locator("#ctl-respawn")
-    .dispatchEvent("pointerdown", { ...touch, pointerId: 3 });
-  await page
-    .locator("#ctl-respawn")
-    .dispatchEvent("pointerup", { ...touch, pointerId: 3 });
-  await page.waitForFunction(
-    (startZ) => Math.abs(window.__SOAP_DEBUG__!.position()[2] - startZ) < 0.2,
-    start[2],
-    { timeout: 5_000 },
-  );
-});
-
-test("portrait rotates the game and touch driving still works", async ({
+test("portrait fills the viewport un-rotated with the one-hand controls", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await gotoGame(page, "/?touch=1&track=test-flat");
 
-  const rootTransform = () =>
-    page.evaluate(
+  // No rotation transform: the canvas fills the portrait viewport.
+  expect(
+    await page.evaluate(
       () => getComputedStyle(document.getElementById("game-root")!).transform,
-    );
-  expect(await rootTransform()).not.toBe("none");
-
-  // The canvas keeps its landscape-shaped drawing size while rotated.
-  const canvasSize = () =>
-    page.evaluate(() => {
+    ),
+  ).toBe("none");
+  expect(
+    await page.evaluate(() => {
       const canvas = document.getElementById("game-canvas")!;
       return { width: canvas.clientWidth, height: canvas.clientHeight };
-    });
-  expect(await canvasSize()).toEqual({ width: 844, height: 390 });
+    }),
+  ).toEqual({ width: 390, height: 844 });
 
-  // Real hit-testing through the transform: press the throttle at its
-  // on-screen (rotated) position instead of dispatching synthetic
-  // events straight at the element.
-  const throttleBox = await page.locator("#ctl-throttle").boundingBox();
-  expect(throttleBox).not.toBeNull();
-  // The rotated control must actually be on the portrait screen.
-  expect(throttleBox!.x).toBeGreaterThanOrEqual(0);
-  expect(throttleBox!.y).toBeGreaterThanOrEqual(0);
-  expect(throttleBox!.x + throttleBox!.width).toBeLessThanOrEqual(390);
-  expect(throttleBox!.y + throttleBox!.height).toBeLessThanOrEqual(844);
+  // One-hand layout: analog pad and boost, meta controls top-right.
+  await expect(page.locator("#analog-pad")).toBeVisible();
+  await expect(page.locator("#ctl-boost")).toBeVisible();
+  await expect(page.locator("#ctl-respawn")).toBeVisible();
+  await expect(page.locator("#ctl-restart")).toBeVisible();
+});
 
-  await page.mouse.move(
-    throttleBox!.x + throttleBox!.width / 2,
-    throttleBox!.y + throttleBox!.height / 2,
+test("a landscape phone gets the rotate-to-portrait hint; portrait clears it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await gotoGame(page, "/?touch=1&track=test-flat");
+
+  // Guidance only: dimmed hint, but the game is never blocked — the
+  // canvas still fills the viewport and the run keeps going.
+  await expect(page.locator("#rotate-overlay")).toBeVisible();
+  await expect(page.locator("#rotate-overlay")).toContainText(
+    "Rotate to portrait",
   );
-  await page.mouse.down();
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.getElementById("game-root")!).transform,
+    ),
+  ).toBe("none");
+
+  // Rotating to portrait clears the hint with no reload.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#rotate-overlay")).toBeHidden();
+});
+
+test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respawn recovers", async ({
+  page,
+}) => {
+  test.slow();
+  await gotoGame(page, "/?touch=1&track=test-flat");
+
+  const pad = page.locator("#analog-pad");
+  const box = await pad.boundingBox();
+  expect(box).not.toBeNull();
+  const at = (xNorm: number, yNorm: number) => ({
+    clientX: box!.x + box!.width * xNorm,
+    clientY: box!.y + box!.height * yNorm,
+  });
+
+  // The start launch moves the soap with no input at all.
   await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() > 0.3,
+    () => window.__SOAP_DEBUG__!.position()[2] > 0.5,
     undefined,
+    { timeout: 30_000 },
+  );
+  const start = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
+
+  // Center-top is the neutral dead zone: holding it changes nothing —
+  // the soap keeps cruising — and the thumb dot appears while held.
+  await pad.dispatchEvent("pointerdown", {
+    ...touch,
+    pointerId: 1,
+    ...at(0.5, 0.06),
+  });
+  await expect(page.locator("#pad-dot")).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(
+    await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
+  ).toBeGreaterThan(3.5);
+  await pad.dispatchEvent("pointerup", { ...touch, pointerId: 1 });
+  await expect(page.locator("#pad-dot")).toBeHidden();
+
+  // Left edge, above the brake band = full left steer: the path yaws
+  // and the pad's live feedback reflects the commanded force.
+  await pad.dispatchEvent("pointerdown", {
+    ...touch,
+    pointerId: 2,
+    ...at(0.03, 0.1),
+  });
+  expect(
+    await page.evaluate(() =>
+      Number(
+        document
+          .getElementById("analog-pad")!
+          .style.getPropertyValue("--steer"),
+      ),
+    ),
+  ).toBeLessThan(-0.9);
+  await page.waitForFunction(
+    (startX) => Math.abs(window.__SOAP_DEBUG__!.position()[0] - startX) > 0.05,
+    start[0],
+    { timeout: 30_000 },
+  );
+  await pad.dispatchEvent("pointerup", { ...touch, pointerId: 2 });
+
+  // Bottom center = hard straight brake: speed drops toward the brake
+  // floor (~0.8 m/s) — a held brake slows but never strands.
+  await pad.dispatchEvent("pointerdown", {
+    ...touch,
+    pointerId: 3,
+    ...at(0.5, 0.95),
+  });
+  await page.waitForFunction(
+    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 1.5,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await pad.dispatchEvent("pointerup", { ...touch, pointerId: 3 });
+
+  // The boost button spends exactly one charge as a burst. (Charges are
+  // read, not assumed: the launch path may or may not have crossed the
+  // dev pickup depending on how far the yaw carried the soap.)
+  const chargesBefore = await page.evaluate(
+    () => window.__SOAP_DEBUG__!.stepStats().charges,
+  );
+  expect(chargesBefore).toBeGreaterThan(0);
+  const speedBefore = await page.evaluate(() =>
+    window.__SOAP_DEBUG__!.horizontalSpeed(),
+  );
+  await page
+    .locator("#ctl-boost")
+    .dispatchEvent("pointerdown", { ...touch, pointerId: 4 });
+  await page.waitForFunction(
+    (before) => window.__SOAP_DEBUG__!.horizontalSpeed() > before + 1.5,
+    speedBefore,
+    { timeout: 10_000 },
+  );
+  await page
+    .locator("#ctl-boost")
+    .dispatchEvent("pointerup", { ...touch, pointerId: 4 });
+  expect(
+    await page.evaluate(() => window.__SOAP_DEBUG__!.stepStats().charges),
+  ).toBe(chargesBefore - 1);
+
+  // Respawn stays reachable top-right; the soap teleports back to the
+  // last checkpoint (start or the z=4 gate, depending on how far the
+  // run got) and relaunches, so assert a clear jump backward instead
+  // of a fixed target.
+  const zBefore = await page.evaluate(
+    () => window.__SOAP_DEBUG__!.position()[2],
+  );
+  await page
+    .locator("#ctl-respawn")
+    .dispatchEvent("pointerdown", { ...touch, pointerId: 5 });
+  await page
+    .locator("#ctl-respawn")
+    .dispatchEvent("pointerup", { ...touch, pointerId: 5 });
+  await page.waitForFunction(
+    (z) => window.__SOAP_DEBUG__!.position()[2] < z - 2,
+    zBefore,
     { timeout: 5_000 },
   );
-  await page.mouse.up();
-
-  // Back to landscape: the rotation is gone and play continues.
-  await page.setViewportSize({ width: 844, height: 390 });
-  expect(await rootTransform()).toBe("none");
-  expect(await canvasSize()).toEqual({ width: 844, height: 390 });
 });
 
 test("hiding the page pauses the race timer; returning resumes it", async ({
@@ -109,10 +184,8 @@ test("hiding the page pauses the race timer; returning resumes it", async ({
 }) => {
   await gotoGame(page);
 
-  // Start the timer.
-  await page.keyboard.down("KeyW");
+  // The timer runs from the start launch; let it accumulate.
   await page.waitForTimeout(700);
-  await page.keyboard.up("KeyW");
 
   const setVisibility = (state: "hidden" | "visible") =>
     page.evaluate((value) => {

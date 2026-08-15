@@ -12,67 +12,49 @@ const resolve = (
   right: boolean,
   throttle: boolean,
   brake: boolean,
-  comboBrake: boolean,
   analogSteer = 0,
   analogBrake = 0,
 ): SoapInput =>
-  resolveSoapInput(
-    left,
-    right,
-    throttle,
-    brake,
-    comboBrake,
-    analogSteer,
-    analogBrake,
-    {
-      steer: 0,
-      throttle: 0,
-      brake: 0,
-    },
-  );
+  resolveSoapInput(left, right, throttle, brake, analogSteer, analogBrake, {
+    steer: 0,
+    throttle: 0,
+    brake: 0,
+  });
 
 describe("resolveSoapInput", () => {
   it("steers toward the held side", () => {
-    expect(resolve(true, false, false, false, false).steer).toBe(-1);
-    expect(resolve(false, true, false, false, false).steer).toBe(1);
+    expect(resolve(true, false, false, false).steer).toBe(-1);
+    expect(resolve(false, true, false, false).steer).toBe(1);
   });
 
   it("passes throttle and brake through", () => {
-    expect(resolve(false, false, true, false, false)).toEqual({
+    expect(resolve(false, false, true, false)).toEqual({
       steer: 0,
       throttle: 1,
       brake: 0,
     });
-    expect(resolve(false, false, false, true, false)).toEqual({
+    expect(resolve(false, false, false, true)).toEqual({
       steer: 0,
       throttle: 0,
       brake: 1,
     });
   });
 
-  it("default mode: both sides cancel to nothing (pinned regression)", () => {
-    expect(resolve(true, true, false, false, false)).toEqual({
-      steer: 0,
-      throttle: 0,
-      brake: 0,
-    });
-  });
-
-  it("comboBrake: both sides held is a straight brake", () => {
-    expect(resolve(true, true, false, false, true)).toEqual({
+  it("both sides held is a straight brake", () => {
+    expect(resolve(true, true, false, false)).toEqual({
       steer: 0,
       throttle: 0,
       brake: 1,
     });
   });
 
-  it("comboBrake leaves single-side steering untouched", () => {
-    expect(resolve(true, false, false, false, true)).toEqual({
+  it("the combo brake leaves single-side steering untouched", () => {
+    expect(resolve(true, false, false, false)).toEqual({
       steer: -1,
       throttle: 0,
       brake: 0,
     });
-    expect(resolve(false, true, false, false, true)).toEqual({
+    expect(resolve(false, true, false, false)).toEqual({
       steer: 1,
       throttle: 0,
       brake: 0,
@@ -81,25 +63,23 @@ describe("resolveSoapInput", () => {
 
   it("writes into the provided object without replacing it", () => {
     const out: SoapInput = { steer: 0, throttle: 0, brake: 0 };
-    expect(resolveSoapInput(false, true, true, false, false, 0, 0, out)).toBe(
-      out,
-    );
+    expect(resolveSoapInput(false, true, true, false, 0, 0, out)).toBe(out);
     expect(out).toEqual({ steer: 1, throttle: 1, brake: 0 });
   });
 
   it("merges analog forces: steer sums and clamps, brake takes the max", () => {
-    expect(resolve(false, false, false, false, false, -0.4, 0.3)).toEqual({
+    expect(resolve(false, false, false, false, -0.4, 0.3)).toEqual({
       steer: -0.4,
       throttle: 0,
       brake: 0.3,
     });
     // Keyboard right + analog right saturates at full steer.
-    expect(resolve(false, true, false, false, false, 0.7, 0).steer).toBe(1);
+    expect(resolve(false, true, false, false, 0.7, 0).steer).toBe(1);
     // Digital brake outweighs a lighter analog brake and vice versa.
-    expect(resolve(false, false, false, true, false, 0, 0.3).brake).toBe(1);
-    expect(resolve(false, false, false, false, false, 0, 0.6).brake).toBe(0.6);
+    expect(resolve(false, false, false, true, 0, 0.3).brake).toBe(1);
+    expect(resolve(false, false, false, false, 0, 0.6).brake).toBe(0.6);
     // Out-of-range analog values are clamped, not trusted.
-    expect(resolve(false, false, false, false, false, 5, -2)).toEqual({
+    expect(resolve(false, false, false, false, 5, -2)).toEqual({
       steer: 1,
       throttle: 0,
       brake: 0,

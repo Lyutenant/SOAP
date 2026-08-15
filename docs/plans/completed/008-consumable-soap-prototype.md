@@ -1,5 +1,16 @@
 # Plan 008: Consumable-Soap Prototype (Handling Model B)
 
+## Closed (2026-08-15)
+
+Final A/B verdict: **keep** — the owner likes the consumable-soap
+idea; more tuning is expected but inside the accepted direction
+(verdict recorded in `HANDLING_EXPLORATION.md` and
+`DEVICE_CHECKLIST.md`). This green-lights drafting the acceptance
+plan (format 1.2 pad/pickup entities, design-doc rewrites, default
+switch) as the plan's out-of-scope section defined — that plan still
+needs owner scope sign-off. The round-1 checklist detail rows were
+superseded by the rounds 1–5 device-feedback loop and stay unfilled.
+
 ## Status (2026-07-25)
 
 Scope approved; implementation landed the same day. All five slices in:

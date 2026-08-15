@@ -6,15 +6,9 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeConvexHull } from "@babylonjs/core/Physics/v2/physicsShape";
-import type {
-  SoapControllerConfig,
-  SoapInput,
-  SoapStepper,
-  SurfaceModifier,
-} from "@soap/physics";
+import type { SoapInput, SoapStepper, SurfaceModifier } from "@soap/physics";
 import {
   NEUTRAL_SURFACE_MODIFIER,
-  SoapController,
   createSoapBodyState,
   createSoapForces,
 } from "@soap/physics";
@@ -67,7 +61,6 @@ const LAUNCH_SETTLE_STEPS = 10;
 
 export class SoapRig {
   readonly body: PhysicsBody;
-  private readonly controller: SoapStepper;
   private readonly state = createSoapBodyState();
   private readonly forces = createSoapForces();
   private readonly tmp = new Vector3();
@@ -80,24 +73,20 @@ export class SoapRig {
   constructor(
     private readonly scene: Scene,
     readonly mesh: Mesh,
+    private readonly controller: SoapStepper,
     /**
-     * Also sets the Havok body mass — when passing an alternate
-     * controller, config.mass must equal that controller's own mass or
+     * Havok body mass — must equal the controller's configured mass or
      * its force scaling diverges from the body it pushes.
      */
-    config: SoapControllerConfig,
+    mass: number,
     size: { width: number; height: number; depth: number },
-    /** Alternate handling model; defaults to the accepted SoapController. */
-    controller?: SoapStepper,
     /**
-     * Soap-shape contact friction. Model B passes 0: neutral surfaces
-     * must not bleed speed, and all handling friction comes from the
+     * Soap-shape contact friction. Defaults to 0: neutral surfaces must
+     * not bleed speed, and all handling friction comes from the
      * controller anyway.
      */
-    contactFriction = 0.05,
+    contactFriction = 0,
   ) {
-    this.controller = controller ?? new SoapController(config);
-
     const chamfer = Math.min(size.width, size.height, size.depth) * 0.3;
     const hullSource = new Mesh("soap-hull-source", scene);
     hullSource.setVerticesData(
@@ -113,7 +102,7 @@ export class SoapRig {
     shape.filterMembershipMask = SOAP_FILTER_GROUP;
     this.body = new PhysicsBody(mesh, PhysicsMotionType.DYNAMIC, false, scene);
     this.body.shape = shape;
-    this.body.setMassProperties({ mass: config.mass });
+    this.body.setMassProperties({ mass });
   }
 
   /** Read body state, run the controller, and apply its force and torque. */
@@ -214,9 +203,9 @@ export class SoapRig {
   }
 
   /**
-   * Queue a velocity along the soap's facing (Model B start launch and
-   * respawn — the model has no self-propulsion). Applied by the next
-   * applyStep that runs outside teleport's prestep window.
+   * Queue a velocity along the soap's facing (start launch and respawn
+   * — the soap has no self-propulsion). Applied by the next applyStep
+   * that runs outside teleport's prestep window.
    */
   queueLaunch(speed: number): void {
     this.pendingLaunchSpeed = speed;
@@ -233,9 +222,9 @@ export class SoapRig {
   }
 
   /**
-   * Instant speed change along the soap's facing (Model B boost-charge
-   * burst). An impulse, not a velocity write, so mid-collision physics
-   * stays sane.
+   * Instant speed change along the soap's facing (boost-charge burst).
+   * An impulse, not a velocity write, so mid-collision physics stays
+   * sane.
    */
   boostImpulse(deltaV: number, bodyMass: number): void {
     this.mesh.getDirectionToRef(Axis.Z, this.tmp);

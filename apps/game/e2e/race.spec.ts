@@ -6,7 +6,7 @@ test("a full run crosses both checkpoints, records a time, and persists the best
 }) => {
   await gotoGame(page);
 
-  await page.keyboard.down("KeyW");
+  // The launch and auto-cruise finish the straight test track unaided.
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.race().finished,
     undefined,
@@ -14,23 +14,28 @@ test("a full run crosses both checkpoints, records a time, and persists the best
       timeout: 20_000,
     },
   );
-  await page.keyboard.up("KeyW");
 
   const race = await page.evaluate(() => window.__SOAP_DEBUG__!.race());
   expect(race.passed).toBe(race.total);
   expect(race.elapsed).toBeGreaterThan(1);
   expect(race.best).not.toBeNull();
 
-  // Enter restarts the run: progress clears, position returns to the start,
-  // and the recorded best is kept.
+  // Enter restarts the run: progress clears, position returns to the
+  // start (the relaunch moves it again right away, so wait for the
+  // teleport instead of asserting a settled position), and the
+  // recorded best is kept.
   await page.keyboard.press("Enter");
-  await page.waitForTimeout(300);
+  await page.waitForFunction(
+    () => {
+      const debug = window.__SOAP_DEBUG__!;
+      return !debug.race().finished && debug.position()[2] < 1;
+    },
+    undefined,
+    { timeout: 5_000 },
+  );
   const restarted = await page.evaluate(() => window.__SOAP_DEBUG__!.race());
-  expect(restarted.finished).toBe(false);
   expect(restarted.passed).toBe(0);
   expect(restarted.best).toBe(race.best);
-  const position = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
-  expect(Math.abs(position[2])).toBeLessThan(0.2);
 
   // The best time survives a reload.
   await page.reload();
@@ -45,7 +50,6 @@ test("respawn after a checkpoint returns to that checkpoint, not the start", asy
 }) => {
   await gotoGame(page);
 
-  await page.keyboard.down("KeyW");
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.race().passed >= 1,
     undefined,
@@ -53,11 +57,13 @@ test("respawn after a checkpoint returns to that checkpoint, not the start", asy
       timeout: 15_000,
     },
   );
-  await page.keyboard.up("KeyW");
 
   await page.keyboard.press("KeyR");
-  await page.waitForTimeout(500);
-  const position = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
-  // cp-1's respawn point sits at z = 4 on the test track.
-  expect(Math.abs(position[2] - 4)).toBeLessThan(0.5);
+  // cp-1's respawn point sits at z = 4 on the test track; catch the
+  // teleport before the relaunch carries the soap onward.
+  await page.waitForFunction(
+    () => Math.abs(window.__SOAP_DEBUG__!.position()[2] - 4) < 0.5,
+    undefined,
+    { timeout: 5_000 },
+  );
 });

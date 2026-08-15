@@ -6,15 +6,19 @@ The default mode is a point-to-point or lap-based time trial with checkpoints.
 
 ## Player inputs
 
-MVP controls:
+MVP controls (acceleration is automatic — see
+`SOAP_HANDLING.md` auto-cruise; steering is differential braking):
 
-- steer left/right;
-- accelerate;
-- brake/grip;
+- brake left / brake right (analog) — slows that side, turns the nose
+  toward it;
+- both brakes — straight braking with extra grip;
+- boost — spends one collected charge as an instant burst;
 - reset to last checkpoint;
 - pause.
 
-Acceleration may later become automatic on mobile if testing shows it improves usability.
+On touch these all live on one thumb: a 2D analog pad (horizontal
+position = side and strength, depth = both-brake force) with the boost
+button at its neutral top-center.
 
 ## Checkpoints
 
@@ -37,7 +41,9 @@ Hard failures:
 
 - falling out of bounds;
 - entering a drain;
-- becoming irrecoverably trapped;
+- wearing the bar to nothing (respawn keeps a partial bar);
+- a sustained stall — pinned against geometry (`SOAP_HANDLING.md`
+  failure philosophy);
 - exceeding a fail-volume boundary.
 
 Hard failures respawn at the latest valid checkpoint with a small time penalty.
@@ -67,6 +73,7 @@ MVP target:
 Difficulty should come from:
 
 - speed management;
+- soap-wear and boost-charge management;
 - drift angle;
 - surface transitions;
 - route choice;

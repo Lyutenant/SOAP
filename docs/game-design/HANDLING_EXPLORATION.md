@@ -225,6 +225,15 @@ analog brake force automatically (`brakeWearRate × force × distance`).
 The physics constants above were tuned against digital full-force
 input; analog feathering is expected to read gentler.
 
+Final A/B verdict (owner, 2026-08-15): **keep**. The consumable-soap
+idea stands as the direction — "it might require more twitching, but I
+like this idea." Further tuning rounds are expected but happen inside
+the accepted direction, no longer as A/B data. This is the green light
+plan 008 defined for drafting the acceptance plan: format 1.2 (real
+pad/pickup entities, the round-3 majority-neutral track principle),
+the `SOAP_HANDLING.md`/`CORE_GAMEPLAY.md` rewrites, and the default
+switch — all still a separate plan needing owner scope sign-off.
+
 ## Portrait one-hand prototype (plan 009, 2026-07-26)
 
 The owner is evaluating a portrait, one-handed, Temple-Run-style
@@ -251,9 +260,15 @@ track/camera authoring for the tall frame) is a separate decision.
 
 ### Portrait verdict (owner, on the reference iPhone)
 
-Pending. Known watch items for the pass: 90° corners were authored for
-the landscape frame and may read late in the narrow view (a look-ahead
-camera offset is the obvious next lever); a thumb sliding across the
-midline keeps its original half's brake until lifted (pointer
-capture); boost-button placement at the seam vs. a side edge is a
-CSS-only change, decided by thumb feel.
+Verdict (owner, 2026-08-15): **keep** — "portrait is the way to go."
+Together with the same-day Model B keep verdict, portrait one-hand on
+the consumable soap is the product direction; the acceptance plan
+(design-doc rewrites, default switch) is green-lit for drafting.
+
+Carried-forward item from the round-1 watch list: 90° corners were
+authored for the landscape frame and may read late in the narrow view
+— a look-ahead camera offset is the obvious next lever, now a design
+item for the acceptance work rather than verdict data. The other two
+round-1 watch items resolved during round 2: the midline brake wart
+was fixed by the continuous pad, and the boost button settled into
+the center-top dead zone.

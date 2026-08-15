@@ -34,18 +34,19 @@ The soap uses:
 
 ## Custom soap controller
 
-The controller provides:
+The controller (`ConsumableSoapController`; intent in
+`docs/game-design/SOAP_HANDLING.md`) provides:
 
-- propulsion;
-- steering torque;
-- lateral-velocity damping;
-- forward drag;
-- speed-dependent grip;
+- auto-cruise: fixed inherent acceleration against speed-proportional
+  drag (emergent top speed, no player throttle);
+- differential-brake steering torque (one-sided brake yaws toward the
+  braked side, authority peaks then tapers with speed);
+- weathervane align torque while coasting;
+- lateral-velocity damping with both-brake grip boost;
+- pad forces from boost surfaces;
 - angular damping;
 - upright stabilization;
-- brake/grip behavior;
-- slow reverse under held brake at a near-standstill;
-- limited air control;
+- wear accounting (brake force × distance drains `massFraction`);
 - reset behavior.
 
 ## Velocity decomposition
@@ -64,8 +65,8 @@ Physics material friction alone is insufficient.
 Surfaces are declared in the track manifest (format 1.1) as named collision meshes with handling data. At runtime:
 
 - static physics-material friction per mesh is applied once at load;
-- a `SurfaceModifier` (lateral grip, forward drag, steering, boost multipliers) is resolved each fixed step by `SurfaceTracker` — one downward raycast from the soap center with a preallocated result — and passed into `SoapController.step`. The neutral modifier is behaviorally identical to no surface;
-- boost scales propulsion force and the forward speed cap; there are no impulses, so leaving a boost surface decays speed through drag.
+- a `SurfaceModifier` (lateral grip, forward drag, steering, boost multipliers) is resolved each fixed step by `SurfaceTracker` — one downward raycast from the soap center with a preallocated result — and passed into `ConsumableSoapController.step`. The neutral modifier is behaviorally identical to no surface;
+- a boost multiplier above 1 acts as an acceleration pad pushing along the heading toward a capped pad speed; there are no impulses, so leaving a boost surface decays speed through drag back to cruise.
 
 Collision filter membership (`apps/game/src/collisionGroups.ts`) exists only so the raycast can ignore the soap's own body; every group still collides with every other group.
 

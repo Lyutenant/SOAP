@@ -16,6 +16,8 @@ export class DebugOverlay {
     private readonly engine: Engine,
     /** Heading-vs-velocity angle in degrees; null when barely moving. */
     private readonly driftAngleDeg?: () => number | null,
+    /** Camera look-ahead lead in meters (plan 010 tuning readout). */
+    private readonly cameraLeadM?: () => number,
   ) {
     const instrumentation = new SceneInstrumentation(scene);
     let stepStart = 0;
@@ -39,13 +41,15 @@ export class DebugOverlay {
           scene.getPhysicsEngine() as { getBodies?(): unknown[] } | null
         )?.getBodies?.()?.length ?? 0;
       const drift = this.driftAngleDeg?.();
+      const lead = this.cameraLeadM?.();
       this.element.textContent =
         `FPS ${this.engine.getFps().toFixed(0)}\n` +
         `physics ${this.physicsMs.toFixed(2)} ms\n` +
         `bodies ${bodies}\n` +
         `draw calls ${instrumentation.drawCallsCounter.current}\n` +
         `meshes ${this.scene.meshes.length}` +
-        (drift == null ? "" : `\ndrift ${drift.toFixed(0)}°`);
+        (drift == null ? "" : `\ndrift ${drift.toFixed(0)}°`) +
+        (lead == null ? "" : `\nlead ${lead.toFixed(2)} m`);
     });
     element.classList.remove("hidden");
   }

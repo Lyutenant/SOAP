@@ -6,11 +6,11 @@ Soap Racer
 
 ## Elevator pitch
 
-A comedic arcade racing game where the player controls a bar of soap through giant everyday environments.
+A comedic arcade racing game where the player steers a bar of soap through giant everyday environments — by braking. The soap slides on its own; grinding the brakes turns it and wears it away.
 
 ## Core fantasy
 
-The player experiences ordinary spaces from the scale and perspective of a bar of soap. A bathroom sink becomes a canyon, a keyboard becomes a city, and a coffee mug becomes a stadium-sized landmark.
+The player experiences ordinary spaces from the scale and perspective of a bar of soap. A bathroom sink becomes a canyon, a keyboard becomes a city, and a coffee mug becomes a stadium-sized landmark. The bar itself is the resource: drive hard and it shrinks to nothing.
 
 ## Product promise
 
@@ -21,8 +21,8 @@ The game should be instantly understandable, visually memorable, mechanically le
 Primary:
 
 - iPhone Safari
-- landscape orientation
-- touch controls
+- portrait orientation, played one-handed
+- analog thumb-pad touch controls
 - private hosting during development through Tailscale
 
 Secondary:
@@ -45,9 +45,9 @@ Players who enjoy:
 - One playable soap.
 - One complete bathroom track.
 - One office test environment.
-- Touch controls.
+- One-hand analog touch controls (portrait).
 - Keyboard controls.
-- Arcade drift physics.
+- Consumable-soap drift physics: brake-steering, wear, boost charges.
 - Respawn and checkpoint system.
 - Surface-material system.
 - Static track package loading.

@@ -2,28 +2,36 @@
 
 ## Primary device
 
-iPhone Safari in landscape orientation.
+iPhone Safari in portrait orientation, played one-handed.
 
 ## Controls
 
-- multitouch;
-- large touch targets;
-- no hover dependency;
-- no precision gestures;
-- support simultaneous steering and action input.
+One thumb drives everything through the analog pad (bottom fifth of
+the screen, 20dvh):
+
+- horizontal distance from the center seam = that side's brake force
+  (steering);
+- depth below the top quarter = symmetric both-brake force;
+- center-top is the neutral dead zone, with the boost GO button sitting
+  on top of the pad so hard-braking can never fat-thumb a charge away;
+- a translucent dot follows the thumb; live fill bars show the
+  commanded steer/brake forces (`--steer`/`--brake` custom properties
+  set by `PlayerInput`);
+- meta controls (respawn, restart, track menu) are small buttons
+  top-right;
+- no hover dependency, no precision gestures.
 
 ## Screen behavior
 
 - use safe-area insets;
 - support dynamic viewport height;
 - prevent accidental page scrolling during gameplay;
-- in portrait, render the game rotated instead of blocking play
-  (implemented with plan 006: `#game-root` gets a 90° CSS transform
-  with swapped dimensions on portrait touch viewports; the transform
-  makes it the containing block for the fixed-position HUD and touch
-  controls, so they rotate along. The track menu is a normal page and
-  never rotates. Known caveat: `env(safe-area-inset-*)` values do not
-  rotate with the content).
+- in landscape on a touch device, show a dimmed "rotate to portrait"
+  hint (`#rotate-overlay`, CSS orientation media query). It never
+  blocks input; play resumes the moment the phone rotates back.
+  (History: plans 001–009 targeted landscape, and plan 006 rendered
+  the game rotated 90° in portrait; plan 010 made portrait the real
+  orientation and removed the rotated-canvas path.)
 
 Platform facts learned on device (2026-07-18):
 

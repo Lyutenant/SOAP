@@ -2,7 +2,9 @@
 
 ## Genre
 
-Third-person arcade racing with momentum-driven sliding.
+Third-person arcade racing with momentum-driven sliding, played
+one-handed in portrait — the soap drives itself, one thumb steers by
+braking.
 
 ## Core idea
 
@@ -32,18 +34,20 @@ The track communicates humor through recognizable objects and scale rather than 
 
 ## Core loop
 
-1. Start a race.
-2. Build speed.
+1. Start a race — the soap launches itself and cruises.
+2. Brake-steer through corners; manage speed against soap wear.
 3. Drift through hazards and surface changes.
-4. Recover from collisions.
+4. Collect and spend boost charges; recover from collisions.
 5. Reach checkpoints.
-6. Finish the race.
+6. Finish the race before the bar runs out of second chances.
 7. Improve time, score, or route choice.
 
 ## Camera
 
-- Third-person chase camera.
-- Slightly elevated behind the soap.
+- Third-person chase camera, tuned for the tall portrait frame
+  (further back, more overhead, wider vertical FOV).
+- The target leads the soap along its velocity (look-ahead), so
+  corners enter the narrow frame in time to react.
 - Camera distance emphasizes scale.
 - The camera must avoid clipping into large objects.
 - Camera motion should be smooth enough for mobile play.

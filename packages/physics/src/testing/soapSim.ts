@@ -1,9 +1,4 @@
-import type { SoapControllerConfig } from "../config";
-import {
-  SoapController,
-  createSoapBodyState,
-  createSoapForces,
-} from "../controller";
+import { createSoapBodyState, createSoapForces } from "../controller";
 import type { SoapInput, SoapStepper } from "../controller";
 import { NEUTRAL_SURFACE_MODIFIER, type SurfaceModifier } from "../surface";
 import { vec3 } from "../vec3";
@@ -25,21 +20,19 @@ export class SoapSim {
 
   readonly state = createSoapBodyState();
   readonly forces = createSoapForces();
-  readonly controller: SoapStepper;
   /** Yaw inertia of the soap box, kg·m^2. */
   readonly yawInertia: number;
   readonly rollInertia: number;
 
   constructor(
-    /** Source of body mass for integration; also configures the default controller. */
-    readonly config: SoapControllerConfig,
+    readonly controller: SoapStepper,
+    /** Body mass for integration; must match the controller's config. */
+    readonly mass: number,
     soapSize = { width: 0.05, height: 0.025, depth: 0.08 },
-    controller?: SoapStepper,
   ) {
-    this.controller = controller ?? new SoapController(config);
     const { width, height, depth } = soapSize;
-    this.yawInertia = (config.mass * (width * width + depth * depth)) / 12;
-    this.rollInertia = (config.mass * (width * width + height * height)) / 12;
+    this.yawInertia = (mass * (width * width + depth * depth)) / 12;
+    this.rollInertia = (mass * (width * width + height * height)) / 12;
   }
 
   step(
@@ -64,8 +57,8 @@ export class SoapSim {
 
     this.controller.step(this.state, input, this.forces, surface);
 
-    this.velocity.x += (this.forces.force.x / this.config.mass) * dt;
-    this.velocity.z += (this.forces.force.z / this.config.mass) * dt;
+    this.velocity.x += (this.forces.force.x / this.mass) * dt;
+    this.velocity.z += (this.forces.force.z / this.mass) * dt;
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
     this.yawRate += (this.forces.torque.y / this.yawInertia) * dt;

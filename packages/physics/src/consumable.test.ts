@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SOAP_CONTROLLER_CONFIG } from "./config";
 import {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
@@ -16,13 +15,10 @@ const LEFT_BRAKE = { steer: -1, throttle: 0, brake: 0 };
 const RIGHT_BRAKE = { steer: 1, throttle: 0, brake: 0 };
 const BOTH_BRAKES = { steer: 0, throttle: 0, brake: 1 };
 
-/** SoapSim integrating a Model B controller; body mass comes from the default config. */
+/** SoapSim integrating a consumable-soap controller. */
 function makeSim(config = cfg) {
   const controller = new ConsumableSoapController(config);
-  return {
-    controller,
-    sim: new SoapSim(DEFAULT_SOAP_CONTROLLER_CONFIG, undefined, controller),
-  };
+  return { controller, sim: new SoapSim(controller, config.mass) };
 }
 
 const PAD = { ...NEUTRAL_SURFACE_MODIFIER, boostMultiplier: 1.5 };
@@ -379,19 +375,5 @@ describe("drift: body yaws, velocity lags (round 4)", () => {
     expect(atPeak).toBeGreaterThan(0);
     expect(fast).toBeGreaterThan(0);
     expect(fast).toBeLessThan(atPeak);
-  });
-});
-
-describe("default model regression", () => {
-  it("the default controller's trajectory is untouched by Model B's existence", () => {
-    // Pinned from the default model before Model B landed (plan 008).
-    const sim = new SoapSim(DEFAULT_SOAP_CONTROLLER_CONFIG);
-    sim.run({ steer: 0, throttle: 1, brake: 0 }, 1, DT);
-    sim.run({ steer: -0.7, throttle: 0.8, brake: 0 }, 1, DT);
-    sim.run({ steer: 0.3, throttle: 0, brake: 1 }, 1, DT);
-    expect(sim.position.x).toBeCloseTo(1.1742911929757007, 12);
-    expect(sim.position.z).toBeCloseTo(5.144948634368808, 12);
-    expect(sim.yaw).toBeCloseTo(1.2247425250070019, 12);
-    expect(sim.horizontalSpeed()).toBeCloseTo(0.17135742467816095, 12);
   });
 });

@@ -18,18 +18,17 @@ export class Hud {
   update(
     race: RaceState,
     bestSeconds: number | null,
-    /** Remaining soap 0..1 under the consumable model; null hides the readout. */
-    massFraction: number | null = null,
-    /** Boost charges under the consumable model; null hides the readout. */
-    charges: number | null = null,
+    /** Remaining soap, 1 (fresh bar) down to 0. */
+    massFraction: number,
+    /** Boost charges in hand. */
+    charges: number,
   ): void {
     const status = race.finished
       ? `FINISH ${formatTime(race.finishSeconds ?? 0)} (Enter restarts)`
       : formatTime(race.elapsedSeconds);
     const best = bestSeconds === null ? "--:--.--" : formatTime(bestSeconds);
-    const soap =
-      massFraction === null ? "" : `  Soap ${Math.round(massFraction * 100)}%`;
-    const boost = charges === null ? "" : `  Boost×${charges}`;
+    const soap = `  Soap ${Math.round(massFraction * 100)}%`;
+    const boost = `  Boost×${charges}`;
     const text = `${this.trackName}\n${status}  CP ${race.passedCount}/${race.totalCount}  Best ${best}${soap}${boost}`;
     if (text !== this.lastText) {
       this.element.textContent = text;

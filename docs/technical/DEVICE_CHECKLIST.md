@@ -59,31 +59,44 @@ Office-01 (`?track=office-01`), added with Plan 007:
 
 Model B A/B prototype (`?model=b`, any track), added with Plan 008:
 
-| Check                                                         | Result (date, device, notes) |
-| ------------------------------------------------------------- | ---------------------------- |
-| Launch carries the soap; no-throttle momentum flow reads well |                              |
-| Differential braking steers; A/D and touch zones feel right   |                              |
-| Wear reads: HUD %, shrinking bar, wet-vs-dry drain difference |                              |
-| Boost surfaces work as pads; dev pickups restore visibly      |                              |
-| Zero-mass respawn: stranding recovery feels fair              |                              |
-| A/B verdict vs Model A (owner): keep / reject / iterate       |                              |
+| Check                                                         | Result (date, device, notes)                                                                                                                                                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch carries the soap; no-throttle momentum flow reads well |                                                                                                                                                                                                                |
+| Differential braking steers; A/D and touch zones feel right   |                                                                                                                                                                                                                |
+| Wear reads: HUD %, shrinking bar, wet-vs-dry drain difference |                                                                                                                                                                                                                |
+| Boost surfaces work as pads; dev pickups restore visibly      |                                                                                                                                                                                                                |
+| Zero-mass respawn: stranding recovery feels fair              |                                                                                                                                                                                                                |
+| A/B verdict vs Model A (owner): keep / reject / iterate       | KEEP 2026-08-15 — owner likes the consumable-soap idea; more tuning expected. Rows above reflect the stale round-1 build; rounds 1–5 were each device-tested with feedback recorded in HANDLING_EXPLORATION.md |
 
 Portrait one-hand prototype (`?layout=portrait`, any track), added
 with Plan 009 — hold the phone portrait, drive with one thumb:
 
-| Check                                                            | Result (date, device, notes) |
-| ---------------------------------------------------------------- | ---------------------------- |
-| Game fills the portrait screen un-rotated; menu/game round-trip  |                              |
-| One thumb: pad edge steers, pad bottom brakes, GO button boosts  |                              |
-| Analog steer grades continuously from center seam to edge        |                              |
-| Analog brake grades continuously top-to-bottom; wear drain reads |                              |
-| Neutral dead zone findable by feel; GO tap never fires mid-brake |                              |
-| Thumb dot, steer bar, and brake fill visible and tracking        |                              |
-| Corners readable in the tall frame on bathroom-01 and office-01  |                              |
-| Meta buttons (R/restart/TRK) reachable; safe areas respected     |                              |
-| `?debug=1` FPS in portrait on test-flat (record the number)      |                              |
-| Portrait verdict (owner): keep / reject / iterate                |                              |
+| Check                                                            | Result (date, device, notes)                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Game fills the portrait screen un-rotated; menu/game round-trip  |                                                                                                                                                                                                                                                   |
+| One thumb: pad edge steers, pad bottom brakes, GO button boosts  |                                                                                                                                                                                                                                                   |
+| Analog steer grades continuously from center seam to edge        |                                                                                                                                                                                                                                                   |
+| Analog brake grades continuously top-to-bottom; wear drain reads |                                                                                                                                                                                                                                                   |
+| Neutral dead zone findable by feel; GO tap never fires mid-brake |                                                                                                                                                                                                                                                   |
+| Thumb dot, steer bar, and brake fill visible and tracking        |                                                                                                                                                                                                                                                   |
+| Corners readable in the tall frame on bathroom-01 and office-01  |                                                                                                                                                                                                                                                   |
+| Meta buttons (R/restart/TRK) reachable; safe areas respected     |                                                                                                                                                                                                                                                   |
+| `?debug=1` FPS in portrait on test-flat (record the number)      |                                                                                                                                                                                                                                                   |
+| Portrait verdict (owner): keep / reject / iterate                | KEEP 2026-08-15 — "portrait is the way to go." Pad feel signed off on device 2026-07-27 (round 2, two feedback passes); detail rows stay unfilled, superseded by that loop. Corner readability in the tall frame carries into the acceptance plan |
 
 Handling feel from the first session: the current drift model reads
 correctly ("fits the physics of a soap"), but the owner is considering a
 different control design — see `docs/game-design/HANDLING_EXPLORATION.md`.
+
+Default experience (bare URL — consumable soap + portrait one-hand are
+the game now), added with Plan 010:
+
+| Check                                                           | Result (date, device, notes) |
+| --------------------------------------------------------------- | ---------------------------- |
+| Bare URL menu → each track: launches, cruises, one thumb drives |                              |
+| Landscape shows the rotate-to-portrait hint; rotating clears it |                              |
+| Look-ahead camera: 90° corners readable in time on both tracks  |                              |
+| Wear, boost charges, stall/zero-mass respawns read correctly    |                              |
+| Meta buttons reachable; safe areas respected in portrait        |                              |
+| `?debug=1` FPS in portrait, test-flat + both tracks (numbers)   |                              |
+| Default-experience sign-off (owner)                             |                              |

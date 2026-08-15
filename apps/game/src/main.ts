@@ -14,8 +14,8 @@ declare global {
       stepStats(): {
         maxSpeed: number;
         surfaces: string[];
-        mass: number | null;
-        charges: number | null;
+        mass: number;
+        charges: number;
       };
       wearOut(): void;
       race(): {
@@ -33,13 +33,6 @@ installZoomGuards(document);
 
 if (new URLSearchParams(window.location.search).get("touch") === "1") {
   document.body.classList.add("force-touch");
-}
-
-// Portrait one-hand prototype (plan 009): the class disables the
-// auto-landscape rotation and swaps the corner buttons for the
-// two-halves zone layout (see index.html).
-if (new URLSearchParams(window.location.search).get("layout") === "portrait") {
-  document.body.classList.add("layout-portrait");
 }
 
 const canvas = document.getElementById("game-canvas");

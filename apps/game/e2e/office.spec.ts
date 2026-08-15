@@ -3,12 +3,13 @@ import { gotoGame } from "./helpers";
 
 /**
  * office-01 places the coffee spill on the straight line from the start,
- * so holding W crosses it and reaches cp-1 without steering. The boost
- * check needs no tuning margin: 4.5 m/s is unreachable with the
- * unboosted speed cap of 4. Assertions read the per-step stepStats
- * accumulator, not wall-clock samples: late in the suite the headless
- * browser stalls for whole seconds, long enough to hide the entire
- * spill crossing from setInterval-based sampling.
+ * so the launch and auto-cruise cross it and reach cp-1 without
+ * steering. The boost check needs no tuning margin: 4.5 m/s is
+ * unreachable at the plain 4 m/s cruise speed, only the coffee-spill
+ * acceleration pad pushes past it. Assertions read the per-step
+ * stepStats accumulator, not wall-clock samples: late in the suite the
+ * headless browser stalls for whole seconds, long enough to hide the
+ * entire spill crossing from setInterval-based sampling.
  */
 test("office-01: the coffee spill boosts the start straight", async ({
   page,
@@ -24,26 +25,11 @@ test("office-01: the coffee spill boosts the start straight", async ({
     null,
   );
 
-  // Do not throttle during the spawn settle: the known plan-004 quirk
-  // (throttle mid-settle slides the soap backward) reproduces under
-  // extreme frame starvation late in the suite. Wait for rest on the
-  // coaster first — a game-state condition, immune to time dilation.
-  await page.waitForFunction(
-    () => {
-      const debug = window.__SOAP_DEBUG__!;
-      const y = debug.position()[1];
-      return y > 1.75 && y < 1.78 && debug.horizontalSpeed() < 0.05;
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
-  await page.keyboard.down("KeyW");
   await page.waitForFunction(
     () => window.__SOAP_DEBUG__!.race().passed >= 1,
     undefined,
     { timeout: 120_000 },
   );
-  await page.keyboard.up("KeyW");
 
   const stats = await page.evaluate(() => window.__SOAP_DEBUG__!.stepStats());
   expect(stats.surfaces).toContain("coffee-spill");

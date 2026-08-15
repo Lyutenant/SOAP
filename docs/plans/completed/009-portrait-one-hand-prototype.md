@@ -1,5 +1,17 @@
 # Plan 009: Portrait One-Hand Prototype (Temple-Run Layout)
 
+## Closed (2026-08-15)
+
+Portrait verdict: **keep** — "portrait is the way to go" (owner,
+recorded in `HANDLING_EXPLORATION.md` and `DEVICE_CHECKLIST.md`),
+following the round-2 on-device pad sign-off of 2026-07-27. Together
+with the same-day Model B keep verdict this green-lights the
+"portrait as the real mode" acceptance plan the out-of-scope section
+defined — design-doc rewrites, default switch, and the corner
+look-ahead camera item — which still needs owner scope sign-off. The
+checklist detail rows stay unfilled, superseded by the round-2
+device-feedback loop.
+
 ## Status round 2 (2026-07-27): analog thumb pad
 
 Owner direction: analog steering is necessary ("designed great, it can
