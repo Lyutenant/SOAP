@@ -1,345 +1,669 @@
 /**
- * Generates tracks/office-01/{visual,collision}.glb: "Desk Dash", the
- * office track (docs/plans/007-office-track.md). Point-to-point across
- * two desks: coaster start → desk straight past the coffee mug (spill
- * patch) → keyboard-city slalom with a notebook-plank shortcut → stapler
- * tunnel → cable bridge over the desk gap (open fall zones) → paper
- * straight → mouse-pad drift hairpin around a pen → drawer-pit finish.
+ * Generates tracks/office-01/{visual,collision}.glb and track.json:
+ * "Desk Dash", rebuilt on the spline ribbon (plan 011). Coaster start,
+ * the coffee-spill boost down the first straight past the mug, a slalom
+ * cut through the giant keyboard's keys, a sweep onto the ruler bridge
+ * down to the second desk, a sticky-note patch past the stapler and the
+ * pencils, the mouse-pad drift hairpin round a pen, a coffee drip on the
+ * way back past the monitor and the lamp, and the finish in the in-tray.
  *
- * All layout constants live in this file; track.json (hand-authored)
- * mirrors the checkpoint/respawn/centerline numbers derived here.
- * Deterministic; rerun after changes and commit the result.
+ * Geometry, checkpoints, respawns and the centerline all derive from the
+ * constants here, so track.json is generated too. Deterministic.
  * Usage: pnpm generate:office-track
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildGlb } from "./lib/track-builder.mjs";
+import { ribbonTrack } from "./lib/ribbon.mjs";
+import {
+  createDecor,
+  ellipsoid,
+  lathe,
+  roundedBox,
+  torus,
+} from "./lib/decor.mjs";
 
+const ID = "office-01";
 const outDir = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
   "tracks",
-  "office-01",
+  ID,
 );
-
-// Track cross-section
-const W = 1.4; // floor width
-const FLOOR_T = 0.1; // floor thickness
-const WALL_T = 0.12;
-const WALL_H = 0.45; // wall box height; embedded 0.1 into the floor
 
 // Palette: authored color + visual material preset (TRACK_FORMAT.md).
 const DESK = { color: [0.72, 0.55, 0.38], material: "wood" };
-const PAPER = { color: [0.95, 0.95, 0.92], material: "paper" };
-const COFFEE = { color: [0.45, 0.3, 0.18], material: "liquid" };
-const MOUSEPAD = { color: [0.25, 0.3, 0.4], material: "rubber" };
-const KEY_DECK = { color: [0.35, 0.35, 0.38], material: "plastic" };
+const DESK_DARK = { color: [0.52, 0.37, 0.24], material: "wood" };
+const CORK = { color: [0.74, 0.58, 0.38], material: "fabric" };
+const CABLE = { color: [0.14, 0.14, 0.16], material: "rubber" };
+const CURB = { color: [0.9, 0.88, 0.84], material: "plastic" };
+const KEY_DECK = { color: [0.66, 0.68, 0.72], material: "plastic" };
 const KEYCAP = { color: [0.9, 0.9, 0.88], material: "plastic" };
-const NOTEBOOK = { color: [0.95, 0.75, 0.3], material: "paper" };
-const CABLE = { color: [0.16, 0.16, 0.18], material: "rubber" };
-const TRAY = { color: [0.55, 0.57, 0.6], material: "metal" };
-const STAPLER = { color: [0.85, 0.2, 0.2], material: "plastic" };
+const KEY_ACCENT = { color: [0.95, 0.45, 0.2], material: "plastic" };
+const RULER = { color: [0.98, 0.85, 0.3], material: "plastic" };
+const PAPER = { color: [0.96, 0.96, 0.93], material: "paper" };
+const MOUSEPAD = { color: [0.24, 0.46, 0.86], material: "rubber" };
+const TRAY = { color: [0.62, 0.64, 0.68], material: "metal" };
+const COFFEE = { color: [0.42, 0.26, 0.14], material: "liquid" };
+const STICKY = { color: [1.0, 0.9, 0.35], material: "paper" };
+const STICKY_PINK = { color: [1.0, 0.6, 0.72], material: "paper" };
 const MUG = { color: [0.95, 0.95, 0.97], material: "porcelain" };
-const COASTER = { color: [0.65, 0.5, 0.32], material: "wood" };
-const DRAWER = { color: [0.55, 0.4, 0.28], material: "wood" };
-const CARPET = { color: [0.42, 0.45, 0.5], material: "carpet" };
+const MUG_BAND = { color: [0.2, 0.45, 0.8], material: "porcelain" };
+const STAPLER = { color: [0.85, 0.18, 0.18], material: "plastic" };
+const CHROME = { color: [0.86, 0.88, 0.9], material: "chrome" };
+const PENCIL = { color: [1.0, 0.78, 0.15], material: "wood" };
+const PENCIL_TIP = { color: [0.93, 0.8, 0.62], material: "wood" };
+const GRAPHITE = { color: [0.2, 0.2, 0.22], material: "metal" };
+const ERASER = { color: [0.98, 0.55, 0.6], material: "rubber" };
+const PEN_BLUE = { color: [0.15, 0.3, 0.75], material: "plastic" };
+const SCREEN = { color: [0.45, 0.75, 1.0], material: "glow" };
+const MONITOR = { color: [0.12, 0.12, 0.14], material: "plastic" };
+const LAMP = { color: [0.2, 0.5, 0.45], material: "metal" };
+const BULB = { color: [1.0, 0.85, 0.55], material: "glow" };
+const NOTEBOOK = { color: [0.95, 0.55, 0.25], material: "paper" };
+const MOUSE = { color: [0.9, 0.9, 0.92], material: "plastic" };
 
-const parts = [];
-const box = (name, size, center, color, extra = {}) =>
-  parts.push({ name, kind: "box", size, center, color, ...extra });
-const wedge = (name, size, center, color, rotationDeg) =>
-  parts.push({ name, kind: "wedge", size, center, color, rotationDeg });
-const cylinder = (name, size, center, color, extra = {}) =>
-  parts.push({ name, kind: "cylinder", size, center, color, ...extra });
+const W = 1.8;
+const FLOOR_T = 0.16;
+const COASTER_Y = 1.28;
+const DESK_A = 1.2; // lane height on the first desk
+const DESK_B = 0.95; // lane height on the second, lower desk
+const TOP_A = DESK_A - FLOOR_T; // desk tops the lane rests on
+const TOP_B = DESK_B - FLOOR_T;
 
-const deg = (rad) => (rad * 180) / Math.PI;
-
-/** Floor segment along +Z travel; y0/y1 are the top heights at z0/z1. */
-function floorZ(name, color, x, z0, z1, y0, y1, width = W) {
-  const length = z1 - z0;
-  const pitch = deg(Math.atan((y0 - y1) / length)); // positive descends toward +Z
-  box(
-    name,
-    [width, FLOOR_T, length],
-    [x, (y0 + y1) / 2 - FLOOR_T / 2, (z0 + z1) / 2],
-    color,
-    { rotationDeg: [pitch, 0, 0] },
-  );
-}
-
-/** Floor segment along -X travel (x0 > x1); y0/y1 are tops at x0/x1. */
-function floorX(name, color, z, x0, x1, y0, y1, width = W) {
-  const length = x0 - x1;
-  const pitch = deg(Math.atan((y0 - y1) / length));
-  box(
-    name,
-    [width, FLOOR_T, length],
-    [(x0 + x1) / 2, (y0 + y1) / 2 - FLOOR_T / 2, z],
-    color,
-    { rotationDeg: [pitch, -90, 0] },
-  );
-}
-
-/** Cable-guardrail pair for a Z-leg segment, pitched with the floor. */
-function wallsZ(name, x, z0, z1, y0, y1, width = W) {
-  const length = z1 - z0 + 0.2; // slight overlap hides seams
-  const pitch = deg(Math.atan((y0 - y1) / (z1 - z0)));
-  const yCenter = (y0 + y1) / 2 + WALL_H / 2 - 0.1;
-  for (const [suffix, side] of [
-    ["l", -1],
-    ["r", 1],
-  ]) {
-    box(
-      `${name}-wall-${suffix}`,
-      [WALL_T, WALL_H, length],
-      [x + side * (width / 2 + WALL_T / 2), yCenter, (z0 + z1) / 2],
-      CABLE,
-      { rotationDeg: [pitch, 0, 0] },
-    );
-  }
-}
-
-/** Cable-guardrail pair for an X-leg segment (x0 > x1), pitched with the floor. */
-function wallsX(name, z, x0, x1, y0, y1, width = W) {
-  const length = x0 - x1 + 0.2;
-  const pitch = deg(Math.atan((y0 - y1) / (x0 - x1)));
-  for (const [suffix, side] of [
-    ["near", -1],
-    ["far", 1],
-  ]) {
-    box(
-      `${name}-wall-${suffix}`,
-      [WALL_T, WALL_H, length],
-      [
-        (x0 + x1) / 2,
-        (y0 + y1) / 2 + WALL_H / 2 - 0.1,
-        z + side * (width / 2 + WALL_T / 2),
-      ],
-      CABLE,
-      { rotationDeg: [pitch, -90, 0] },
-    );
-  }
-}
-
-/**
- * Thin surface patch laid over a continuous floor: the slab protrudes
- * 6 mm and is chamfered by feathered wedge lips overlapping slab and
- * floor. Flush floor *segments* are not used for surface patches: the
- * rotated boxes meet with a ~0.2 mm crevice (they shorten by cos of
- * the pitch) whose exposed edge gives the soap lateral ghost-collision
- * kicks — found as an intermittent full stall at the segment seam.
- */
-function surfaceOverlay(
-  name,
-  lipPrefix,
-  color,
-  x,
-  z0,
-  z1,
-  topFn,
-  dir,
-  width = W,
-) {
-  const pitch = deg(Math.atan((topFn(z0) - topFn(z1)) / (z1 - z0)));
-  const RISE = 0.006; // slab top above the floor
-  const LIP = 0.25; // lip length
-  const OV = 0.05; // lip overlap into the slab
-  floorZ(name, color, x, z0, z1, topFn(z0) + RISE, topFn(z1) + RISE);
-  // Every exposed joint, in travel order (`dir`): floor → lip feather
-  // tip buried 1 mm in the floor → up the lip → 1 mm step DOWN onto the
-  // slab → slab → 1 mm step DOWN onto the exit lip (its tall end rides
-  // over the buried slab edge) → down to a buried feather tip → floor.
-  const lip = (suffix, zc, height, rotationDeg) =>
-    wedge(
-      `${lipPrefix}-${suffix}`,
-      [width, height, LIP],
-      [x, topFn(zc) - 0.001 + height / 2, zc],
-      color,
-      rotationDeg,
-    );
-  const lowLip = (suffix, height) =>
-    lip(suffix, z0 + OV - LIP / 2, height, [pitch, 0, 0]);
-  const highLip = (suffix, height) =>
-    lip(suffix, z1 - OV + LIP / 2, height, [-pitch, 180, 0]);
-  if (dir > 0) {
-    lowLip("in", RISE + 0.002);
-    highLip("out", RISE);
-  } else {
-    highLip("in", RISE + 0.002);
-    lowLip("out", RISE);
-  }
-}
-
-// ------------------------------------------------------------- coaster start
-// Square cork coaster (top 1.75) with a wedge ramp down to desk A (top
-// 1.5). A box, not a cylinder: driving across a cylinder cap's triangle
-// fan picks up lateral ghost-edge impulses (cylinder collision is fine
-// side-on, as with the pen divider, but not as a drivable floor).
-box("coaster", [2.4, 0.1, 2.4], [0, 1.7, 2.0], COASTER);
-box("coaster-rim-back", [2.64, 0.35, 0.12], [0, 1.875, 0.74], COASTER);
-box("coaster-rim-left", [0.12, 0.35, 2.4], [-1.26, 1.875, 2.0], COASTER);
-box("coaster-rim-right", [0.12, 0.35, 2.4], [1.26, 1.875, 2.0], COASTER);
-// Tall side toward the coaster, sloping down to the desk. Overlaps the
-// desk floor by 0.1 so its thin tip lands ~1 mm above the floor top: a
-// step down in the travel direction cannot catch the soap's nose.
-wedge("coaster-exit", [1.4, 0.25, 1.8], [0, 1.625, 4.1], COASTER, [0, 180, 0]);
-
-// ------------------------------------------------- leg 1: desk A straight
-// x = 0, z 4.9 → 22, top 1.5 → 1.36 (uniform grade), then the flat
-// keyboard deck. One continuous floor box (see surfaceOverlay) with the
-// coffee spill as a chamfered overlay on top.
-const L1_Z0 = 4.9;
-const L1_Z1 = 22.0;
-const L1_Y0 = 1.5;
-const L1_Y1 = 1.36;
-const l1Top = (z) => L1_Y0 + ((L1_Y1 - L1_Y0) * (z - L1_Z0)) / (L1_Z1 - L1_Z0);
-floorZ("desk-run", DESK, 0, L1_Z0, L1_Z1, L1_Y0, L1_Y1);
-wallsZ("desk-run", 0, L1_Z0, L1_Z1, L1_Y0, L1_Y1);
-surfaceOverlay("coffee-spill-1", "spill-lip", COFFEE, 0, 11.0, 16.0, l1Top, 1);
-
-// ---------------------------------------------------------- keyboard city
-// Widened flat deck (top 1.36) with a staggered keycap slalom. The
-// notebook plank on the east side is the shortcut over it: wedge up,
-// narrow plank, wedge down. Falling off lands in the slalom.
-box("keyboard-deck", [3.2, FLOOR_T, 12.0], [0, 1.31, 28.0], KEY_DECK);
-box("keyboard-wall-l", [WALL_T, WALL_H, 12.1], [-1.66, 1.485, 28.0], CABLE);
-box("keyboard-wall-r", [WALL_T, WALL_H, 12.1], [1.66, 1.485, 28.0], CABLE);
-// stubs closing the corners where the 1.4 m lane meets the 3.2 m deck
-box("deck-stub-in-l", [0.96, WALL_H, WALL_T], [-1.18, 1.485, 21.95], CABLE);
-box("deck-stub-in-r", [0.96, WALL_H, WALL_T], [1.18, 1.485, 21.95], CABLE);
-box("deck-stub-out-l", [0.96, WALL_H, WALL_T], [-1.18, 1.485, 34.05], CABLE);
-box("deck-stub-out-r", [0.96, WALL_H, WALL_T], [1.18, 1.485, 34.05], CABLE);
-const keycaps = [
-  [-0.9, 23.5],
-  [0.1, 25.0],
-  [-0.4, 26.5],
-  [0.6, 28.0],
-  [-1.1, 29.5],
-  [0.2, 31.0],
-  [-0.7, 32.5],
+// Hairpin round the pen: a left-hand half circle.
+const PIN = { x: -30, z: 59.1, r: 3.3 };
+const pinPoint = (deg) => [
+  PIN.x + PIN.r * Math.sin((deg * Math.PI) / 180),
+  DESK_B,
+  PIN.z - PIN.r * Math.cos((deg * Math.PI) / 180),
 ];
-keycaps.forEach(([x, z], i) => {
-  box(`keycap-${i + 1}`, [0.55, 0.18, 0.55], [x, 1.45, z], KEYCAP, {
-    rotationDeg: [0, (i % 2 === 0 ? 1 : -1) * 12, 0],
-  });
+
+const spec = {
+  width: W,
+  points: [
+    // Coaster start, then the coffee-spill straight.
+    [0, COASTER_Y, 0],
+    [0, COASTER_Y - 0.02, 2.5],
+    [0, DESK_A, 6],
+    [0, DESK_A, 14],
+    [0, DESK_A, 20],
+    [0, DESK_A, 24],
+    // Keyboard slalom through the keys.
+    [0.8, DESK_A, 29],
+    [-0.8, DESK_A, 34],
+    [0.8, DESK_A, 39],
+    [-0.8, DESK_A, 44],
+    [0, DESK_A, 48.5],
+    // Sweep right to the desk edge.
+    [-1.3, DESK_A, 52.8],
+    [-4.6, DESK_A, 55.3],
+    [-9, DESK_A, 55.9],
+    // The ruler bridge down to the second desk.
+    [-11, DESK_A - 0.02, 55.9],
+    [-15.5, DESK_B + 0.02, 55.9],
+    [-18, DESK_B, 55.9],
+    // Sticky notes past the stapler, then the mouse-pad hairpin.
+    [-23, DESK_B, 55.8],
+    pinPoint(0),
+    pinPoint(-45),
+    pinPoint(-90),
+    pinPoint(-135),
+    pinPoint(-180),
+    // Back past the monitor and the lamp, then right into the in-tray.
+    [-24, DESK_B, PIN.z + PIN.r + 0.1],
+    [-19.5, DESK_B, PIN.z + PIN.r + 0.3],
+    [-16.8, DESK_B, 64.6],
+    [-16.3, DESK_B, 67.5],
+    [-16.3, DESK_B, 73],
+  ],
+};
+
+// A first build of the route gives the arc lengths the looks and zones
+// hang on. No banking: zone overlays on banked sections (and banked
+// slopes) kicked the soap into the curbs in track-bot runs.
+const probe = ribbonTrack({ ...spec, floor: { color: DESK } });
+const sKeysIn = probe.nearestS([0, DESK_A, 25.5]);
+const sKeysOut = probe.nearestS([0, DESK_A, 48.5]);
+const sBridgeIn = probe.nearestS([-10.6, DESK_A, 55.9]);
+const sBridgeOut = probe.nearestS([-16, DESK_B, 55.9]);
+const sPinIn = probe.nearestS(pinPoint(0));
+const sPinOut = probe.nearestS(pinPoint(-180));
+const sTray = probe.nearestS([-16.3, DESK_B, 68]);
+
+const track = ribbonTrack({
+  ...spec,
+  floor: {
+    color: DESK,
+    thickness: FLOOR_T,
+    name: "desk-lane",
+    segments: [
+      { from: 0, to: 3.5, color: CORK },
+      { from: 3.5, to: sKeysIn, color: DESK },
+      { from: sKeysIn, to: sKeysOut, color: KEY_DECK },
+      { from: sKeysOut, to: sBridgeIn, color: DESK },
+      { from: sBridgeIn, to: sBridgeOut, color: RULER },
+      { from: sBridgeOut, to: sPinIn - 1, color: PAPER },
+      { from: sPinIn - 1, to: sPinOut + 1, color: MOUSEPAD },
+      { from: sPinOut + 1, to: sTray, color: PAPER },
+      { from: sTray, to: probe.length, color: TRAY },
+    ],
+  },
+  curbs: {
+    color: CURB,
+    height: 0.28,
+    thickness: 0.12,
+    left: true,
+    right: true,
+    endCap: true,
+  },
 });
-wedge(
-  "notebook-ramp-up",
-  [0.35, 0.25, 1.5],
-  [1.1, 1.485, 22.95],
-  NOTEBOOK,
-  [0, 0, 0],
+const L = track.length;
+
+// Surface zones by arc length. The first spill sits on the start
+// straight (e2e office.spec.ts drives through it without steering).
+/**
+ * A surface zone with its bounds snapped to route samples, so both lips
+ * start and end buried 1 mm under the floor: bounds between samples
+ * leave a lip edge up to ~2 mm proud, which kicked the soap (a no-steer
+ * drive tripped on the spill's leading edge and stalled on the curb).
+ */
+const zone = (name, from, to, color) =>
+  track.addZone({ name, from: track.at(from).s, to: track.at(to).s, color });
+zone("coffee-spill-1", 9, 14, COFFEE);
+const sSticky = track.nearestS([-21, DESK_B, 55.85]);
+zone("sticky-note", sSticky - 2, sSticky + 1.5, STICKY);
+zone("mouse-pad", sPinIn + 0.5, sPinOut - 0.5, MOUSEPAD);
+const sDrip = track.nearestS([-21, DESK_B, PIN.z + PIN.r + 0.2]);
+zone("coffee-drip", sDrip - 2, sDrip + 2, COFFEE);
+
+/** Rounded box with few corner segments (decor is small on screen). */
+const rbox = (size, radius) => roundedBox(size, radius, radius >= 0.2 ? 3 : 2);
+const parts = [...track.parts];
+const { prop, beside, cluster } = createDecor(parts, track, FLOOR_T);
+/** A point beside the lane standing on the desk top under it. */
+const onDesk = (s, side, out) => beside(s, side, out, W);
+// ------------------------------------------------------------ desks
+prop(rbox([19, 1.4, 68], 0.06), DESK_DARK, {
+  position: [-2.2, TOP_A - 0.7, 28.5],
+});
+prop(rbox([25, 1.4, 30], 0.06), DESK_DARK, {
+  position: [-26.5, TOP_B - 0.7, 59],
+});
+
+// ------------------------------------------------------------ coaster under the start
+prop(
+  lathe(
+    [
+      [0, 0],
+      [2.3, 0],
+      [2.4, 0.08],
+      [2.3, 0.14],
+      [0, 0.14],
+    ],
+    48,
+  ),
+  CORK,
+  { position: [0, COASTER_Y - FLOOR_T - 0.14, 1.2] },
 );
-box("notebook-plank", [0.35, 0.1, 8.6], [1.1, 1.56, 28.0], NOTEBOOK);
-wedge(
-  "notebook-ramp-down",
-  [0.35, 0.25, 1.5],
-  [1.1, 1.485, 33.05],
-  NOTEBOOK,
-  [0, 180, 0],
-);
 
-// exit lane back to 1.4 m width, flat to the corner
-floorZ("desk-run-3", DESK, 0, 34.0, 38.6, 1.36, 1.36);
-wallsZ("desk-run-3", 0, 34.0, 38.6, 1.36, 1.36);
-
-// ------------------------------------------------------------ corner 1 pad
-// Flat pad (top 1.36) turning the route from +Z onto -X.
-box("corner-1", [3.0, FLOOR_T, W], [-0.8, 1.31, 39.3], DESK);
-box("corner-1-wall-far", [3.2, WALL_H, WALL_T], [-0.8, 1.535, 40.06], CABLE);
-box("corner-1-wall-end", [WALL_T, WALL_H, 1.6], [0.81, 1.535, 39.3], CABLE);
-box("corner-1-wall-near", [1.7, WALL_H, WALL_T], [-1.55, 1.535, 38.54], CABLE);
-
-// ---------------------------------- leg 2: stapler tunnel and cable bridge
-// z = 39.3, x -2.3 → -17.5, flat desk A (top 1.36) through the stapler
-// tunnel, then the open desk edge: walls stop at x = -11.5 and the cable
-// bridge (0.9 m wide, rails only) crosses the gap down to desk B (1.2).
-// Off either side is the fall zone — nothing below until failHeight.
-floorX("desk-a-run-1", DESK, 39.3, -2.3, -6.0, 1.36, 1.36);
-floorX("stapler-floor", DESK, 39.3, -6.0, -9.5, 1.36, 1.36);
-floorX("desk-a-run-2", DESK, 39.3, -9.5, -11.5, 1.36, 1.36);
-wallsX("desk-a-run-1", 39.3, -2.3, -6.0, 1.36, 1.36);
-wallsX("desk-a-run-2", 39.3, -9.5, -11.5, 1.36, 1.36);
-box("stapler-side-near", [3.5, 0.55, WALL_T], [-7.75, 1.635, 38.54], STAPLER);
-box("stapler-side-far", [3.5, 0.55, WALL_T], [-7.75, 1.635, 40.06], STAPLER);
-box("stapler-roof", [3.5, 0.12, 1.64], [-7.75, 1.97, 39.3], STAPLER);
-floorX("bridge-approach", DESK, 39.3, -11.5, -13.5, 1.36, 1.36);
-floorX("cable-bridge", TRAY, 39.3, -13.5, -17.5, 1.36, 1.2, 0.9);
-const bridgePitch = deg(Math.atan((1.36 - 1.2) / 4.0));
-for (const [suffix, side] of [
-  ["near", -1],
-  ["far", 1],
-]) {
-  box(
-    `cable-rail-${suffix}`,
-    [0.08, 0.16, 4.4],
-    [-15.5, 1.34, 39.3 + side * 0.48],
-    CABLE,
-    { rotationDeg: [bridgePitch, -90, 0] },
+// ------------------------------------------------------------ coffee mug + spill trail
+{
+  const at = onDesk(11.5, 1, 1.8);
+  const mug = [
+    [0, 0],
+    [1.35, 0],
+    [1.45, 0.12],
+    [1.5, 3.2],
+    [1.38, 3.2],
+    [1.34, 0.2],
+    [0, 0.2],
+  ];
+  prop(lathe(mug, 40), MUG, { position: at });
+  prop(
+    lathe(
+      [
+        [1.505, 1.6],
+        [1.52, 1.6],
+        [1.52, 2.2],
+        [1.505, 2.2],
+      ],
+      40,
+    ),
+    MUG_BAND,
+    { position: at },
   );
+  prop(
+    lathe(
+      [
+        [0, 2.7],
+        [1.36, 2.7],
+        [1.36, 2.72],
+        [0, 2.72],
+      ],
+      40,
+    ),
+    COFFEE,
+    { position: at },
+  );
+  prop(torus(0.75, 0.16, 28, 10), MUG, {
+    position: [at[0] + 1.9, at[1] + 1.7, at[2]],
+    rotationDeg: [90, 0, 0],
+  });
+  // The spill trailing from the mug's foot across to the lane.
+  prop(ellipsoid([1.6, 0.02, 2.4], 24, 6), COFFEE, {
+    position: [at[0] - 1.4, at[1] + 0.01, at[2] - 0.3],
+  });
 }
 
-// -------------------------------------------- desk B landing and corner 2
-box("bridge-landing", [2.3, FLOOR_T, W], [-18.65, 1.15, 39.3], DESK);
-box("corner-2", [W, FLOOR_T, 2.9], [-20.5, 1.15, 38.65], DESK);
-box("corner-2-wall-far", [3.8, WALL_H, WALL_T], [-19.4, 1.425, 40.06], CABLE);
-box("corner-2-wall-west", [WALL_T, WALL_H, 3.0], [-21.26, 1.425, 38.65], CABLE);
-box("corner-2-wall-east", [WALL_T, WALL_H, 1.4], [-19.81, 1.425, 37.9], CABLE);
-
-// ------------------------------------------------- leg 3: paper straight
-// x = -20.5, z 37.2 → 22.4, top 1.2 → 1.1: one continuous floor with
-// the coffee-drip stripe as a chamfered overlay (lips chamfer both
-// ends, so the -Z travel direction is covered the same way).
-const L3_Z0 = 37.2;
-const L3_Z1 = 22.4;
-const L3_Y0 = 1.2;
-const L3_Y1 = 1.1;
-const l3Top = (z) => L3_Y1 + ((L3_Y0 - L3_Y1) * (z - L3_Z1)) / (L3_Z0 - L3_Z1);
-floorZ("paper-run", PAPER, -20.5, L3_Z1, L3_Z0, l3Top(L3_Z1), l3Top(L3_Z0));
-wallsZ("paper-run", -20.5, L3_Z1, L3_Z0, l3Top(L3_Z1), l3Top(L3_Z0));
-surfaceOverlay("coffee-drip", "drip-lip", COFFEE, -20.5, 28.5, 31.5, l3Top, -1);
-
-// ------------------------------------------------- mouse-pad drift hairpin
-// Flat pad (top 1.1): enter the east lane going -Z, hairpin around the
-// pen divider at the south end, exit the west lane going +Z. The pen is
-// collision — a lying cylinder between the lanes.
-box("mousepad-floor", [3.5, FLOOR_T, 9.2], [-21.5, 1.05, 17.8], MOUSEPAD);
-box("mousepad-wall-e", [WALL_T, WALL_H, 9.3], [-19.69, 1.225, 17.8], CABLE);
-box("mousepad-wall-w", [WALL_T, WALL_H, 9.3], [-23.31, 1.225, 17.8], CABLE);
-box("mousepad-wall-s", [3.74, WALL_H, WALL_T], [-21.5, 1.225, 13.14], CABLE);
-box("mousepad-stub-n", [0.5, WALL_H, WALL_T], [-21.5, 1.225, 22.46], CABLE);
-cylinder("pen-divider", [0.16, 6.9, 0.16], [-21.45, 1.18, 18.95], CABLE, {
-  rotationDeg: [90, 0, 0],
+// ------------------------------------------------------------ notebook near the start
+prop(rbox([3.2, 0.5, 4.4], 0.08), NOTEBOOK, {
+  position: onDesk(6, -1, 1.9).map((v, i) => (i === 1 ? v + 0.25 : v)),
+  rotationDeg: [0, -14, 0],
+});
+prop(rbox([3.0, 0.4, 4.2], 0.05), PAPER, {
+  position: onDesk(6, -1, 1.9).map((v, i) => (i === 1 ? v + 0.26 : v)),
+  rotationDeg: [0, -14, 0],
 });
 
-// -------------------------------------------- exit lane and drawer finish
-// West lane exits the pad going +Z, turns -X onto a ledge, and drops off
-// the open west edge into the walled drawer pit: the recoverable finish.
-box("exit-lane", [1.5, FLOOR_T, 3.4], [-22.5, 1.05, 24.1], PAPER);
-box("exit-lane-wall-e", [WALL_T, WALL_H, 3.5], [-21.69, 1.225, 24.1], CABLE);
-box("exit-lane-wall-w", [WALL_T, WALL_H, 1.9], [-23.31, 1.225, 23.3], CABLE);
-box("drawer-ledge", [1.7, FLOOR_T, 1.6], [-24.15, 1.05, 25.0], DESK);
-box("ledge-wall-north", [3.4, WALL_H, WALL_T], [-23.35, 1.225, 25.86], CABLE);
-box("ledge-wall-south", [1.7, WALL_H, WALL_T], [-24.15, 1.225, 24.14], CABLE);
-box("drawer-floor", [2.4, 0.3, 3.4], [-26.3, 0.4, 24.95], PAPER);
-box("drawer-wall-west", [WALL_T, 0.9, 3.6], [-27.56, 0.9, 24.95], DRAWER);
-box("drawer-wall-north", [2.6, 0.9, WALL_T], [-26.3, 0.9, 26.71], DRAWER);
-box("drawer-wall-south", [2.6, 0.9, WALL_T], [-26.3, 0.9, 23.19], DRAWER);
-box("drawer-wall-east", [WALL_T, 0.5, 3.6], [-25.04, 0.8, 24.95], DRAWER);
+// ------------------------------------------------------------ the keyboard
+// A giant keyboard the lane is cut through: a dark deck flush under
+// the lane, and keycaps everywhere clear of the lane and its curbs.
+{
+  const x0 = -5.2;
+  const x1 = 5.2;
+  const z0 = 24;
+  const z1 = 49.5;
+  prop(rbox([x1 - x0 + 0.6, 0.5, z1 - z0 + 0.6], 0.2), KEY_DECK, {
+    position: [(x0 + x1) / 2, DESK_A - 0.27, (z0 + z1) / 2],
+  });
+  const caps = [];
+  const accents = [];
+  const PITCH = 0.95;
+  let n = 0;
+  for (let z = z0 + 0.5; z <= z1 - 0.4; z += PITCH) {
+    const row = Math.round((z - z0) / PITCH);
+    for (let x = x0 + 0.5 + (row % 2) * 0.3; x <= x1 - 0.4; x += PITCH) {
+      const s = track.nearestS([x, DESK_A, z]);
+      const f = track.at(s);
+      if (Math.hypot(f.p[0] - x, f.p[2] - z) < W / 2 + 0.6) {
+        continue;
+      }
+      n++;
+      (n % 23 === 0 ? accents : caps).push([
+        roundedBox([0.78, 0.34, 0.78], 0.12, 1),
+        { position: [x, DESK_A + 0.1, z] },
+      ]);
+    }
+  }
+  cluster(caps, KEYCAP);
+  cluster(accents, KEY_ACCENT);
+}
 
-// ------------------------------------------------------- decor (visual only)
-const decor = { visualOnly: true };
-cylinder("mug", [3.0, 3.4, 3.0], [-3.2, 3.14, 13.5], MUG, decor);
-cylinder("mug-coffee", [2.7, 0.06, 2.7], [-3.2, 4.87, 13.5], COFFEE, decor);
-box("mug-handle", [0.5, 1.3, 0.3], [-1.6, 3.2, 13.5], MUG, decor);
-box("mug-puddle", [1.6, 0.04, 2.4], [-1.9, 1.45, 13.5], COFFEE, decor);
-box("monitor", [0.3, 4.4, 7.0], [3.3, 3.9, 28.0], CABLE, decor);
-box("monitor-stand", [0.4, 0.5, 0.6], [3.3, 1.62, 28.0], CABLE, decor);
-box("stapler-body", [3.9, 0.45, 1.9], [-7.75, 2.25, 39.3], STAPLER, decor);
-box("stapler-hinge", [1.2, 0.55, 1.9], [-6.1, 2.3, 39.3], STAPLER, decor);
-box("pen-tip", [0.14, 0.14, 0.4], [-21.45, 1.17, 15.28], NOTEBOOK, decor);
-box("carpet", [70, 0.2, 70], [-12, -4.1, 22], CARPET, decor);
+// ------------------------------------------------------------ paper stacks by the desk edge
+{
+  const sheets = [];
+  for (const [s, side, out, h, yaw] of [
+    [track.nearestS([-6, DESK_A, 55.6]), 1, 1.1, 0.9, 8],
+    [track.nearestS([-8.5, DESK_A, 55.9]), -1, 1.4, 1.5, -12],
+  ]) {
+    const at = onDesk(s, side, out);
+    for (let i = 0; i < 4; i++) {
+      sheets.push([
+        rbox([2.6, h / 4, 3.4], 0.03),
+        {
+          position: [at[0], at[1] + (h / 4) * (i + 0.5), at[2]],
+          rotationDeg: [0, yaw + i * 3, 0],
+        },
+      ]);
+    }
+  }
+  cluster(sheets, PAPER);
+}
+
+// ------------------------------------------------------------ pencil cup at the sweep
+{
+  const at = onDesk(track.nearestS([-2.2, DESK_A, 54]), 1, 1.4);
+  prop(
+    lathe(
+      [
+        [0, 0],
+        [0.95, 0],
+        [1.0, 2.3],
+        [0.92, 2.3],
+        [0.88, 0.12],
+        [0, 0.12],
+      ],
+      36,
+    ),
+    LAMP,
+    { position: at },
+  );
+  [
+    [PENCIL, 8, 0],
+    [PEN_BLUE, -10, 60],
+    [STAPLER, 12, 130],
+    [PENCIL, -8, 210],
+    [LAMP, 10, 290],
+  ].forEach(([color, tilt, yaw]) => {
+    const r = (yaw * Math.PI) / 180;
+    prop(rbox([0.24, 4.2, 0.24], 0.1), color, {
+      position: [
+        at[0] + Math.sin(r) * 0.45,
+        at[1] + 2.1,
+        at[2] + Math.cos(r) * 0.45,
+      ],
+      rotationDeg: [tilt, yaw, 0],
+    });
+  });
+}
+
+// ------------------------------------------------------------ binder clips holding the ruler bridge
+for (const s of [sBridgeIn + 0.4, sBridgeOut - 0.4]) {
+  for (const side of [1, -1]) {
+    const f = track.at(s);
+    const d = (W / 2 + 0.34) * side;
+    const at = [f.p[0] + f.l[0] * d, f.p[1] - 0.1, f.p[2] + f.l[2] * d];
+    prop(rbox([0.7, 0.5, 0.36], 0.08), CABLE, {
+      position: at,
+      rotationDeg: [0, 0, 0],
+    });
+    prop(torus(0.28, 0.04, 20, 6), CHROME, {
+      position: [at[0], at[1] + 0.45, at[2]],
+      rotationDeg: [90, 0, 0],
+    });
+  }
+}
+
+// ------------------------------------------------------------ stapler + sticky notes on desk B
+{
+  const at = onDesk(track.nearestS([-19, DESK_B, 55.9]), -1, 1.6);
+  prop(rbox([4.2, 0.45, 1.3], 0.2), STAPLER, {
+    position: [at[0], at[1] + 0.22, at[2]],
+  });
+  prop(rbox([4.0, 0.5, 1.1], 0.22), STAPLER, {
+    position: [at[0] + 0.1, at[1] + 0.85, at[2]],
+    rotationDeg: [0, 0, -5],
+  });
+  prop(rbox([3.4, 0.14, 1.0], 0.06), CHROME, {
+    position: [at[0] + 0.2, at[1] + 0.52, at[2]],
+  });
+  const notes = onDesk(track.nearestS([-22.5, DESK_B, 55.8]), 1, 1.3);
+  cluster(
+    Array.from({ length: 6 }, (_, i) => [
+      rbox([1.8, 0.08, 1.8], 0.02),
+      {
+        position: [notes[0], notes[1] + 0.04 + i * 0.08, notes[2]],
+        rotationDeg: [0, i * 4, 0],
+      },
+    ]),
+    STICKY,
+  );
+  prop(rbox([1.8, 0.04, 1.8], 0.02), STICKY_PINK, {
+    position: [notes[0] + 2.1, notes[1] + 0.02, notes[2] - 0.6],
+    rotationDeg: [0, 25, 0],
+  });
+}
+
+// ------------------------------------------------------------ pencils beside the bridge run
+[
+  [track.nearestS([-17, DESK_B, 55.9]), 1, 0.7, 70],
+  [track.nearestS([-25.5, DESK_B, 55.8]), -1, 1.0, 95],
+].forEach(([s, side, out, yaw]) => {
+  const at = onDesk(s, side, out);
+  const t = {
+    position: [at[0], at[1] + 0.22, at[2]],
+    rotationDeg: [0, yaw, 90],
+  };
+  prop(
+    lathe(
+      [
+        [0, -2.2],
+        [0.22, -2.2],
+        [0.22, 1.6],
+        [0, 1.6],
+      ],
+      6,
+    ),
+    PENCIL,
+    t,
+  );
+  prop(
+    lathe(
+      [
+        [0.22, 1.6],
+        [0.07, 2.3],
+        [0, 2.3],
+      ],
+      6,
+    ),
+    PENCIL_TIP,
+    t,
+  );
+  prop(
+    lathe(
+      [
+        [0.07, 2.28],
+        [0, 2.45],
+      ],
+      6,
+    ),
+    GRAPHITE,
+    t,
+  );
+  prop(
+    lathe(
+      [
+        [0, -2.7],
+        [0.2, -2.7],
+        [0.2, -2.2],
+        [0, -2.2],
+      ],
+      16,
+    ),
+    ERASER,
+    t,
+  );
+});
+
+// ------------------------------------------------------------ the pen in the hairpin + the mouse
+{
+  // Lying between the hairpin's two lanes, tip pointing into the turn.
+  const t = {
+    position: [PIN.x + 2.6, TOP_B + 0.2, PIN.z],
+    rotationDeg: [0, 0, 90],
+  };
+  prop(
+    lathe(
+      [
+        [0, -2.4],
+        [0.2, -2.4],
+        [0.2, 1.6],
+        [0.12, 2.0],
+        [0, 2.1],
+      ],
+      20,
+    ),
+    PEN_BLUE,
+    t,
+  );
+  prop(
+    lathe(
+      [
+        [0, -2.5],
+        [0.24, -2.5],
+        [0.24, -1.3],
+        [0, -1.3],
+      ],
+      20,
+    ),
+    CHROME,
+    t,
+  );
+  const mouse = [PIN.x - PIN.r - 3.2, TOP_B, PIN.z + 0.4];
+  prop(ellipsoid([1.2, 0.7, 1.9], 28, 16), MOUSE, {
+    position: [mouse[0], mouse[1] + 0.35, mouse[2]],
+    rotationDeg: [0, 10, 0],
+  });
+  prop(rbox([0.08, 0.2, 1.2], 0.04), CABLE, {
+    position: [mouse[0] + 0.2, mouse[1] + 1.0, mouse[2] + 1.0],
+    rotationDeg: [0, 10, 0],
+  });
+  for (let i = 0; i < 6; i++) {
+    prop(rbox([0.14, 0.14, 1.4], 0.06), CABLE, {
+      position: [
+        mouse[0] + 0.5 + i * 0.25,
+        mouse[1] + 0.07,
+        mouse[2] + 2.5 + i * 1.3,
+      ],
+      rotationDeg: [0, 10 + i * 4, 0],
+    });
+  }
+}
+
+// ------------------------------------------------------------ monitor + lamp on the way back
+{
+  const at = onDesk(track.nearestS([-22, DESK_B, PIN.z + PIN.r]), -1, 3.2);
+  prop(rbox([3.4, 0.2, 2.2], 0.08), MONITOR, {
+    position: [at[0], at[1] + 0.1, at[2]],
+  });
+  prop(rbox([0.7, 3.2, 0.4], 0.12), MONITOR, {
+    position: [at[0], at[1] + 1.7, at[2] + 0.4],
+  });
+  prop(rbox([9, 5.2, 0.4], 0.1), MONITOR, {
+    position: [at[0], at[1] + 5.2, at[2] + 0.2],
+  });
+  prop(rbox([8.4, 4.6, 0.1], 0.05), SCREEN, {
+    position: [at[0], at[1] + 5.2, at[2] - 0.02],
+  });
+  const lamp = onDesk(track.nearestS([-20.5, DESK_B, 62.6]), 1, 2.4);
+  prop(
+    lathe(
+      [
+        [0, 0],
+        [1.1, 0],
+        [1.1, 0.2],
+        [0.3, 0.3],
+        [0, 0.3],
+      ],
+      32,
+    ),
+    LAMP,
+    { position: lamp },
+  );
+  prop(rbox([0.18, 3.2, 0.18], 0.08), LAMP, {
+    position: [lamp[0] + 0.5, lamp[1] + 1.7, lamp[2]],
+    rotationDeg: [0, 0, 18],
+  });
+  prop(rbox([0.18, 2.6, 0.18], 0.08), LAMP, {
+    position: [lamp[0] + 0.4, lamp[1] + 3.6, lamp[2]],
+    rotationDeg: [0, 0, -55],
+  });
+  prop(
+    lathe(
+      [
+        [0.25, 0.6],
+        [0.9, 0],
+        [0.95, -0.05],
+        [0.3, 0.7],
+      ],
+      32,
+    ),
+    LAMP,
+    { position: [lamp[0] - 0.9, lamp[1] + 3.7, lamp[2]] },
+  );
+  prop(ellipsoid([0.35, 0.35, 0.35], 16, 10), BULB, {
+    position: [lamp[0] - 0.9, lamp[1] + 3.8, lamp[2]],
+  });
+}
+
+// ------------------------------------------------------------ in-tray at the finish
+{
+  const end = track.at(L - 3);
+  const cx = end.p[0];
+  const cz = end.p[2];
+  prop(rbox([4.2, 0.1, 7.6], 0.04), TRAY, {
+    position: [cx, TOP_B + 0.05, cz],
+  });
+  for (const [dx, dz, w, d] of [
+    [-2.05, 0, 0.1, 7.6],
+    [2.05, 0, 0.1, 7.6],
+    [0, 3.75, 4.2, 0.1],
+  ]) {
+    prop(rbox([w, 0.7, d], 0.04), TRAY, {
+      position: [cx + dx, TOP_B + 0.35, cz + dz],
+    });
+  }
+  prop(rbox([3.2, 0.3, 4.6], 0.03), PAPER, {
+    position: [cx + 0.2, TOP_B + 0.25, cz + 1.2],
+    rotationDeg: [0, 6, 0],
+  });
+}
+
+// ------------------------------------------------------------ manifest
+const gateS = [20, sKeysOut + 3, sBridgeOut + 1.5, sPinOut + 3];
+const checkpoints = [
+  ...gateS.map((s, i) => ({ id: `cp-${i + 1}`, ...track.gate(s) })),
+  // A 6 m run-off past the finish to the end cap.
+  { id: "finish", ...track.gate(L - 6, { width: W + 0.3, height: 1.2 }) },
+];
+const respawnPoints = checkpoints.map((cp, i) => ({
+  checkpointId: cp.id,
+  ...track.transform(i < gateS.length ? gateS[i] + 0.5 : L - 7.5),
+}));
+const manifest = {
+  format: "soaptrack",
+  formatVersion: "1.2.0",
+  metadata: {
+    id: ID,
+    name: "Desk Dash",
+    author: "SOAP",
+    description:
+      "Coaster start, a coffee-spill boost past the mug, a slalom through the giant keyboard, the ruler bridge, and a mouse-pad drift hairpin round a pen.",
+  },
+  scene: {
+    visualModel: "visual.glb",
+    collisionModel: "collision.glb",
+    units: "meters",
+    upAxis: "Y",
+    theme: "office",
+  },
+  startGrid: [track.transform(1.2)],
+  route: { closedLoop: false, centerline: track.centerline(2), trackWidth: W },
+  checkpoints,
+  respawnPoints,
+  // From the headless track bot's best run (plan 011): gold ≈ bot × 1.05,
+  // silver × 1.25, bronze × 1.6, rounded to 0.5 s.
+  medals: { gold: 34.5, silver: 41, bronze: 52.5 },
+  pickups: [
+    track.pickup(track.nearestS([0.8, DESK_A, 39])),
+    track.pickup(track.nearestS([-26, DESK_B, PIN.z + PIN.r])),
+  ],
+  surfaces: [
+    {
+      id: "coffee-spill",
+      meshes: ["coffee-spill-1", "coffee-drip"],
+      friction: 0.02,
+      lateralGripMultiplier: 0.55,
+      boostMultiplier: 1.45,
+    },
+    {
+      id: "mouse-pad",
+      meshes: ["mouse-pad"],
+      friction: 0.05,
+      lateralGripMultiplier: 0.5,
+      steeringMultiplier: 0.9,
+    },
+    {
+      id: "sticky-note",
+      meshes: ["sticky-note"],
+      friction: 0.2,
+      lateralGripMultiplier: 1.5,
+      forwardDragMultiplier: 1.7,
+    },
+  ],
+};
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(
@@ -350,6 +674,10 @@ writeFileSync(
   join(outDir, "collision.glb"),
   await buildGlb(parts, { withMaterials: false }),
 );
+writeFileSync(
+  join(outDir, "track.json"),
+  JSON.stringify(manifest, null, 2) + "\n",
+);
 console.log(
-  `wrote visual.glb and collision.glb to ${outDir} (${parts.length} parts)`,
+  `wrote ${ID}: length ${L.toFixed(1)} m, ${parts.length} parts, ${checkpoints.length} checkpoints`,
 );

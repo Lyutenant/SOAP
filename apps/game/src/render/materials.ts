@@ -63,7 +63,7 @@ const TEXTURE_METERS: Record<TextureKind, number> = {
   carpet: 1.2,
   brushed: 1,
   speckle: 3,
-  chevrons: 0.7,
+  chevrons: 0.9,
   ripples: 2,
   glints: 1.5,
   suds: 1.2,
@@ -248,7 +248,13 @@ export function dressTrack(
         chevrons.push(arrows);
         // Glowing chevrons in the pad's own hue; the base stays readable.
         m.emissiveTexture = arrows;
-        m.emissiveColor = color.toLinearSpace().scale(1.6);
+        // Full-brightness hue (normalized), so dark boost colors (coffee)
+        // still glow instead of disappearing into their base.
+        const peak = Math.max(color.r, color.g, color.b, 0.05);
+        m.emissiveColor = color
+          .scale(1 / peak)
+          .toLinearSpace()
+          .scale(1.3);
         m.emissiveIntensity = 1;
         m.roughness = 0.2;
       }

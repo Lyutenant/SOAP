@@ -69,9 +69,9 @@ Format 1.2 adds three optional, purely additive fields. Declaring any of them re
 
 ## Material names
 
-Visual-model glTF material _names_ select procedural material presets (see `apps/game/src/render/materials.ts`): `tile`, `porcelain`, `marble`, `chrome`, `mirror`, `metal`, `wood`, `fabric`, `paper`, `carpet`, `plastic`, `rubber`, `gel`, `liquid`, `glass`, `glow`. Anything after a `#` is ignored (`wood#desk` is `wood`), and an unknown or missing name uses the default preset. The preset is tinted by the material's authored base color.
+Visual-model glTF material _names_ select procedural material presets (see `apps/game/src/render/materials.ts`): `tile`, `porcelain`, `marble`, `chrome`, `mirror`, `metal`, `wood`, `fabric`, `paper`, `carpet`, `plastic`, `rubber`, `gel`, `liquid`, `glass`, `foam`, `glow`. Anything after a `#` is ignored (`wood#desk` is `wood`), and an unknown or missing name uses the default preset. The preset is tinted by the material's authored base color.
 
-This is a presentation convention, not part of the schema: it never changes physics (collision models carry no materials), and a track that names no presets still renders from its base colors. Declared surfaces override the look on top (boost surfaces get animated chevrons, slick ones a wet glaze).
+This is a presentation convention, not part of the schema: it never changes physics (collision models carry no materials), and a track that names no presets still renders from its base colors. Declared surfaces override the look on top (boost surfaces get animated chevrons in their own hue, slick ones a wet glaze with drifting glints, slow ones a matte finish).
 
 ## Conventions
 

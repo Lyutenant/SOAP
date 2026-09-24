@@ -3,8 +3,8 @@
  * points into flowing, curved track geometry:
  *
  * - one continuous floor strip (no segment seams: separate floor boxes
- *   leave crevices that give the soap ghost-collision kicks — see the
- *   surfaceOverlay note in generate-bathroom-track.mjs);
+ *   leave crevices that give the soap ghost-collision kicks — found as
+ *   an intermittent full stall at a floor-box seam on the old office-01);
  * - rounded curbs on either side, with gaps where the design wants
  *   drops or open edges;
  * - surface-zone overlays: thin raised strips (6 mm) with feathered lips
@@ -359,23 +359,27 @@ export function ribbonTrack(spec) {
   const RISE = 0.004;
   const LIP = 0.4;
   const addZone = (zone) => {
+    const inside = f.filter((fr) => fr.s >= zone.from && fr.s <= zone.to);
+    // Lips measured from the first/last sample actually included, so the
+    // strip's end edges always start buried even when zone.from/to fall
+    // between samples (they sat up to ~2 mm proud and tripped the soap —
+    // track-designer finding, plan 011).
+    const first = inside[0]?.s ?? zone.from;
+    const last = inside[inside.length - 1]?.s ?? zone.to;
     const part = {
       name: zone.name,
       kind: "mesh",
       color: zone.color,
-      geometry: sweep(
-        f.filter((fr) => fr.s >= zone.from && fr.s <= zone.to),
-        (fr) => {
-          const w = (zone.width ?? widthAt(fr.s)) / 2;
-          const into = Math.min(fr.s - zone.from, zone.to - fr.s);
-          const lift = -0.001 + (RISE + 0.001) * Math.min(1, into / LIP);
-          return [
-            [w, lift],
-            [0, lift],
-            [-w, lift],
-          ];
-        },
-      ),
+      geometry: sweep(inside, (fr) => {
+        const w = (zone.width ?? widthAt(fr.s)) / 2;
+        const into = Math.min(fr.s - first, last - fr.s);
+        const lift = -0.001 + (RISE + 0.001) * Math.min(1, into / LIP);
+        return [
+          [w, lift],
+          [0, lift],
+          [-w, lift],
+        ];
+      }),
     };
     parts.push(part);
     return part;

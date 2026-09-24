@@ -222,8 +222,12 @@ export class RaceSim {
   }
 
   private respawn(reason: RespawnReason): void {
-    this.pending.respawn = reason;
-    this.respawns[reason] += 1;
+    // Past the finish (e.g. falling off a run-off) the soap is quietly
+    // put back: no respawn event, no toast over the results.
+    if (this.phase !== "finished") {
+      this.pending.respawn = reason;
+      this.respawns[reason] += 1;
+    }
     const target = this.race.respawnTarget();
     this.rig.teleport(target.position, target.rotation);
   }
@@ -246,8 +250,10 @@ export class RaceSim {
       this.charges = Math.max(this.charges, START_CHARGES);
       this.launch();
     } else if (
-      consumable.massFraction === 0 ||
-      this.stallSteps >= STALL_STEPS
+      // After the finish the run is over: a soap coasting into the
+      // run-off's end cap is not a failure worth a respawn.
+      this.phase !== "finished" &&
+      (consumable.massFraction === 0 || this.stallSteps >= STALL_STEPS)
     ) {
       // Fail states: the bar wore away, or the soap stopped — with no
       // self-propulsion, sustained near-stop is death (SOAP_HANDLING.md).

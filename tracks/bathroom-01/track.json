@@ -5,7 +5,7 @@
     "id": "bathroom-01",
     "name": "Sink Run",
     "author": "SOAP",
-    "description": "Soap dish start, counter straight, wet sink basin with a hungry drain, toothbrush ramp with a toothpaste shortcut, boost stripes, towel landing."
+    "description": "Soap-dish start, the counter straight, a wet dive into the sink round the hungry drain, the toothbrush climb or the toothpaste plank across, and a towel landing."
   },
   "scene": {
     "visualModel": "visual.glb",
@@ -16,143 +16,169 @@
   },
   "startGrid": [
     {
-      "position": [0, 1.9, 1.5],
+      "position": [0, 1.484, 1.25],
       "rotation": [0, 0, 0]
     }
   ],
   "route": {
     "closedLoop": false,
     "centerline": [
-      [0, 1.85, 1.0],
-      [0, 1.6, 5.0],
-      [0, 1.2, 45.8],
-      [-0.8, 1.2, 46.5],
-      [-8.0, 1.2, 46.5],
-      [-20.0, 0.7, 46.5],
-      [-32.0, 0.7, 46.5],
-      [-41.0, 1.3, 46.5],
-      [-44.0, 1.3, 45.5],
-      [-44.0, 1.15, 14.0],
-      [-44.0, 0.75, 12.75],
-      [-44.0, 0.15, 8.5]
+      [0, 1.42, 0],
+      [0, 1.407, 2],
+      [0, 1.354, 3.999],
+      [0, 1.3, 5.998],
+      [0, 1.286, 7.998],
+      [0, 1.285, 9.997],
+      [0, 1.29, 11.997],
+      [0, 1.296, 13.997],
+      [0, 1.3, 15.997],
+      [0, 1.3, 17.997],
+      [0, 1.3, 19.996],
+      [-0.02, 1.3, 21.996],
+      [-0.091, 1.3, 23.995],
+      [-0.001, 1.3, 25.991],
+      [0.283, 1.3, 27.97],
+      [0.774, 1.3, 29.906],
+      [1.767, 1.3, 31.629],
+      [3.255, 1.3, 32.955],
+      [5.03, 1.3, 33.863],
+      [6.991, 1.301, 34.233],
+      [8.989, 1.3, 34.3],
+      [10.986, 1.305, 34.21],
+      [12.897, 1.282, 33.659],
+      [14.493, 1.205, 32.465],
+      [15.988, 1.107, 31.141],
+      [17.415, 0.987, 29.746],
+      [18.972, 0.871, 28.509],
+      [20.891, 0.809, 27.992],
+      [22.87, 0.804, 28.175],
+      [24.611, 0.87, 29.139],
+      [25.978, 0.939, 30.228],
+      [27.331, 1.02, 31.698],
+      [28.914, 1.077, 32.907],
+      [30.715, 1.109, 33.769],
+      [32.653, 1.119, 34.244],
+      [34.65, 1.121, 34.282],
+      [36.58, 1.12, 33.814],
+      [38.159, 1.12, 32.606],
+      [39.028, 1.12, 30.833],
+      [39.276, 1.12, 28.849],
+      [39.387, 1.12, 26.853],
+      [39.37, 1.12, 24.854],
+      [39.317, 1.12, 22.855],
+      [39.276, 1.12, 20.855],
+      [39.212, 1.12, 18.857],
+      [39.144, 1.12, 16.858],
+      [39.098, 1.12, 14.859],
+      [39.053, 1.12, 12.859],
+      [39.017, 1.12, 10.86],
+      [39.045, 1.12, 8.861],
+      [39.188, 1.122, 6.866],
+      [39.47, 1.125, 4.889],
+      [40.367, 1.111, 3.118],
+      [41.814, 1.077, 1.749],
+      [43.634, 0.965, 0.965],
+      [45.604, 0.839, 0.651],
+      [47.601, 0.755, 0.604],
+      [49.6, 0.727, 0.589],
+      [51.6, 0.729, 0.591],
+      [53.6, 0.74, 0.6]
     ],
-    "trackWidth": 1.4
+    "trackWidth": 1.8
   },
   "checkpoints": [
     {
       "id": "cp-1",
-      "position": [0, 1.85, 30.0],
-      "rotation": [0, 0, 0],
-      "width": 1.5,
-      "height": 1.0
+      "position": [-0.091, 1.8, 23.995],
+      "rotation": [0, -0.86, 0],
+      "width": 1.9,
+      "height": 1
     },
     {
       "id": "cp-2",
-      "position": [-5.0, 1.7, 46.5],
-      "rotation": [0, -90, 0],
-      "width": 1.5,
-      "height": 1.0
+      "position": [7.49, 1.801, 34.268],
+      "rotation": [0, 86.868, 0],
+      "width": 1.9,
+      "height": 1
     },
     {
       "id": "cp-3",
-      "position": [-41.5, 1.8, 46.5],
-      "rotation": [0, -90, 0],
-      "width": 1.5,
-      "height": 1.0
+      "position": [35.882, 1.62, 34.084],
+      "rotation": [0, 105.671, 0],
+      "width": 1.9,
+      "height": 1
     },
     {
       "id": "cp-4",
-      "position": [-44.0, 1.67, 18.0],
-      "rotation": [0, 180, 0],
-      "width": 1.5,
-      "height": 1.0
+      "position": [39.102, 1.62, 15.109],
+      "rotation": [0, -179.058, 0],
+      "width": 1.9,
+      "height": 1
     },
     {
       "id": "finish",
-      "position": [-44.0, 0.75, 8.5],
-      "rotation": [0, 180, 0],
-      "width": 2.2,
+      "position": [47.618, 1.354, 0.604],
+      "rotation": [0, 89.932, 0],
+      "width": 2.1,
       "height": 1.2
     }
   ],
   "respawnPoints": [
     {
       "checkpointId": "cp-1",
-      "position": [0, 1.42, 30.0],
-      "rotation": [0, 0, 0]
+      "position": [-0.093, 1.37, 24.495],
+      "rotation": [0, 0.469, 0]
     },
     {
       "checkpointId": "cp-2",
-      "position": [-5.0, 1.27, 46.5],
-      "rotation": [0, -90, 0]
+      "position": [7.989, 1.371, 34.288],
+      "rotation": [0, 88.346, 0]
     },
     {
       "checkpointId": "cp-3",
-      "position": [-41.8, 1.37, 46.5],
-      "rotation": [0, -90, 0]
+      "position": [36.354, 1.19, 33.92],
+      "rotation": [0, 113.076, 0]
     },
     {
       "checkpointId": "cp-4",
-      "position": [-44.0, 1.26, 20.0],
-      "rotation": [0, 180, 0]
+      "position": [39.093, 1.19, 14.609],
+      "rotation": [0, -178.95, 0]
     },
     {
       "checkpointId": "finish",
-      "position": [-44.0, 0.3, 8.5],
-      "rotation": [0, 180, 0]
+      "position": [46.106, 0.883, 0.616],
+      "rotation": [0, 92.642, 0]
+    }
+  ],
+  "medals": {
+    "gold": 33,
+    "silver": 39.5,
+    "bronze": 50.5
+  },
+  "pickups": [
+    {
+      "position": [22.628, 0.95, 28.107],
+      "kind": "boost"
+    },
+    {
+      "position": [39.019, 1.27, 11.11],
+      "kind": "boost"
     }
   ],
   "surfaces": [
     {
-      "id": "wet-porcelain",
-      "meshes": [
-        "start-wet-patch",
-        "wet-lip-in",
-        "wet-lip-out",
-        "basin-ramp-down",
-        "basin-floor-e",
-        "basin-floor-w",
-        "basin-floor-n",
-        "drain-funnel-e",
-        "drain-funnel-w",
-        "drain-funnel-n"
-      ],
-      "friction": 0.02,
-      "lateralGripMultiplier": 0.3,
-      "steeringMultiplier": 0.85
-    },
-    {
       "id": "toothpaste",
-      "meshes": [
-        "start-dab",
-        "dab-lip-in",
-        "dab-lip-out",
-        "boost-stripe-1",
-        "boost-1-lip-in",
-        "boost-1-lip-out",
-        "boost-stripe-2",
-        "boost-2-lip-in",
-        "boost-2-lip-out",
-        "shortcut-plank"
-      ],
+      "meshes": ["start-dab", "boost-stripe", "shortcut-plank"],
       "friction": 0.03,
       "lateralGripMultiplier": 0.5,
       "boostMultiplier": 1.5
-    }
-  ],
-  "pickups": [
-    {
-      "position": [-26.0, 0.85, 46.85],
-      "kind": "boost"
     },
     {
-      "position": [-44.0, 1.35, 30.0],
-      "kind": "boost"
+      "id": "wet-porcelain",
+      "meshes": ["start-wet-patch", "basin-slide", "sink-bowl"],
+      "friction": 0.02,
+      "lateralGripMultiplier": 0.3,
+      "steeringMultiplier": 0.85
     }
-  ],
-  "medals": {
-    "gold": 39.5,
-    "silver": 47.5,
-    "bronze": 60.5
-  }
+  ]
 }

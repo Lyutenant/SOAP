@@ -186,7 +186,7 @@ export function createRoom(
   // Giant ceiling light panels: the room's key fill, and what glossy
   // floors and metals reflect (a dark ceiling made chrome read black).
   const panelMaterial = new StandardMaterial("room-light-mat", scene);
-  panelMaterial.emissiveColor = new Color3(1, 0.98, 0.94).scale(2.2);
+  panelMaterial.emissiveColor = new Color3(1, 0.98, 0.94).scale(1.4);
   panelMaterial.diffuseColor = Color3.Black();
   panelMaterial.specularColor = Color3.Black();
   panelMaterial.disableLighting = true;

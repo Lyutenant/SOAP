@@ -41,7 +41,46 @@ export function createDecor(parts, track, floorThickness) {
       f.p[2] + f.l[2] * d * side,
     ];
   };
-  return { prop, beside };
+  /**
+   * Many small props of one color as ONE visual-only part (one draw
+   * call): `pieces` is a list of [geometry, transform] pairs.
+   */
+  const cluster = (pieces, color) => {
+    parts.push({
+      name: `decor-${count++}`,
+      kind: "mesh",
+      color,
+      visualOnly: true,
+      geometry: mergeGeometries(pieces),
+    });
+  };
+  return { prop, beside, cluster };
+}
+
+/** Merge [geometry, transform] pairs into one world-space geometry. */
+export function mergeGeometries(pieces) {
+  const all = pieces.map(([g, t]) => transformGeometry(g, t));
+  const vertices = all.reduce((n, g) => n + g.positions.length / 3, 0);
+  const positions = new Float32Array(vertices * 3);
+  const normals = new Float32Array(vertices * 3);
+  const uvs = new Float32Array(vertices * 2);
+  const indexCount = all.reduce((n, g) => n + g.indices.length, 0);
+  const indices =
+    vertices > 65535
+      ? new Uint32Array(indexCount)
+      : new Uint16Array(indexCount);
+  let v = 0;
+  let i = 0;
+  for (const g of all) {
+    positions.set(g.positions, v * 3);
+    normals.set(g.normals, v * 3);
+    uvs.set(g.uvs, v * 2);
+    for (const k of g.indices) {
+      indices[i++] = k + v;
+    }
+    v += g.positions.length / 3;
+  }
+  return { positions, normals, uvs, indices };
 }
 
 /** A classic yellow rubber duck of overall height ~`h`, facing yaw degrees. */

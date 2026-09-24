@@ -241,14 +241,19 @@ function generate(kind: TextureKind, size: number): Maps {
     }
     case "chevrons": {
       // Boost-pad arrows pointing toward +V; the material scrolls them.
+      // Three thin arrows per tile with soft (anti-aliased) edges.
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
           const i = y * size + x;
           const u = x / size;
           const v = y / size;
-          const phase = (v * 2 + Math.abs(u - 0.5) * 1.6) % 1;
-          const on = phase < 0.38 ? 1 : 0;
-          albedo[i] = on ? 1 : 0.0;
+          const phase = (v * 3 + Math.abs(u - 0.5) * 1.8) % 1;
+          const edge = 1.5 / size;
+          const on = Math.min(
+            Math.max(0, Math.min(1, (phase - 0.02) / (edge * 3))),
+            Math.max(0, Math.min(1, (0.3 - phase) / (edge * 3))),
+          );
+          albedo[i] = on;
           height[i] = 0.5;
         }
       }
@@ -425,7 +430,7 @@ export class TextureLibrary {
     if (cached !== undefined) {
       return cached;
     }
-    const size = kind === "chevrons" ? 128 : this.size;
+    const size = kind === "chevrons" ? 256 : this.size;
     const maps = generate(kind, size);
     const rgba = new Uint8ClampedArray(size * size * 4);
     for (let i = 0; i < size * size; i++) {

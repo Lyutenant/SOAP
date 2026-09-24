@@ -251,7 +251,7 @@ const manifest = {
   respawnPoints,
   // From the headless track bot's best run (plan 011): gold ≈ bot × 1.05,
   // silver × 1.25, bronze × 1.6, rounded to 0.5 s.
-  medals: { gold: 27.5, silver: 32.5, bronze: 41.5 },
+  medals: { gold: 28, silver: 33.5, bronze: 43 },
   pickups: [
     track.pickup(track.nearestS([-0.03, 2.5, 12.0])),
     track.pickup(track.nearestS([13.49, 1.32, 10.52])),
