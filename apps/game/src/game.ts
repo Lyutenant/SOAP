@@ -24,7 +24,6 @@ import "@babylonjs/core/Shaders/postprocess.vertex";
 import "@babylonjs/core/Shaders/rgbdDecode.fragment";
 import { DebugVectors } from "./debug";
 import { DebugOverlay } from "./debugOverlay";
-import { Hud } from "./hud";
 import { TRACK_FILTER_GROUP } from "./collisionGroups";
 import { PlayerInput } from "./input";
 import { SoapRig } from "./soap";
@@ -181,7 +180,6 @@ function trackBaseUrl(): string {
  */
 export async function createGame(
   canvas: HTMLCanvasElement,
-  hudElement: HTMLElement,
   options: GameOptions = {},
 ): Promise<GameHandles> {
   const quality = QUALITY[initialQuality()];
@@ -499,7 +497,6 @@ export async function createGame(
     rig.body.getLinearVelocityToRef(lastVelocity);
   });
 
-  const hud = new Hud(hudElement, track.manifest.metadata.name);
   const debugMode =
     new URLSearchParams(window.location.search).get("debug") === "1";
   const debugVectors = debugMode ? new DebugVectors(scene) : null;
@@ -714,7 +711,6 @@ export async function createGame(
       phase === "countdown" ? Math.ceil(countdownLeft / COUNTDOWN_STEP) : 0;
 
     debugVectors?.update(soap.absolutePosition, velocity, heading);
-    hud.update(race, bestTime, consumable.massFraction, boostCharges);
   });
 
   if (debugMode) {

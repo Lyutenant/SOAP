@@ -1,4 +1,5 @@
 import { createGame } from "./game";
+import { Hud } from "./hud";
 import { MenuLoadError, showTrackMenu } from "./menu";
 import { installZoomGuards } from "./preventZoom";
 
@@ -84,13 +85,15 @@ if (new URLSearchParams(window.location.search).get("track") === null) {
       console.error(error);
     });
 } else {
-  createGame(canvas, hudElement, {
+  createGame(canvas, {
     // ?countdown=0 starts racing immediately (e2e timing specs).
     skipCountdown:
       new URLSearchParams(window.location.search).get("countdown") === "0",
   })
     .then((game) => {
       loadingScreen.classList.add("hidden");
+      const hud = new Hud(hudElement, game.trackName);
+      game.engine.onEndFrameObservable.add(() => hud.update(game.snapshot()));
       window.__SOAP_DEBUG__ = {
         horizontalSpeed: game.horizontalSpeed,
         position: game.position,
