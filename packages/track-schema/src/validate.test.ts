@@ -284,3 +284,92 @@ describe("surfaces (format 1.1)", () => {
     );
   });
 });
+
+describe("pickups, medals, and theme (format 1.2)", () => {
+  function v12(extra: Record<string, unknown>): TrackManifest {
+    return {
+      ...minimalManifest(),
+      formatVersion: "1.2.0",
+      ...extra,
+    } as TrackManifest;
+  }
+
+  it("accepts pickups, medals, and a scene theme", () => {
+    const manifest = v12({
+      pickups: [
+        { position: [0, 0.15, 5] },
+        { position: [1, 0, 2], kind: "boost" },
+      ],
+      medals: { gold: 10, silver: 12.5, bronze: 16 },
+    });
+    manifest.scene.theme = "kitchen";
+    const result = validateTrackManifest(manifest);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.manifest.pickups).toHaveLength(2);
+      expect(result.manifest.medals?.gold).toBe(10);
+      expect(result.manifest.scene.theme).toBe("kitchen");
+    }
+  });
+
+  it("rejects 1.2 fields declared under an older format version", () => {
+    expectInvalid(
+      {
+        ...v12({ pickups: [{ position: [0, 0, 1] }] }),
+        formatVersion: "1.1.0",
+      },
+      "/pickups",
+    );
+    expectInvalid(
+      {
+        ...v12({ medals: { gold: 1, silver: 2, bronze: 3 } }),
+        formatVersion: "1.0.0",
+      },
+      "/medals",
+    );
+    const themed = { ...minimalManifest(), formatVersion: "1.1.0" };
+    themed.scene.theme = "office";
+    expectInvalid(themed, "/scene/theme");
+  });
+
+  it("rejects unknown pickup kinds and fields", () => {
+    expectInvalid(
+      v12({ pickups: [{ position: [0, 0, 1], kind: "mass" }] }),
+      "/pickups/0/kind",
+    );
+    expectInvalid(
+      v12({ pickups: [{ position: [0, 0, 1], script: "evil.js" }] }),
+      "/pickups/0",
+    );
+    expectInvalid(v12({ pickups: [{ kind: "boost" }] }), "/pickups/0");
+  });
+
+  it("rejects more than 64 pickups", () => {
+    const pickups = Array.from({ length: 65 }, (_, i) => ({
+      position: [0, 0, i],
+    }));
+    expectInvalid(v12({ pickups }), "/pickups");
+  });
+
+  it("rejects medal times out of order or not positive", () => {
+    expectInvalid(
+      v12({ medals: { gold: 12, silver: 10, bronze: 16 } }),
+      "/medals",
+    );
+    expectInvalid(
+      v12({ medals: { gold: 10, silver: 16, bronze: 16 } }),
+      "/medals",
+    );
+    expectInvalid(
+      v12({ medals: { gold: 0, silver: 10, bronze: 16 } }),
+      "/medals/gold",
+    );
+    expectInvalid(v12({ medals: { gold: 10, silver: 12 } }), "/medals");
+  });
+
+  it("rejects an unknown scene theme", () => {
+    const manifest = v12({});
+    (manifest.scene as { theme?: string }).theme = "garage";
+    expectInvalid(manifest, "/scene/theme");
+  });
+});

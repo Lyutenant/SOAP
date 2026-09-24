@@ -1,6 +1,6 @@
 {
   "format": "soaptrack",
-  "formatVersion": "1.1.0",
+  "formatVersion": "1.2.0",
   "metadata": {
     "id": "office-01",
     "name": "Desk Dash",
@@ -11,7 +11,8 @@
     "visualModel": "visual.glb",
     "collisionModel": "collision.glb",
     "units": "meters",
-    "upAxis": "Y"
+    "upAxis": "Y",
+    "theme": "office"
   },
   "startGrid": [{ "position": [0, 1.8, 2.0], "rotation": [0, 0, 0] }],
   "route": {
@@ -132,5 +133,10 @@
       "lateralGripMultiplier": 0.3,
       "steeringMultiplier": 0.9
     }
-  ]
+  ],
+  "pickups": [
+    { "position": [0, 1.5, 28.0], "kind": "boost" },
+    { "position": [-20.5, 1.3, 30.0], "kind": "boost" }
+  ],
+  "medals": { "gold": 36, "silver": 43, "bronze": 55 }
 }

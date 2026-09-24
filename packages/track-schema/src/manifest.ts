@@ -19,11 +19,20 @@ export interface TrackMetadata {
   recommendedLaps?: number;
 }
 
+/**
+ * Visual lighting/room preset (format 1.2). Presentation only; it never
+ * changes gameplay. Without it the game picks a preset from the id prefix.
+ */
+export type TrackTheme =
+  "bathroom" | "office" | "kitchen" | "bathtub" | "studio";
+
 export interface TrackScene {
   visualModel: string;
   collisionModel: string;
   units: "meters";
   upAxis: "Y";
+  /** Defined in format 1.2. */
+  theme?: TrackTheme;
 }
 
 export interface TrackRoute {
@@ -63,6 +72,25 @@ export interface TrackSurface {
   boostMultiplier?: number;
 }
 
+/**
+ * A collectible placed on the track (format 1.2). Driving through it
+ * grants one boost charge. `kind` defaults to "boost", the only kind.
+ */
+export interface TrackPickup {
+  position: Vec3Tuple;
+  kind?: "boost";
+}
+
+/**
+ * Medal target times in seconds (format 1.2); a finish at or under a
+ * time earns that medal. Validated 0 < gold < silver < bronze.
+ */
+export interface TrackMedals {
+  gold: number;
+  silver: number;
+  bronze: number;
+}
+
 export interface TrackManifest {
   format: "soaptrack";
   formatVersion: string;
@@ -74,6 +102,10 @@ export interface TrackManifest {
   respawnPoints: TrackRespawnPoint[];
   /** Defined in format 1.1; requires formatVersion minor >= 1 to declare. */
   surfaces?: TrackSurface[];
+  /** Defined in format 1.2; requires formatVersion minor >= 2 to declare. */
+  pickups?: TrackPickup[];
+  /** Defined in format 1.2; requires formatVersion minor >= 2 to declare. */
+  medals?: TrackMedals;
   /** Reserved; validated structurally but never interpreted. */
   hazards?: unknown[];
   bounds?: unknown;

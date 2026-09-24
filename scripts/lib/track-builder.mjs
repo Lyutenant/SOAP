@@ -8,6 +8,9 @@
  *     rotationDeg?: [x, y, z],   // Euler degrees, YXZ order (TRACK_FORMAT.md)
  *     color: [r, g, b] | { color: [r, g, b], material: string },
  *     visualOnly?: boolean }     // decor: excluded from collision.glb
+ * or a world-space mesh part (scripts/lib/ribbon.mjs, geometry.mjs):
+ *   { name, kind: "mesh", geometry: { positions, normals, uvs, indices },
+ *     color, visualOnly? }
  *
  * `material` names a visual preset (tile, chrome, wood, …) that the game
  * resolves to a procedural PBR look; see TRACK_FORMAT.md "Material
@@ -305,8 +308,12 @@ export async function buildGlb(parts, { withMaterials }) {
       ? { color: part.color, material: undefined }
       : part.color;
     const rotationDeg = part.rotationDeg ?? IDENTITY;
-    const geometry =
-      part.kind === "wedge"
+    // "mesh" parts carry world-space geometry (ribbon.mjs, geometry.mjs):
+    // no node transform, UVs already world-scaled.
+    const isMesh = part.kind === "mesh";
+    const geometry = isMesh
+      ? part.geometry
+      : part.kind === "wedge"
         ? wedgeGeometry(...size, center)
         : part.kind === "cylinder"
           ? cylinderGeometry(...size, center)
@@ -355,8 +362,11 @@ export async function buildGlb(parts, { withMaterials }) {
       primitive.setMaterial(material);
     }
     const mesh = doc.createMesh(name).addPrimitive(primitive);
-    const node = doc.createNode(name).setMesh(mesh).setTranslation(center);
-    if (!isIdentity(rotationDeg)) {
+    const node = doc.createNode(name).setMesh(mesh);
+    if (!isMesh) {
+      node.setTranslation(center);
+    }
+    if (!isMesh && !isIdentity(rotationDeg)) {
       node.setRotation(eulerYXZToQuaternion(rotationDeg));
     }
     scene.addChild(node);

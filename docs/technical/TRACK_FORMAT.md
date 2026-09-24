@@ -59,6 +59,20 @@ Each entry contains:
 
 Declaring `surfaces` requires `formatVersion` 1.1 or later; 1.0 manifests without the section remain valid unchanged.
 
+## Pickups, medals, and theme (format 1.2)
+
+Format 1.2 adds three optional, purely additive fields. Declaring any of them requires `formatVersion` 1.2 or later; 1.0 and 1.1 manifests without them remain valid unchanged.
+
+- `pickups` — at most 64 entries of `{ "position": [x, y, z], "kind": "boost" }`. `kind` is optional and defaults to `"boost"`, currently the only kind: driving through the pickup (within 0.25 m of `position`) grants one boost charge, up to the cap of 3. Place pickups about 0.15 m above the floor, where the soap's center passes. All pickups reset on restart.
+- `medals` — `{ "gold": s, "silver": s, "bronze": s }`, target finish times in seconds; a finish at or under a time earns that medal. Validation requires `0 < gold < silver < bronze`. Shipped tracks derive them from the headless track bot's best time (gold ≈ bot × 1.05, silver × 1.25, bronze × 1.6, rounded to 0.5 s).
+- `scene.theme` — one of `bathroom`, `office`, `kitchen`, `bathtub`, `studio`: the lighting and giant-room preset the game dresses the track with. Presentation only; it never changes gameplay. Without it the game picks a preset from the track id prefix (`bathroom-01` → `bathroom`) and falls back to `studio`.
+
+## Material names
+
+Visual-model glTF material _names_ select procedural material presets (see `apps/game/src/render/materials.ts`): `tile`, `porcelain`, `marble`, `chrome`, `mirror`, `metal`, `wood`, `fabric`, `paper`, `carpet`, `plastic`, `rubber`, `gel`, `liquid`, `glass`, `glow`. Anything after a `#` is ignored (`wood#desk` is `wood`), and an unknown or missing name uses the default preset. The preset is tinted by the material's authored base color.
+
+This is a presentation convention, not part of the schema: it never changes physics (collision models carry no materials), and a track that names no presets still renders from its base colors. Declared surfaces override the look on top (boost surfaces get animated chevrons, slick ones a wet glaze).
+
 ## Conventions
 
 - Positions are `[x, y, z]` in meters, Y-up.

@@ -125,6 +125,32 @@ function gameplayErrors(manifest: TrackManifest): TrackValidationError[] {
     });
   }
 
+  // Pickups, medals, and the scene theme were undefined until format 1.2.
+  const minor = versionMatch === null ? null : Number(versionMatch[2]);
+  for (const [path, present] of [
+    ["/pickups", manifest.pickups !== undefined],
+    ["/medals", manifest.medals !== undefined],
+    ["/scene/theme", manifest.scene.theme !== undefined],
+  ] as const) {
+    if (present && minor !== null && minor < 2) {
+      errors.push({
+        path,
+        message: `${path.slice(1)} requires format version 1.2 or later, got "${manifest.formatVersion}"`,
+      });
+    }
+  }
+
+  const medals = manifest.medals;
+  if (
+    medals !== undefined &&
+    !(medals.gold < medals.silver && medals.silver < medals.bronze)
+  ) {
+    errors.push({
+      path: "/medals",
+      message: `medal times must satisfy gold < silver < bronze, got ${medals.gold} / ${medals.silver} / ${medals.bronze}`,
+    });
+  }
+
   return errors;
 }
 

@@ -295,14 +295,17 @@ surfaceOverlay(
 // ------------------------------------------------- drop and towel finish
 // Counter edge (1.15) → ledge (0.75) → towel pit (0.15): the recoverable
 // crash zone. Walled so the soap cannot escape the pit.
-box("drop-ledge", [W, FLOOR_T, 2.5], [-44.0, 0.7, 12.75], COUNTER);
-box("ledge-wall-west", [WALL_T, WALL_H, 2.7], [-44.75, 0.925, 12.75], TILE);
-box("ledge-wall-east", [WALL_T, WALL_H, 2.7], [-43.25, 0.925, 12.75], TILE);
+// Reaches z 11.0 over the pit's north wall (lowered below it): the old
+// 2.5 m ledge stopped at z 11.5 and left a 0.4 m hole into the void
+// between ledge and wall (track-bot finding, plan 011).
+box("drop-ledge", [W, FLOOR_T, 3.0], [-44.0, 0.7, 12.5], COUNTER);
+box("ledge-wall-west", [WALL_T, WALL_H, 3.2], [-44.75, 0.925, 12.5], TILE);
+box("ledge-wall-east", [WALL_T, WALL_H, 3.2], [-43.25, 0.925, 12.5], TILE);
 box("towel-floor", [2.4, 0.3, 4.6], [-44.0, 0.0, 8.7], TOWEL);
 box("pit-wall-west", [WALL_T, 0.85, 4.8], [-45.25, 0.525, 8.7], TILE);
 box("pit-wall-east", [WALL_T, 0.85, 4.8], [-42.75, 0.525, 8.7], TILE);
 box("pit-wall-south", [2.6, 0.85, WALL_T], [-44.0, 0.525, 6.35], TILE);
-box("pit-wall-north", [2.6, 0.85, WALL_T], [-44.0, 0.525, 11.05], TILE);
+box("pit-wall-north", [2.6, 0.55, WALL_T], [-44.0, 0.325, 11.05], TILE);
 
 // ------------------------------------------------------- decor (visual only)
 const decor = { visualOnly: true };

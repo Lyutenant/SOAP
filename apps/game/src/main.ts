@@ -1,7 +1,16 @@
-import { createGame } from "./game";
-import { Hud } from "./hud";
-import { MenuLoadError, showTrackMenu } from "./menu";
+import "./ui/styles.css";
+import { createGame, type GameEvent } from "./game";
+import { showTrackMenu } from "./menu";
 import { installZoomGuards } from "./preventZoom";
+import { bubbleField } from "./ui/bubbles";
+import { fetchCatalog } from "./ui/catalog";
+import { show } from "./ui/dom";
+import { GameAudio } from "./ui/gameAudio";
+import { menuHref, TRACKS_HASH } from "./ui/nav";
+import { loadAudioPrefs, loadSkin, saveSkin } from "./ui/prefs";
+import { mountRaceUi } from "./ui/raceScreen";
+import { SettingsSheet } from "./ui/settingsSheet";
+import { buildTitleScreen } from "./ui/title";
 
 declare global {
   interface Window {
@@ -17,6 +26,7 @@ declare global {
         surfaces: string[];
         mass: number;
         charges: number;
+        manualRespawns: number;
       };
       wearOut(): void;
       race(): {
@@ -32,68 +42,143 @@ declare global {
 
 installZoomGuards(document);
 
-if (new URLSearchParams(window.location.search).get("touch") === "1") {
+const params = new URLSearchParams(window.location.search);
+if (params.get("touch") === "1") {
   document.body.classList.add("force-touch");
 }
 
 const canvas = document.getElementById("game-canvas");
+const gameRoot = document.getElementById("game-root");
 const loadingScreen = document.getElementById("loading-screen");
+const loadingText = document.getElementById("loading-text");
 const hudElement = document.getElementById("hud");
 const menuElement = document.getElementById("track-menu");
+const titleElement = document.getElementById("title-screen");
 
 if (
   !(canvas instanceof HTMLCanvasElement) ||
+  gameRoot === null ||
   loadingScreen === null ||
+  loadingText === null ||
   hudElement === null ||
-  menuElement === null
+  menuElement === null ||
+  titleElement === null
 ) {
   throw new Error(
-    "index.html is missing the game canvas, loading screen, HUD, or menu",
+    "index.html is missing the game canvas, loading screen, HUD, or menus",
   );
 }
 
-// Back to the track menu: drop only the track parameter so flags like
+const audio = new GameAudio(loadAudioPrefs());
+audio.install(window, document);
+
+// Back to the track list: drop only the track parameter so flags like
 // ?debug=1 survive the round-trip.
-document.getElementById("ctl-menu")?.addEventListener("click", () => {
-  const params = new URLSearchParams(window.location.search);
-  params.delete("track");
-  const query = params.toString();
+const goToTracks = () => {
   window.location.assign(
-    query === ""
-      ? window.location.pathname
-      : `${window.location.pathname}?${query}`,
+    menuHref(window.location.pathname, window.location.search),
   );
+};
+document.getElementById("ctl-menu")?.addEventListener("click", () => {
+  audio.back();
+  goToTracks();
 });
 
-if (new URLSearchParams(window.location.search).get("track") === null) {
-  // No track requested: show the track-select menu instead of the game.
-  document.body.classList.add("menu-open");
-  menuElement.classList.remove("hidden");
-  showTrackMenu(menuElement)
-    .then(() => {
-      loadingScreen.classList.add("hidden");
-    })
-    .catch((error: unknown) => {
-      loadingScreen.classList.add("hidden");
-      const message = document.createElement("p");
-      message.className = "menu-error";
-      message.textContent =
-        error instanceof MenuLoadError
-          ? `Track list failed to load: ${error.message}`
-          : "Soap Racer failed to start. See the console for details.";
-      menuElement.replaceChildren(message);
-      console.error(error);
-    });
+if (params.get("track") === null) {
+  runMenu(titleElement, menuElement, loadingScreen);
 } else {
-  createGame(canvas, {
-    // ?countdown=0 starts racing immediately (e2e timing specs).
-    skipCountdown:
-      new URLSearchParams(window.location.search).get("countdown") === "0",
+  runRace(canvas, gameRoot, hudElement, loadingScreen, loadingText);
+}
+
+/** Title screen and track select (bare URL; `#tracks` picks the list). */
+function runMenu(
+  title: HTMLElement,
+  menu: HTMLElement,
+  loading: HTMLElement,
+): void {
+  document.body.classList.add("menu-open");
+  show(loading, false);
+  audio.music("menu");
+
+  let skin = loadSkin();
+  const settings = new SettingsSheet(document.body, audio, false);
+  const titleScreen = buildTitleScreen(title, skin, {
+    play: () => {
+      audio.tap();
+      window.location.hash = TRACKS_HASH;
+    },
+    settings: () => {
+      audio.tap();
+      settings.open();
+    },
+  });
+  title.prepend(bubbleField(18, 3));
+
+  const catalog = fetchCatalog();
+  // Failures render inside the track list (showTrackMenu).
+  catalog.catch(() => undefined);
+
+  let menuBuilt = false;
+  const route = () => {
+    const onTracks = window.location.hash === TRACKS_HASH;
+    show(title, !onTracks);
+    show(menu, onTracks);
+    if (onTracks && !menuBuilt) {
+      menuBuilt = true;
+      showTrackMenu(menu, {
+        catalog,
+        audio,
+        skin,
+        onSkin: (next) => {
+          skin = next;
+          saveSkin(next);
+          titleScreen.setSkin(next);
+        },
+        onBack: () => {
+          history.pushState(
+            null,
+            "",
+            `${window.location.pathname}${window.location.search}`,
+          );
+          route();
+        },
+        onSettings: () => settings.open(),
+      }).catch((error: unknown) => {
+        console.error(error);
+      });
+    }
+  };
+  window.addEventListener("hashchange", route);
+  window.addEventListener("popstate", route);
+  route();
+}
+
+/** A `?track=<id>` page: boot the game, then mount the race UI. */
+function runRace(
+  gameCanvas: HTMLCanvasElement,
+  root: HTMLElement,
+  hud: HTMLElement,
+  loading: HTMLElement,
+  loadingLabel: HTMLElement,
+): void {
+  // ?countdown=0 starts racing immediately (e2e timing specs).
+  const skipCountdown = params.get("countdown") === "0";
+  let handle: ((event: GameEvent) => void) | null = null;
+  createGame(gameCanvas, {
+    skipCountdown,
+    skin: loadSkin(),
+    onEvent: (event) => handle?.(event),
   })
     .then((game) => {
-      loadingScreen.classList.add("hidden");
-      const hud = new Hud(hudElement, game.trackName);
-      game.engine.onEndFrameObservable.add(() => hud.update(game.snapshot()));
+      handle = mountRaceUi(game, {
+        audio,
+        root,
+        hud,
+        skipCountdown,
+        goToTracks,
+      }).handle;
+      loading.classList.add("leaving");
+      window.setTimeout(() => show(loading, false), 350);
       window.__SOAP_DEBUG__ = {
         horizontalSpeed: game.horizontalSpeed,
         position: game.position,
@@ -105,7 +190,12 @@ if (new URLSearchParams(window.location.search).get("track") === null) {
       window.__SOAP_READY__ = true;
     })
     .catch((error: unknown) => {
-      loadingScreen.textContent =
+      loading.classList.add("error");
+      const back = document.getElementById("loading-back");
+      if (back instanceof HTMLAnchorElement) {
+        back.href = menuHref(window.location.pathname, window.location.search);
+      }
+      loadingLabel.textContent =
         error instanceof Error && error.name === "TrackLoadError"
           ? `Track failed to load: ${error.message}`
           : "Soap Racer failed to start. See the console for details.";

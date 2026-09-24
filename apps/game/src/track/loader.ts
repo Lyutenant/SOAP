@@ -39,6 +39,31 @@ function resolveAssetUrl(baseUrl: string, asset: string): string {
 }
 
 /**
+ * Where a track package's GLBs come from: a URL for the browser, or
+ * already-read bytes (the headless Node harness).
+ */
+export type TrackAssetSource = string | ArrayBufferView;
+
+/** A track package whose manifest has been read but not yet trusted. */
+export interface TrackPackageSource {
+  /** Parsed track.json, still untrusted: it is validated before use. */
+  manifest: unknown;
+  /**
+   * Resolve a package-relative asset path to a URL or its bytes. Only
+   * called with paths that passed validation and isSafeAssetPath; must
+   * still refuse anything that escapes the package.
+   */
+  asset(path: string): TrackAssetSource | Promise<TrackAssetSource>;
+}
+
+/** Bytes carry no file name, so name the glTF binary loader explicitly. */
+function loadContainer(source: TrackAssetSource, scene: Scene) {
+  return typeof source === "string"
+    ? LoadAssetContainerAsync(source, scene)
+    : LoadAssetContainerAsync(source, scene, { pluginExtension: ".glb" });
+}
+
+/**
  * Fetch, validate, and instantiate an unpacked .soaptrack package layout
  * (track.json + GLBs under baseUrl). Fails closed: the scene is only
  * mutated after the manifest fully validates. Visual and collision
@@ -61,8 +86,23 @@ export async function loadTrack(
   } catch {
     throw new TrackLoadError(`${manifestUrl} is not valid JSON`);
   }
+  return instantiateTrack(
+    { manifest: raw, asset: (path) => resolveAssetUrl(baseUrl, path) },
+    scene,
+  );
+}
 
-  const result = validateTrackManifest(raw);
+/**
+ * Validate an already-read package and instantiate it into the scene —
+ * the seam behind loadTrack that the headless harness feeds with bytes.
+ * Same guarantees: fails closed, nothing is executed, the scene is only
+ * mutated after the manifest and both models load.
+ */
+export async function instantiateTrack(
+  source: TrackPackageSource,
+  scene: Scene,
+): Promise<LoadedTrack> {
+  const result = validateTrackManifest(source.manifest);
   if (!result.ok) {
     throw new TrackLoadError(
       `invalid track manifest: ${formatValidationErrors(result.errors)}`,
@@ -88,17 +128,17 @@ export async function loadTrack(
 
   // Load both containers before mutating the scene, so a failing asset
   // cannot leave a partially-instantiated track behind.
-  const visualUrl = resolveAssetUrl(baseUrl, manifest.scene.visualModel);
-  const collisionUrl = resolveAssetUrl(baseUrl, manifest.scene.collisionModel);
+  const visualSource = await source.asset(manifest.scene.visualModel);
+  const collisionSource = await source.asset(manifest.scene.collisionModel);
   let visual;
   try {
-    visual = await LoadAssetContainerAsync(visualUrl, scene);
+    visual = await loadContainer(visualSource, scene);
   } catch (error) {
     throw new TrackLoadError(`failed to load visual model: ${String(error)}`);
   }
   let collision;
   try {
-    collision = await LoadAssetContainerAsync(collisionUrl, scene);
+    collision = await loadContainer(collisionSource, scene);
   } catch (error) {
     visual.dispose();
     throw new TrackLoadError(

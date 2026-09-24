@@ -1,6 +1,6 @@
 {
   "format": "soaptrack",
-  "formatVersion": "1.1.0",
+  "formatVersion": "1.2.0",
   "metadata": {
     "id": "bathroom-01",
     "name": "Sink Run",
@@ -11,9 +11,15 @@
     "visualModel": "visual.glb",
     "collisionModel": "collision.glb",
     "units": "meters",
-    "upAxis": "Y"
+    "upAxis": "Y",
+    "theme": "bathroom"
   },
-  "startGrid": [{ "position": [0, 1.9, 1.5], "rotation": [0, 0, 0] }],
+  "startGrid": [
+    {
+      "position": [0, 1.9, 1.5],
+      "rotation": [0, 0, 0]
+    }
+  ],
   "route": {
     "closedLoop": false,
     "centerline": [
@@ -133,5 +139,20 @@
       "lateralGripMultiplier": 0.5,
       "boostMultiplier": 1.5
     }
-  ]
+  ],
+  "pickups": [
+    {
+      "position": [-26.0, 0.85, 46.85],
+      "kind": "boost"
+    },
+    {
+      "position": [-44.0, 1.35, 30.0],
+      "kind": "boost"
+    }
+  ],
+  "medals": {
+    "gold": 39.5,
+    "silver": 47.5,
+    "bronze": 60.5
+  }
 }

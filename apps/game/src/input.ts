@@ -83,11 +83,25 @@ export class PlayerInput {
   private readonly analog = { steer: 0, brake: 0 };
   private resetQueued = false;
   private restartQueued = false;
+  /**
+   * A boost press queued until the fixed step consumes it. Boosting on
+   * the held level alone misses presses the step never sees: a tap
+   * shorter than one step, or a release and re-press landing between
+   * the same two steps (the step still sees "held" and treats the new
+   * press as the old one).
+   */
+  private boostQueued = false;
   readonly input: SoapInput = { steer: 0, throttle: 0, brake: 0 };
 
   attachKeyboard(target: Window): void {
     target.addEventListener("keydown", (event) => {
       this.pressed.add(event.code);
+      if (
+        !event.repeat &&
+        (event.code === "KeyW" || event.code === "ArrowUp")
+      ) {
+        this.boostQueued = true;
+      }
       if (event.code === "KeyR") {
         this.resetQueued = true;
       }
@@ -124,6 +138,9 @@ export class PlayerInput {
         }
         if (control in this.touch) {
           this.touch[control as keyof TouchState] = active;
+        }
+        if (control === "throttle" && active) {
+          this.boostQueued = true;
         }
       };
       element.addEventListener("pointerdown", (event) => {
@@ -215,6 +232,7 @@ export class PlayerInput {
     this.touch.brake = false;
     this.analog.steer = 0;
     this.analog.brake = 0;
+    this.boostQueued = false;
   }
 
   update(): SoapInput {
@@ -228,6 +246,13 @@ export class PlayerInput {
       this.analog.brake,
       this.input,
     );
+  }
+
+  /** True once per boost press (key or GO button) since the last call. */
+  consumeBoostPress(): boolean {
+    const queued = this.boostQueued;
+    this.boostQueued = false;
+    return queued;
   }
 
   consumeReset(): boolean {

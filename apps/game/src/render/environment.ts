@@ -139,9 +139,10 @@ export const THEMES: Record<string, Theme> = {
   },
 };
 
-export function themeFor(trackId: string): Theme {
+/** The manifest's `scene.theme` (format 1.2) wins; else the id prefix. */
+export function themeFor(trackId: string, declared?: string): Theme {
   const prefix = trackId.split("-")[0] ?? "";
-  return THEMES[prefix] ?? THEMES["studio"]!;
+  return THEMES[declared ?? prefix] ?? THEMES["studio"]!;
 }
 
 Effect.ShadersStore["soapSkyVertexShader"] = `

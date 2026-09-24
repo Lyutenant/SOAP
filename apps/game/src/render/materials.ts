@@ -56,7 +56,7 @@ const PRESETS: Record<string, Preset> = {
 const TEXTURE_METERS: Record<TextureKind, number> = {
   tiles: 2.4,
   marble: 4,
-  wood: 3,
+  wood: 2.4,
   fabric: 0.6,
   paper: 1.5,
   carpet: 1.2,
@@ -306,7 +306,7 @@ function chevronTexture(
   }
   // Planar UVs on floor tops map u = world x, v = world z; the chevrons
   // point toward +v, so rotate the UV frame onto the travel direction.
-  texture.wAng = Math.atan2(dirX, dirZ) + Math.PI;
+  texture.wAng = Math.PI - Math.atan2(dirX, dirZ);
   texture.uScale = 1 / TEXTURE_METERS.chevrons;
   texture.vScale = 1 / TEXTURE_METERS.chevrons;
   return texture;

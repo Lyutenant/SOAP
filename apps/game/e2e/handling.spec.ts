@@ -131,7 +131,7 @@ test("charge economy: holding spends once, exhausts, then no-ops", async ({
   const charges = () =>
     page.evaluate(() => window.__SOAP_DEBUG__!.stepStats().charges);
   expect(await charges()).toBe(2);
-  await expect(page.locator("#hud")).toContainText("Boost×2");
+  await expect(page.locator("#hud-boost")).toHaveAttribute("data-charges", "2");
 
   // Holding the button spends exactly one charge, not one per step.
   await page.keyboard.down("KeyW");
@@ -151,11 +151,11 @@ test("charge economy: holding spends once, exhausts, then no-ops", async ({
     undefined,
     { timeout: 10_000 },
   );
-  await expect(page.locator("#hud")).toContainText("Boost×0");
+  await expect(page.locator("#hud-boost")).toHaveAttribute("data-charges", "0");
   await page.keyboard.press("KeyW");
   await page.waitForTimeout(400);
   expect(await charges()).toBe(0);
-  await expect(page.locator("#hud")).toContainText("Boost×0");
+  await expect(page.locator("#hud-boost")).toHaveAttribute("data-charges", "0");
 });
 
 test("full brake floors the speed; release auto-recovers to cruise", async ({

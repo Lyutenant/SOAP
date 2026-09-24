@@ -70,6 +70,9 @@
         },
         "upAxis": {
           "const": "Y"
+        },
+        "theme": {
+          "enum": ["bathroom", "office", "kitchen", "bathtub", "studio"]
         }
       }
     },
@@ -195,6 +198,43 @@
             "minimum": 0,
             "maximum": 10
           }
+        }
+      }
+    },
+    "pickups": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["position"],
+        "properties": {
+          "position": {
+            "$ref": "#/$defs/vector3"
+          },
+          "kind": {
+            "enum": ["boost"],
+            "default": "boost"
+          }
+        }
+      }
+    },
+    "medals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gold", "silver", "bronze"],
+      "properties": {
+        "gold": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "silver": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bronze": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     },

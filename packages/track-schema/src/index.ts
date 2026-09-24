@@ -14,6 +14,9 @@ export type {
   TrackCheckpoint,
   TrackRespawnPoint,
   TrackSurface,
+  TrackPickup,
+  TrackMedals,
+  TrackTheme,
   Vec3Tuple,
 } from "./manifest";
 export type { TrackValidationError, TrackValidationResult } from "./validate";

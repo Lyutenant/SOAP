@@ -138,23 +138,42 @@ function generate(kind: TextureKind, size: number): Maps {
           const i = y * size + x;
           // Veins: thin dark bands of a warped periodic field.
           const v = Math.sin(((x + y) / size) * Math.PI * 4 + warp[i]! * 9);
-          const vein = Math.pow(1 - Math.abs(v), 60);
-          albedo[i] = 0.84 + cloud[i]! * 0.16 - vein * 0.12;
+          const vein = Math.pow(1 - Math.abs(v), 140);
+          albedo[i] = 0.86 + cloud[i]! * 0.14 - vein * 0.07;
           height[i] = 0.5;
         }
       }
       break;
     }
     case "wood": {
-      const warp = fbm(size, 2, 4, 31);
-      const fine = fbm(size, 32, 2, 32);
+      // Butcher block: 8 planks along u, each with its own tone, fine
+      // grain streaks stretched along the plank, and dark glue seams.
+      const planks = 8;
+      const tone = mulberry32(31);
+      const plankTone = Array.from(
+        { length: planks },
+        () => 0.8 + tone() * 0.2,
+      );
+      // Grain: per-row streak noise, gently warped along the plank so
+      // the streaks run continuously instead of in blocks.
+      const rowRandom = mulberry32(32);
+      const rows = Array.from({ length: size }, () => rowRandom());
+      const smoothRow = (y: number) =>
+        (rows[((y % size) + size) % size]! +
+          rows[(((y + 1) % size) + size) % size]! +
+          rows[(((y - 1) % size) + size) % size]!) /
+        3;
+      const warp = fbm(size, 4, 3, 33);
+      const plankSize = size / planks;
       for (let y = 0; y < size; y++) {
+        const plank = Math.floor(y / plankSize);
+        const inPlank = y - plank * plankSize;
+        const seam = inPlank < 2 || inPlank > plankSize - 2;
         for (let x = 0; x < size; x++) {
           const i = y * size + x;
-          const rings = Math.sin((y / size) * Math.PI * 22 + warp[i]! * 12);
-          const grain = 0.5 + 0.5 * rings;
-          albedo[i] = 0.72 + grain * 0.2 + fine[i]! * 0.08;
-          height[i] = 0.45 + grain * 0.1 + fine[i]! * 0.1;
+          const streak = smoothRow(y + Math.round(warp[i]! * 24));
+          albedo[i] = seam ? 0.55 : plankTone[plank]! * (0.84 + streak * 0.16);
+          height[i] = seam ? 0.3 : 0.5 + streak * 0.06;
         }
       }
       break;
@@ -318,7 +337,7 @@ function toTexture(
 const NORMAL_STRENGTH: Record<TextureKind, number> = {
   tiles: 2.2,
   marble: 0,
-  wood: 1.2,
+  wood: 0.9,
   fabric: 3,
   paper: 0.8,
   carpet: 2.5,

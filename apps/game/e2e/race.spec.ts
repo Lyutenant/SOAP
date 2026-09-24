@@ -20,6 +20,11 @@ test("a full run crosses both checkpoints, records a time, and persists the best
   expect(race.elapsed).toBeGreaterThan(1);
   expect(race.best).not.toBeNull();
 
+  // The results card follows the finish.
+  await expect(page.locator("#results")).toBeVisible();
+  await expect(page.locator("#results")).toContainText("Finish!");
+  await expect(page.locator("#results")).toContainText("NEW BEST");
+
   // Enter restarts the run: progress clears, position returns to the
   // start (the relaunch moves it again right away, so wait for the
   // teleport instead of asserting a settled position), and the
@@ -33,6 +38,7 @@ test("a full run crosses both checkpoints, records a time, and persists the best
     undefined,
     { timeout: 5_000 },
   );
+  await expect(page.locator("#results")).toBeHidden();
   const restarted = await page.evaluate(() => window.__SOAP_DEBUG__!.race());
   expect(restarted.passed).toBe(0);
   expect(restarted.best).toBe(race.best);

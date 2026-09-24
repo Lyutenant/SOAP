@@ -30,6 +30,19 @@ export const CAMERA = {
   fovPerOverspeed: 0.05,
   fovMaxKick: 0.18,
   cruiseSpeed: 4,
+  /**
+   * Landscape windows (desktop): the portrait tuning shows a very wide
+   * horizontal angle there and the soap reads tiny, so wide frames
+   * narrow the vertical fov and pull the camera in a little.
+   */
+  landscapeFov: 0.72,
+  landscapeRadius: 1.35,
+  /**
+   * Portrait frames lift the soap toward the middle of the screen: the
+   * bottom ~27% belongs to the thumb pad and boost button, and a soap
+   * framed there hides behind them. View-space meters at the target.
+   */
+  portraitScreenLift: 0.3,
 };
 
 /**
@@ -106,7 +119,21 @@ export class ChaseCamera {
       Math.max(0, speed - CAMERA.cruiseSpeed) * CAMERA.fovPerOverspeed,
     );
     this.fovKick += (kickTarget - this.fovKick) * Math.min(1, dt * 4);
-    this.camera.fov = CAMERA.fov + this.fovKick;
+    const landscape = Math.min(
+      1,
+      Math.max(
+        0,
+        (this.camera.getEngine().getAspectRatio(this.camera) - 1) / 0.6,
+      ),
+    );
+    this.camera.fov =
+      CAMERA.fov +
+      (CAMERA.landscapeFov - CAMERA.fov) * landscape +
+      this.fovKick;
+    this.camera.radius =
+      CAMERA.radius + (CAMERA.landscapeRadius - CAMERA.radius) * landscape;
+    this.camera.targetScreenOffset.y =
+      CAMERA.portraitScreenLift * (1 - landscape);
 
     // Shake: decaying, smooth pseudo-noise on the target.
     if (this.shake > 0.001) {

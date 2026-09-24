@@ -28,6 +28,13 @@ Responsibilities:
 - persistence;
 - loading screens.
 
+The fixed-step race logic (countdown gate, respawn and fail states,
+pickups, boost charges, surface tracking, soap forces, checkpoints,
+finish) lives in `RaceSim` (`apps/game/src/sim/raceSim.ts`), which
+needs only a Scene with Havok and the loaded track — no DOM or
+rendering. `game.ts` composes it with rendering, camera, input and
+events; the headless track bot runs it alone.
+
 ### Rendering
 
 Responsibilities:

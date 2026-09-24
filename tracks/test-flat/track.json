@@ -1,6 +1,6 @@
 {
   "format": "soaptrack",
-  "formatVersion": "1.0.0",
+  "formatVersion": "1.2.0",
   "metadata": {
     "id": "test-flat",
     "name": "Test Flat",
@@ -11,7 +11,8 @@
     "visualModel": "visual.glb",
     "collisionModel": "collision.glb",
     "units": "meters",
-    "upAxis": "Y"
+    "upAxis": "Y",
+    "theme": "studio"
   },
   "startGrid": [{ "position": [0, 0.05, 0], "rotation": [0, 0, 0] }],
   "route": {
@@ -45,5 +46,7 @@
       "position": [0, 0.05, 10],
       "rotation": [0, 0, 0]
     }
-  ]
+  ],
+  "pickups": [{ "position": [0, 0.15, 5], "kind": "boost" }],
+  "medals": { "gold": 2, "silver": 2.5, "bronze": 3 }
 }

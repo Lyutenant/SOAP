@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SoapInput } from "@soap/physics";
 import {
   BRAKE_DEAD_ZONE,
+  PlayerInput,
   STEER_DEAD_ZONE,
   resolvePadPosition,
   resolveSoapInput,
@@ -113,5 +114,44 @@ describe("resolvePadPosition", () => {
     // Farther out is always stronger.
     expect(resolvePadPosition(0.9, 0.8).steer).toBeGreaterThan(mid.steer);
     expect(resolvePadPosition(0.9, 0.8).brake).toBeGreaterThan(mid.brake);
+  });
+});
+
+describe("PlayerInput boost taps", () => {
+  const key = (type: string, code: string) =>
+    Object.assign(new Event(type), { code, repeat: false });
+
+  it("a tap between two steps is still one boost press", () => {
+    const target = new EventTarget();
+    const input = new PlayerInput();
+    input.attachKeyboard(target as unknown as Window);
+    target.dispatchEvent(key("keydown", "KeyW"));
+    target.dispatchEvent(key("keyup", "KeyW"));
+    expect(input.update().throttle).toBe(0);
+    expect(input.consumeBoostPress()).toBe(true);
+    expect(input.consumeBoostPress()).toBe(false);
+  });
+
+  it("release and re-press between two steps is a new press", () => {
+    const target = new EventTarget();
+    const input = new PlayerInput();
+    input.attachKeyboard(target as unknown as Window);
+    target.dispatchEvent(key("keydown", "KeyW"));
+    input.update();
+    expect(input.consumeBoostPress()).toBe(true);
+    target.dispatchEvent(key("keyup", "KeyW"));
+    target.dispatchEvent(key("keydown", "KeyW"));
+    expect(input.update().throttle).toBe(1);
+    expect(input.consumeBoostPress()).toBe(true);
+  });
+
+  it("clear() drops a pending tap", () => {
+    const target = new EventTarget();
+    const input = new PlayerInput();
+    input.attachKeyboard(target as unknown as Window);
+    target.dispatchEvent(key("keydown", "ArrowUp"));
+    target.dispatchEvent(key("keyup", "ArrowUp"));
+    input.clear();
+    expect(input.consumeBoostPress()).toBe(false);
   });
 });

@@ -19,6 +19,8 @@
     "generate:test-track": "node scripts/generate-test-track.mjs",
     "generate:bathroom-track": "node scripts/generate-bathroom-track.mjs",
     "generate:office-track": "node scripts/generate-office-track.mjs",
+    "generate:kitchen-track": "node scripts/generate-kitchen-track.mjs",
+    "generate:bathtub-track": "node scripts/generate-bathtub-track.mjs",
     "deliver": "pnpm build && node scripts/make-deliverable.mjs"
   },
   "devDependencies": {

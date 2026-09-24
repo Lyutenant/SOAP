@@ -16,6 +16,12 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: "http://localhost:4173",
+    // Hardware WebGL (Metal via ANGLE) instead of SwiftShader: plan-011
+    // visuals (shadows, PBR, post FX) made software frames slow enough
+    // to starve page timers and skew wall-clock specs.
+    launchOptions: {
+      args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
+    },
   },
   webServer: {
     command: "pnpm exec vite --port 4173 --strictPort --host 127.0.0.1",

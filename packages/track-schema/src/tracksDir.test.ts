@@ -101,6 +101,42 @@ describe("tracks directory", () => {
     expect(report!.message).toContain("does not match directory name");
   });
 
+  it("rejects out-of-order medal times", async () => {
+    const fixtureRoot = join(
+      repoRoot,
+      "packages",
+      "track-schema",
+      "src",
+      "__fixtures__",
+      "broken-tracks",
+    );
+    const reports = await validateTracksDirectory(fixtureRoot);
+    const report = reports.find((r) => r.trackDir.endsWith("bad-medals"));
+    expect(report).toBeDefined();
+    expect(report!.ok).toBe(false);
+    expect(report!.message).toContain("gold < silver < bronze");
+  });
+
+  it("rejects pickups declared before format 1.2", async () => {
+    const fixtureRoot = join(
+      repoRoot,
+      "packages",
+      "track-schema",
+      "src",
+      "__fixtures__",
+      "broken-tracks",
+    );
+    const reports = await validateTracksDirectory(fixtureRoot);
+    const report = reports.find((r) =>
+      r.trackDir.endsWith("pickups-before-1-2"),
+    );
+    expect(report).toBeDefined();
+    expect(report!.ok).toBe(false);
+    expect(report!.message).toContain(
+      "/pickups: pickups requires format version 1.2",
+    );
+  });
+
   it("index.json must match track directories in both directions", async () => {
     const fixtureRoot = join(
       repoRoot,

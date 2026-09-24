@@ -8,13 +8,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import HavokPhysics from "@babylonjs/havok";
-import {
-  ConsumableSoapController,
-  DEFAULT_CONSUMABLE_SOAP_CONFIG,
-  GRAVITY,
-  PHYSICS_STEP_SECONDS,
-  isStalledStep,
-} from "@soap/physics";
+import { GRAVITY, PHYSICS_STEP_SECONDS } from "@soap/physics";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 // GPU-dependent, tree-shaken side effects: on GPUs with float-render
 // support, PBR expands its embedded BRDF texture through an rgbdDecode
@@ -26,11 +20,16 @@ import { DebugVectors } from "./debug";
 import { DebugOverlay } from "./debugOverlay";
 import { TRACK_FILTER_GROUP } from "./collisionGroups";
 import { PlayerInput } from "./input";
-import { SoapRig } from "./soap";
+import {
+  COUNTDOWN_STEP,
+  IMPACT_DV,
+  RaceSim,
+  SOAP_SIZE,
+  type RacePhase,
+} from "./sim/raceSim";
 import { loadTrack } from "./track/loader";
-import { manifestRotationToQuaternion, RaceState } from "./track/race";
+import { manifestRotationToQuaternion } from "./track/race";
 import { loadBestTime, recordTime } from "./track/storage";
-import { SurfaceTracker } from "./track/surfaces";
 import { ChaseCamera } from "./render/chaseCamera";
 import { DriveEffects } from "./render/effects";
 import { createEnvironment, themeFor } from "./render/environment";
@@ -42,43 +41,7 @@ import { SoapVisual, type SoapSkin } from "./render/soapVisual";
 import { createRoom } from "./render/room";
 import { createSpriteTexture, TextureLibrary } from "./render/textures";
 
-/** Placeholder soap dimensions in meters. See docs/game-design/TRACKS_AND_ENVIRONMENTS.md. */
-const SOAP_SIZE = { width: 0.05, height: 0.025, depth: 0.08 };
-
-/** Fraction of the bar restored by a zero-mass respawn. */
-const RESPAWN_MASS = 0.35;
-const PICKUP_RADIUS = 0.25;
-/** Boost-charge economy: pickups grant charges, the GO button spends one. */
-const START_CHARGES = 2;
-const MAX_CHARGES = 3;
-const BOOST_DELTA_V = 2.5;
-/** Steps of consecutive stall (isStalledStep) before the fail respawn. */
-const STALL_STEPS = 60;
-/**
- * Horizontal velocity change in one step (m/s) beyond what the
- * controller can cause that counts as a collision knock (feedback only:
- * shake, squash, sound — never gameplay).
- */
-const IMPACT_DV = 0.35;
-/** Seconds per countdown number (3, 2, 1) before GO. */
-const COUNTDOWN_STEP = 0.75;
-/** Dev-only pickups, hardcoded per track — real pickup entities are
- * track-format 1.2 work (plan 011), so these stay out of the format. */
-const DEV_PICKUPS: Record<string, [number, number, number][]> = {
-  // Early enough that the pickup → boost e2e choreography fits on the
-  // 12 m strip before the soap coasts off the end.
-  "test-flat": [[0, 0.15, 5]],
-  "bathroom-01": [
-    [-26.0, 0.85, 46.85],
-    [-44.0, 1.35, 30.0],
-  ],
-  "office-01": [
-    [0, 1.5, 28.0],
-    [-20.5, 1.3, 30.0],
-  ],
-};
-
-export type RacePhase = "countdown" | "racing" | "finished";
+export type { RacePhase };
 
 /** Presentation events, emitted from the render loop (never the fixed step). */
 export type GameEvent =
@@ -137,6 +100,8 @@ export interface GameHandles {
     surfaces: string[];
     mass: number;
     charges: number;
+    /** Manual (R / respawn button) respawns so far. */
+    manualRespawns: number;
   };
   /** e2e-only: wear the bar to zero so the zero-mass respawn can be tested. */
   wearOut(): void;
@@ -210,7 +175,7 @@ export async function createGame(
 
   const track = await loadTrack(trackBaseUrl(), scene);
   const trackId = track.manifest.metadata.id;
-  const theme = themeFor(trackId);
+  const theme = themeFor(trackId, track.manifest.scene.theme);
   const environment = createEnvironment(scene, theme, quality);
   const textures = new TextureLibrary(scene, quality.textureSize);
   const dressing = dressTrack(
@@ -227,7 +192,19 @@ export async function createGame(
     }
   }
 
-  const race = new RaceState(track.manifest);
+  let bestTime = loadBestTime(trackId);
+  let previousBest: number | null = bestTime;
+  const input = new PlayerInput();
+  const sim = new RaceSim(scene, physicsPlugin, track, input, {
+    skipCountdown: options.skipCountdown,
+    // Recorded from the fixed step so race().best is current the moment
+    // race().finished turns true.
+    onFinish(seconds) {
+      previousBest = bestTime;
+      bestTime = recordTime(trackId, seconds);
+    },
+  });
+  const { race, rig, consumable, soap, surfaces, pending } = sim;
   const bounds = {
     min: new Vector3(Infinity, Infinity, Infinity),
     max: new Vector3(-Infinity, -Infinity, -Infinity),
@@ -256,53 +233,16 @@ export async function createGame(
     ),
     [...room, ...track.visualMeshes],
   );
-  let bestTime = loadBestTime(trackId);
-  let finishRecorded = false;
-
   // The physics body's mesh stays an invisible box; the soap you see is
   // SoapVisual, parented to it.
-  const soap = MeshBuilder.CreateBox("soap-placeholder", SOAP_SIZE, scene);
-  soap.isVisible = false;
   const visual = new SoapVisual(scene, soap, SOAP_SIZE, options.skin ?? "mint");
   environment.addShadowCaster(visual.mesh);
 
-  const consumable = new ConsumableSoapController(
-    DEFAULT_CONSUMABLE_SOAP_CONFIG,
-  );
-  const rig = new SoapRig(
-    scene,
-    soap,
-    consumable,
-    consumable.config.mass,
-    SOAP_SIZE,
-  );
-  let boostCharges = START_CHARGES;
-  let boostHeld = false;
-  let stallSteps = 0;
-  const stallVelocity = new Vector3();
-  const launch = () => {
-    rig.queueLaunch(consumable.config.launchSpeed);
-    stallSteps = 0;
-  };
-  let phase: RacePhase =
-    options.skipCountdown === true ? "racing" : "countdown";
-  let countdownLeft = options.skipCountdown === true ? 0 : COUNTDOWN_STEP * 3;
-  const spawn = race.respawnTarget();
-  rig.teleport(spawn.position, spawn.rotation);
-  if (phase === "racing") {
-    launch();
-  }
-
   const pickupMaterials = PickupVisual.materials(scene);
-  const pickups = (DEV_PICKUPS[trackId] ?? []).map((position, i) => {
-    const pickup = new PickupVisual(
-      scene,
-      pickupMaterials,
-      new Vector3(...position),
-      i,
-    );
-    return { visual: pickup, collected: false };
-  });
+  const pickups = sim.pickups.map((state, i) => ({
+    state,
+    visual: new PickupVisual(scene, pickupMaterials, state.position, i),
+  }));
 
   const finishCheckpoint = track.manifest.checkpoints.at(-1);
   if (finishCheckpoint !== undefined) {
@@ -336,18 +276,11 @@ export async function createGame(
   blobShadow.rotationQuaternion = Quaternion.Identity();
   blobShadow.isPickable = false;
 
-  const surfaces = new SurfaceTracker(physicsPlugin, track.surfaceBodies);
-  // Preallocated with every declared surface id so the per-step update
-  // below only writes existing keys (no allocations in the fixed step).
-  let statMaxSpeed = 0;
-  const statSurfaces = new Map<string, boolean>();
   const surfaceLooks = new Map<string, GameSnapshot["surface"]>();
   for (const surface of track.surfaceBodies.values()) {
-    statSurfaces.set(surface.id, false);
     surfaceLooks.set(surface.id, surfaceLook(surface) ?? "neutral");
   }
 
-  const input = new PlayerInput();
   input.attachKeyboard(window);
   input.attachTouchControls(document);
   const analogPad = document.getElementById("analog-pad");
@@ -356,146 +289,7 @@ export async function createGame(
     input.attachAnalogPad(analogPad, padDot ?? undefined);
   }
 
-  // Step → render hand-off: the fixed step only sets counters/flags
-  // (allocation-free); the render loop turns them into events.
-  const pending = {
-    pickups: 0,
-    boosts: 0,
-    checkpoints: 0,
-    respawn: null as null | "manual" | "fall" | "stall" | "worn",
-    restart: false,
-    finish: false,
-    impact: 0,
-  };
-  let previousBest: number | null = bestTime;
-  const lastVelocity = new Vector3();
-  let grounded = true;
   const checkpointSplits: number[] = [];
-
-  const resetRun = () => {
-    race.restart();
-    finishRecorded = false;
-    const start = race.respawnTarget();
-    rig.teleport(start.position, start.rotation);
-    consumable.resetMass();
-    boostCharges = START_CHARGES;
-    for (const pickup of pickups) {
-      pickup.collected = false;
-      pickup.visual.reset();
-    }
-    checkpointSplits.length = 0;
-    if (options.skipCountdown === true) {
-      phase = "racing";
-      launch();
-    } else {
-      phase = "countdown";
-      countdownLeft = COUNTDOWN_STEP * 3;
-    }
-    pending.restart = true;
-  };
-
-  // Fires once per fixed lockstep, never per render frame.
-  scene.onBeforeStepObservable.add(() => {
-    const frameInput = input.update();
-    if (input.consumeRestart()) {
-      resetRun();
-      return;
-    }
-    if (phase === "countdown") {
-      // Resting on the start grid: no controller forces until GO.
-      input.consumeReset();
-      return;
-    }
-    if (input.consumeReset() || soap.position.y < race.failHeight) {
-      pending.respawn = soap.position.y < race.failHeight ? "fall" : "manual";
-      const target = race.respawnTarget();
-      rig.teleport(target.position, target.rotation);
-      boostCharges = Math.max(boostCharges, START_CHARGES);
-      launch();
-    } else if (consumable.massFraction === 0 || stallSteps >= STALL_STEPS) {
-      // Fail states: the bar wore away, or the soap stopped — with no
-      // self-propulsion, sustained near-stop is death (SOAP_HANDLING.md).
-      // Respawn keeps a partial bar, refills starting charges, and
-      // relaunches.
-      pending.respawn = consumable.massFraction === 0 ? "worn" : "stall";
-      const target = race.respawnTarget();
-      rig.teleport(target.position, target.rotation);
-      if (consumable.massFraction === 0) {
-        consumable.resetMass(RESPAWN_MASS);
-      }
-      boostCharges = Math.max(boostCharges, START_CHARGES);
-      launch();
-    }
-    // Stall-death policy lives in isStalledStep (unit-tested): a
-    // falling soap is not stalled. Auto-cruise means a sustained stop
-    // is always a wall pin, so death is unconditional.
-    rig.body.getLinearVelocityToRef(stallVelocity);
-    stallSteps = isStalledStep(
-      consumable.config,
-      rig.horizontalSpeed(),
-      stallVelocity.y,
-    )
-      ? stallSteps + 1
-      : 0;
-    // Collision knock: a horizontal velocity jump no controller force
-    // could produce in one step.
-    const dvx = stallVelocity.x - lastVelocity.x;
-    const dvz = stallVelocity.z - lastVelocity.z;
-    const knock = Math.sqrt(dvx * dvx + dvz * dvz);
-    if (knock > IMPACT_DV && !rig.launchPending) {
-      pending.impact = Math.max(pending.impact, knock);
-    }
-    for (const pickup of pickups) {
-      if (!pickup.collected) {
-        const at = pickup.visual.position;
-        const dx = soap.position.x - at.x;
-        const dy = soap.position.y - at.y;
-        const dz = soap.position.z - at.z;
-        const r = PICKUP_RADIUS;
-        if (dx * dx + dy * dy + dz * dz < r * r) {
-          pickup.collected = true;
-          boostCharges = Math.min(boostCharges + 1, MAX_CHARGES);
-          pending.pickups += 1;
-        }
-      }
-    }
-    // The throttle input is the boost button: one charge per press.
-    // While a launch is pending its setLinearVelocity would wipe the
-    // impulse, so the press is ignored and the charge kept.
-    if (
-      frameInput.throttle > 0 &&
-      !boostHeld &&
-      boostCharges > 0 &&
-      !rig.launchPending
-    ) {
-      boostCharges -= 1;
-      rig.boostImpulse(BOOST_DELTA_V, consumable.config.mass);
-      pending.boosts += 1;
-    }
-    boostHeld = frameInput.throttle > 0;
-    surfaces.update(soap.position);
-    grounded = surfaces.grounded;
-    rig.applyStep(frameInput, surfaces.modifier);
-    statMaxSpeed = Math.max(statMaxSpeed, rig.horizontalSpeed());
-    const statSurface = surfaces.surfaceId();
-    if (statSurface !== null) {
-      statSurfaces.set(statSurface, true);
-    }
-    // There is no self-throttle; the run begins at the launch itself.
-    const passedBefore = race.passedCount;
-    race.update(soap.position, true, PHYSICS_STEP_SECONDS);
-    if (race.passedCount > passedBefore) {
-      pending.checkpoints += race.passedCount - passedBefore;
-    }
-    if (race.finished && race.finishSeconds !== null && !finishRecorded) {
-      finishRecorded = true;
-      previousBest = bestTime;
-      bestTime = recordTime(trackId, race.finishSeconds);
-      phase = "finished";
-      pending.finish = true;
-    }
-    rig.body.getLinearVelocityToRef(lastVelocity);
-  });
 
   const debugMode =
     new URLSearchParams(window.location.search).get("debug") === "1";
@@ -523,13 +317,13 @@ export async function createGame(
   let lastForwardSpeed = 0;
   const burstPoint = new Vector3();
   const snapshot: GameSnapshot = {
-    phase,
+    phase: sim.phase,
     elapsed: 0,
     passed: 0,
     total: race.totalCount,
     best: bestTime,
     massFraction: 1,
-    charges: boostCharges,
+    charges: sim.charges,
     speed: 0,
     brake: 0,
     steer: 0,
@@ -557,23 +351,25 @@ export async function createGame(
     }
 
     // Countdown runs on render time; GO launches the soap.
-    if (phase === "countdown") {
-      countdownLeft -= dt;
-      const shown = Math.ceil(countdownLeft / COUNTDOWN_STEP);
+    if (sim.phase === "countdown") {
+      const go = sim.advanceCountdown(dt);
+      const shown = Math.ceil(sim.countdownLeft / COUNTDOWN_STEP);
       if (shown !== countdownShown && shown > 0) {
         countdownShown = shown;
         emit({ type: "countdown", value: shown });
       }
-      if (countdownLeft <= 0) {
-        phase = "racing";
+      if (go) {
         countdownShown = 0;
-        launch();
         emit({ type: "go" });
       }
     }
 
     if (pending.restart) {
       pending.restart = false;
+      checkpointSplits.length = 0;
+      for (const pickup of pickups) {
+        pickup.visual.reset();
+      }
       soap.getDirectionToRef(Axis.Z, heading);
       chase.snap(soap.position, heading);
       emit({ type: "restart" });
@@ -597,13 +393,13 @@ export async function createGame(
     while (pending.pickups > 0) {
       pending.pickups -= 1;
       for (const pickup of pickups) {
-        if (pickup.collected && pickup.visual.root.isEnabled()) {
+        if (pickup.state.collected && pickup.visual.root.isEnabled()) {
           pickup.visual.collect(sceneSeconds);
           effects.burst(pickup.visual.position, "sparkle", 30);
           effects.burst(pickup.visual.position, "bubbles", 12);
         }
       }
-      emit({ type: "pickup", charges: boostCharges });
+      emit({ type: "pickup", charges: sim.charges });
     }
     while (pending.boosts > 0) {
       pending.boosts -= 1;
@@ -611,7 +407,7 @@ export async function createGame(
       visual.punch(-1.2);
       chase.kick(0.35);
       effects.burst(soap.position, "sparkle", 20);
-      emit({ type: "boost", charges: boostCharges });
+      emit({ type: "boost", charges: sim.charges });
     }
     if (pending.respawn !== null) {
       const reason = pending.respawn;
@@ -685,30 +481,32 @@ export async function createGame(
     const frameInput = input.input;
     const surfaceId = surfaces.surfaceId();
     fxState.forward.set(heading.x, 0, heading.z).normalize();
-    fxState.speed = phase === "countdown" ? 0 : speed;
+    fxState.speed = sim.phase === "countdown" ? 0 : speed;
     fxState.brake = Math.min(
       1,
       Math.abs(frameInput.steer) * 0.7 + frameInput.brake,
     );
-    fxState.grounded = grounded;
+    fxState.grounded = sim.grounded;
     fxState.wet = surfaceId !== null && surfaceLooks.get(surfaceId) === "wet";
     fxState.boosting = boostGlow > 0.3;
     effects.update(fxState, camera.target);
 
-    snapshot.phase = phase;
+    snapshot.phase = sim.phase;
     snapshot.elapsed = race.elapsedSeconds;
     snapshot.passed = race.passedCount;
     snapshot.best = bestTime;
     snapshot.massFraction = consumable.massFraction;
-    snapshot.charges = boostCharges;
+    snapshot.charges = sim.charges;
     snapshot.speed = speed;
     snapshot.brake = fxState.brake;
     snapshot.steer = frameInput.steer;
-    snapshot.grounded = grounded;
+    snapshot.grounded = sim.grounded;
     snapshot.surface =
       surfaceId === null ? null : (surfaceLooks.get(surfaceId) ?? "neutral");
     snapshot.countdown =
-      phase === "countdown" ? Math.ceil(countdownLeft / COUNTDOWN_STEP) : 0;
+      sim.phase === "countdown"
+        ? Math.ceil(sim.countdownLeft / COUNTDOWN_STEP)
+        : 0;
 
     debugVectors?.update(soap.absolutePosition, velocity, heading);
   });
@@ -782,12 +580,13 @@ export async function createGame(
     position: () => [soap.position.x, soap.position.y, soap.position.z],
     surface: () => surfaces.surfaceId(),
     stepStats: () => ({
-      maxSpeed: statMaxSpeed,
-      surfaces: [...statSurfaces.entries()]
+      maxSpeed: sim.stats.maxSpeed,
+      surfaces: [...sim.stats.surfaces.entries()]
         .filter(([, seen]) => seen)
         .map(([id]) => id),
       mass: consumable.massFraction,
-      charges: boostCharges,
+      charges: sim.charges,
+      manualRespawns: sim.respawns.manual,
     }),
     wearOut: () => consumable.resetMass(0),
     race: () => ({
@@ -811,7 +610,7 @@ export async function createGame(
       }
     },
     restart() {
-      resetRun();
+      sim.restart();
     },
     setSkin(skin) {
       visual.setSkin(skin);

@@ -171,10 +171,12 @@ export class DriveEffects {
       .copyFrom(state.forward)
       .scaleInPlace(-0.045)
       .addInPlace(state.position);
-    this.tail.y -= 0.008;
+    // At the bar's mid-height: billboards centred lower get cut in half
+    // by the floor they sit on.
+    this.tail.y += 0.006;
     (this.foam.emitter as Vector3).copyFrom(this.tail);
     (this.suds.emitter as Vector3).copyFrom(this.tail);
-    (this.suds.emitter as Vector3).y -= 0.004;
+
     (this.spray.emitter as Vector3).copyFrom(this.tail);
     const moving = state.grounded ? Math.min(state.speed / 4, 1.5) : 0;
     this.foam.emitRate = (moving * 35 + state.brake * moving * 120) * q;
