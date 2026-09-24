@@ -80,6 +80,8 @@ export interface GameOptions {
    * never records best times.
    */
   attract?: boolean;
+  /** Track to load instead of the page's `?track=` (title background). */
+  trackId?: string;
   skin?: SoapSkin;
   onEvent?(event: GameEvent): void;
 }
@@ -144,9 +146,11 @@ export interface GameHandles {
  * relative to the page so the game works from any mount path: served at
  * /soap/, the test track is /soap/test-flat.
  */
-function trackBaseUrl(): string {
+function trackBaseUrl(trackId?: string): string {
   const requested =
-    new URLSearchParams(window.location.search).get("track") ?? "test-flat";
+    trackId ??
+    new URLSearchParams(window.location.search).get("track") ??
+    "test-flat";
   if (!/^[a-z0-9][a-z0-9-]*$/.test(requested)) {
     throw new Error(`invalid track id "${requested}"`);
   }
@@ -190,7 +194,7 @@ export async function createGame(
   const physicsPlugin = new HavokPlugin(true, havok);
   scene.enablePhysics(new Vector3(...GRAVITY), physicsPlugin);
 
-  const track = await loadTrack(trackBaseUrl(), scene);
+  const track = await loadTrack(trackBaseUrl(options.trackId), scene);
   const trackId = track.manifest.metadata.id;
   const theme = themeFor(trackId, track.manifest.scene.theme);
   const environment = createEnvironment(scene, theme, quality);
@@ -346,6 +350,7 @@ export async function createGame(
   });
   soap.getDirectionToRef(Axis.Z, heading);
   chase.snap(soap.position, heading);
+  chase.cinematic = options.attract === true;
   const camera = chase.camera;
   const postFx = createPostFx(scene, camera, theme, quality);
   const effects = new DriveEffects(scene, quality);

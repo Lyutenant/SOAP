@@ -41,6 +41,9 @@ declare global {
   }
 }
 
+/** Tracks the title background may feature (one at random per visit). */
+const TITLE_TRACKS = ["kitchen-01", "bathtub-01", "bathroom-01"];
+
 installZoomGuards(document);
 
 const params = new URLSearchParams(window.location.search);
@@ -86,9 +89,31 @@ document.getElementById("ctl-menu")?.addEventListener("click", () => {
 });
 
 if (params.get("track") === null) {
-  runMenu(titleElement, menuElement, loadingScreen);
+  const background =
+    params.get("bg") === "0" ? null : startTitleBackground(canvas);
+  runMenu(titleElement, menuElement, loadingScreen, background);
 } else {
   runRace(canvas, gameRoot, hudElement, loadingScreen, loadingText);
+}
+
+/**
+ * Live title background: the track bot races a featured track in
+ * attract mode behind the (then translucent) title. Pure decoration —
+ * a failure just leaves the static title. `?bg=0` turns it off.
+ */
+function startTitleBackground(
+  gameCanvas: HTMLCanvasElement,
+): Promise<{ setPaused(paused: boolean): void }> {
+  const trackId =
+    TITLE_TRACKS[Math.floor(Math.random() * TITLE_TRACKS.length)]!;
+  return createGame(gameCanvas, {
+    attract: true,
+    trackId,
+    skin: loadSkin(),
+  }).then((game) => {
+    document.body.classList.add("title-live");
+    return game;
+  });
 }
 
 /** Title screen and track select (bare URL; `#tracks` picks the list). */
@@ -96,6 +121,7 @@ function runMenu(
   title: HTMLElement,
   menu: HTMLElement,
   loading: HTMLElement,
+  background: Promise<{ setPaused(paused: boolean): void }> | null,
 ): void {
   document.body.classList.add("menu-open");
   show(loading, false);
@@ -124,6 +150,10 @@ function runMenu(
     const onTracks = window.location.hash === TRACKS_HASH;
     show(title, !onTracks);
     show(menu, onTracks);
+    // The live background only runs behind the title; the opaque track
+    // list pauses it (no hidden rendering on a phone).
+    document.body.classList.toggle("title-live-paused", onTracks);
+    background?.then((game) => game.setPaused(onTracks)).catch(() => undefined);
     if (onTracks && !menuBuilt) {
       menuBuilt = true;
       showTrackMenu(menu, {

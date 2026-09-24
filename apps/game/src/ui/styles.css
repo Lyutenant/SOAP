@@ -2349,3 +2349,45 @@ kbd {
     transform: translate(-50%, 0);
   }
 }
+
+/* ------------------------------------------------ live title background
+ * The track bot races a featured track (attract mode) behind the title
+ * (main.ts startTitleBackground). Only the canvas shows; the title's
+ * backdrop turns into a legibility gradient over the live scene. */
+body.title-live #game-root {
+  display: block !important;
+}
+body.title-live #game-root > :not(#game-canvas) {
+  display: none !important;
+}
+body.title-live #game-canvas {
+  animation: title-live-in 1.2s ease-out both;
+}
+body.title-live #title-screen {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 18, 38, 0.5) 0%,
+    rgba(8, 18, 38, 0.06) 34%,
+    rgba(8, 18, 38, 0.1) 60%,
+    rgba(8, 18, 38, 0.62) 100%
+  );
+}
+body.title-live #title-screen .tile-floor {
+  display: none;
+}
+body.title-live-paused #game-root {
+  display: none !important;
+}
+@keyframes title-live-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.title-live #game-canvas {
+    animation: none;
+  }
+}

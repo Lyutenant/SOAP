@@ -70,6 +70,11 @@ export class ChaseCamera {
   private readonly toCamera = new Vector3();
   /** Current look-ahead lead in meters (debug readout). */
   lead = 0;
+  /**
+   * Attract/title framing: pulled far back and up, swaying slowly
+   * around the soap so the scenery, not the soap, fills the frame.
+   */
+  cinematic = false;
 
   constructor(
     scene: Scene,
@@ -148,7 +153,12 @@ export class ChaseCamera {
       (CAMERA.landscapeFov - CAMERA.fov) * landscape +
       this.fovKick;
     const wanted =
-      CAMERA.radius + (CAMERA.landscapeRadius - CAMERA.radius) * landscape;
+      (CAMERA.radius + (CAMERA.landscapeRadius - CAMERA.radius) * landscape) *
+      (this.cinematic ? 2.3 : 1);
+    this.camera.beta = this.cinematic ? 0.92 : CAMERA.beta;
+    if (this.cinematic) {
+      this.camera.alpha += Math.sin(this.time * 0.23) * 0.35 * dt;
+    }
     // Pull in (fast) when geometry sits between soap and camera, ease
     // back out (slowly) when it clears, so curbs and ramps never fill
     // the frame or trap the camera inside a slab.
