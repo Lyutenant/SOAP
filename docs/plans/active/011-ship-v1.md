@@ -10,21 +10,19 @@ green state and the next step.
 - Havok + Babylon `NullEngine` run headless in Node → the track bot
   (below) needs no browser.
 - Baseline: 78 unit tests green; lint/typecheck green.
-- M1 rendering foundation landed (commit 5584848): procedural
-  textures/material presets, baked room reflections, sun shadows
-  following the soap, giant room shell, post FX, soap visual, particles,
-  pickups, chase camera. Audio engine landed (not yet wired).
+- M1 rendering foundation, M2 game flow + audio, M3 content landed
+  (commits 5584848 … 6cd9cbb): five tracks (bathroom-01, kitchen-01,
+  bathtub-01, office-01 on the spline-ribbon library; test-flat as
+  "Practice Strip"), format 1.2, headless track bot (all tracks
+  finish), browser autopilot/attract mode, live title background.
+- Green at 6cd9cbb: 204 unit, 10 track validation, 32 e2e.
 - Browser verification: `node scripts/screenshot.mjs` and
   `pnpm test:e2e` run outside the sandbox (owner-approved rules);
   everything else stays sandboxed. Dev server: `SOAP_POLL=1`.
-- M3 started: `scripts/lib/ribbon.mjs` (spline tracks), `geometry.mjs`,
-  `decor.mjs`; new tracks kitchen-01 and bathtub-01 (generated
-  manifests, format 1.1 until 1.2 lands).
-- In flight (agents): race-sim extraction + headless track bot +
-  format 1.2 (pickups, medals, theme); UI (title, select, HUD,
-  countdown, pause, results, settings, audio wiring).
-- Next: integrate agent work, bot-verify all tracks, rebuild
-  bathroom/office as ribbon tracks, attract-mode title background.
+- Deliverable packed: deliverable/soap-racer-20260924-0458-6cd9cbb.
+- Next: owner iPhone device pass (DEVICE_CHECKLIST "Ship v1"), then a
+  feel/perf round from its findings; M4 remainder (perf budget pass,
+  final docs), close the plan.
 
 ## Goal
 
