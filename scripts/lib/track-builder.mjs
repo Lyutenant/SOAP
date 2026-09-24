@@ -6,8 +6,12 @@
  * A part is:
  *   { name, kind: "box" | "wedge" | "cylinder", size: [w, h, d], center: [x, y, z],
  *     rotationDeg?: [x, y, z],   // Euler degrees, YXZ order (TRACK_FORMAT.md)
- *     color: [r, g, b],
+ *     color: [r, g, b] | { color: [r, g, b], material: string },
  *     visualOnly?: boolean }     // decor: excluded from collision.glb
+ *
+ * `material` names a visual preset (tile, chrome, wood, …) that the game
+ * resolves to a procedural PBR look; see TRACK_FORMAT.md "Material
+ * names". Parts with the same preset and color share one glTF material.
  */
 import { Document, NodeIO } from "@gltf-transform/core";
 
@@ -291,11 +295,15 @@ export async function buildGlb(parts, { withMaterials }) {
   const scene = doc.createScene("scene");
   doc.getRoot().setDefaultScene(scene);
   const buffer = doc.createBuffer();
+  const materials = new Map();
   for (const part of parts) {
     if (!withMaterials && part.visualOnly === true) {
       continue;
     }
-    const { name, size, center, color } = part;
+    const { name, size, center } = part;
+    const { color, material: preset } = Array.isArray(part.color)
+      ? { color: part.color, material: undefined }
+      : part.color;
     const rotationDeg = part.rotationDeg ?? IDENTITY;
     const geometry =
       part.kind === "wedge"
@@ -333,11 +341,17 @@ export async function buildGlb(parts, { withMaterials }) {
       primitive.setAttribute("TEXCOORD_0", uv);
     }
     if (withMaterials) {
-      const material = doc
-        .createMaterial(`${name}-mat`)
-        .setBaseColorFactor([...color, 1])
-        .setMetallicFactor(0)
-        .setRoughnessFactor(1);
+      const key =
+        preset === undefined ? `${name}-mat` : `${preset}#${color.join(",")}`;
+      let material = materials.get(key);
+      if (material === undefined) {
+        material = doc
+          .createMaterial(key)
+          .setBaseColorFactor([...color, 1])
+          .setMetallicFactor(0)
+          .setRoughnessFactor(1);
+        materials.set(key, material);
+      }
       primitive.setMaterial(material);
     }
     const mesh = doc.createMesh(name).addPrimitive(primitive);

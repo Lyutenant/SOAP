@@ -54,6 +54,11 @@ export class SurfaceTracker {
     }
   }
 
+  /** True when the last ray found track geometry under the soap. */
+  get grounded(): boolean {
+    return this.result.hasHit;
+  }
+
   /** The id of the surface under the soap, or null (none declared / airborne). */
   surfaceId(): string | null {
     return this.current?.id ?? null;

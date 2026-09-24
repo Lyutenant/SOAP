@@ -1,4 +1,13 @@
+import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
+
+// Browsers live in a project-local, gitignored cache so installs and
+// test runs stay inside the repo (sandboxed development; see
+// docs/technical/TESTING.md).
+process.env["PLAYWRIGHT_BROWSERS_PATH"] ??= resolve(
+  import.meta.dirname,
+  "../../.cache/ms-playwright",
+);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -9,7 +18,7 @@ export default defineConfig({
     baseURL: "http://localhost:4173",
   },
   webServer: {
-    command: "pnpm exec vite --port 4173 --strictPort",
+    command: "pnpm exec vite --port 4173 --strictPort --host 127.0.0.1",
     url: "http://localhost:4173",
     reuseExistingServer: !process.env.CI,
   },

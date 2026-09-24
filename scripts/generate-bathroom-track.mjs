@@ -28,17 +28,19 @@ const FLOOR_T = 0.1; // floor thickness
 const WALL_T = 0.1;
 const WALL_H = 0.45; // wall box height; embedded 0.1 into the floor
 
-// Palette
-const COUNTER = [0.92, 0.9, 0.86];
-const TILE = [0.75, 0.8, 0.85];
-const WET = [0.55, 0.72, 0.92];
-const MINT = [0.55, 0.9, 0.7];
-const CORAL = [0.9, 0.45, 0.35];
-const DISH = [0.8, 0.85, 0.92];
-const DRAIN = [0.35, 0.35, 0.4];
-const SHAFT = [0.12, 0.12, 0.15];
-const TOWEL = [0.95, 0.8, 0.85];
-const CHROME = [0.78, 0.8, 0.84];
+// Palette: authored color + visual material preset (TRACK_FORMAT.md).
+const COUNTER = { color: [0.86, 0.82, 0.76], material: "marble" };
+const TILE = { color: [0.38, 0.7, 0.74], material: "tile" };
+const WET = { color: [0.55, 0.72, 0.92], material: "porcelain" };
+const MINT = { color: [0.55, 0.9, 0.7], material: "gel" };
+const CORAL = { color: [0.9, 0.45, 0.35], material: "plastic" };
+const DISH = { color: [0.8, 0.85, 0.92], material: "porcelain" };
+const DRAIN = { color: [0.35, 0.35, 0.4], material: "metal" };
+const SHAFT = { color: [0.12, 0.12, 0.15], material: "rubber" };
+const TOWEL = { color: [0.95, 0.8, 0.85], material: "fabric" };
+const CHROME = { color: [0.78, 0.8, 0.84], material: "chrome" };
+const MIRROR = { color: [0.85, 0.9, 0.95], material: "mirror" };
+const TUBE = { color: [0.9, 0.92, 0.95], material: "plastic" };
 
 const parts = [];
 const box = (name, size, center, color, extra = {}) =>
@@ -307,14 +309,8 @@ const decor = { visualOnly: true };
 box("faucet-pillar-1", [0.5, 1.6, 0.5], [-14.0, 1.5, 48.0], CHROME, decor);
 box("faucet-pillar-2", [0.5, 1.6, 0.5], [-14.0, 1.5, 44.8], CHROME, decor);
 box("faucet-arch", [0.5, 0.5, 4.0], [-14.0, 2.5, 46.4], CHROME, decor);
-box("mirror", [22.0, 6.0, 0.2], [-25.0, 4.2, 48.6], [0.85, 0.9, 0.95], decor);
-box(
-  "toothpaste-tube",
-  [1.2, 0.6, 3.0],
-  [-47.0, 1.6, 30.0],
-  [0.9, 0.92, 0.95],
-  decor,
-);
+box("mirror", [22.0, 6.0, 0.2], [-25.0, 4.2, 48.6], MIRROR, decor);
+box("toothpaste-tube", [1.2, 0.6, 3.0], [-47.0, 1.6, 30.0], TUBE, decor);
 box("tube-cap", [0.5, 0.5, 0.6], [-47.0, 1.55, 28.2], MINT, decor);
 box("toothbrush-handle", [0.8, 0.3, 6.0], [-36.0, 1.0, 48.3], CORAL, decor);
 

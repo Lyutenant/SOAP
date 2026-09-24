@@ -13,5 +13,11 @@ export default defineConfig({
   },
   server: {
     host: true,
+    // Native file watching is unavailable inside the Claude Code sandbox;
+    // SOAP_POLL=1 falls back to polling so edits still reach the page.
+    watch:
+      process.env["SOAP_POLL"] === "1"
+        ? { usePolling: true, interval: 250 }
+        : undefined,
   },
 });

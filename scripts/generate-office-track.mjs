@@ -29,21 +29,21 @@ const FLOOR_T = 0.1; // floor thickness
 const WALL_T = 0.12;
 const WALL_H = 0.45; // wall box height; embedded 0.1 into the floor
 
-// Palette
-const DESK = [0.72, 0.55, 0.38];
-const PAPER = [0.95, 0.95, 0.92];
-const COFFEE = [0.45, 0.3, 0.18];
-const MOUSEPAD = [0.25, 0.3, 0.4];
-const KEY_DECK = [0.35, 0.35, 0.38];
-const KEYCAP = [0.9, 0.9, 0.88];
-const NOTEBOOK = [0.95, 0.75, 0.3];
-const CABLE = [0.16, 0.16, 0.18];
-const TRAY = [0.55, 0.57, 0.6];
-const STAPLER = [0.85, 0.2, 0.2];
-const MUG = [0.95, 0.95, 0.97];
-const COASTER = [0.65, 0.5, 0.32];
-const DRAWER = [0.55, 0.4, 0.28];
-const CARPET = [0.42, 0.45, 0.5];
+// Palette: authored color + visual material preset (TRACK_FORMAT.md).
+const DESK = { color: [0.72, 0.55, 0.38], material: "wood" };
+const PAPER = { color: [0.95, 0.95, 0.92], material: "paper" };
+const COFFEE = { color: [0.45, 0.3, 0.18], material: "liquid" };
+const MOUSEPAD = { color: [0.25, 0.3, 0.4], material: "rubber" };
+const KEY_DECK = { color: [0.35, 0.35, 0.38], material: "plastic" };
+const KEYCAP = { color: [0.9, 0.9, 0.88], material: "plastic" };
+const NOTEBOOK = { color: [0.95, 0.75, 0.3], material: "paper" };
+const CABLE = { color: [0.16, 0.16, 0.18], material: "rubber" };
+const TRAY = { color: [0.55, 0.57, 0.6], material: "metal" };
+const STAPLER = { color: [0.85, 0.2, 0.2], material: "plastic" };
+const MUG = { color: [0.95, 0.95, 0.97], material: "porcelain" };
+const COASTER = { color: [0.65, 0.5, 0.32], material: "wood" };
+const DRAWER = { color: [0.55, 0.4, 0.28], material: "wood" };
+const CARPET = { color: [0.42, 0.45, 0.5], material: "carpet" };
 
 const parts = [];
 const box = (name, size, center, color, extra = {}) =>

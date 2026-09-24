@@ -5,3 +5,6 @@ pnpm-lock.yaml
 playwright-report/
 test-results/
 *.glb
+.cache/
+.pnpm-store/
+tmp/

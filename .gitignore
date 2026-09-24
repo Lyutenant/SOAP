@@ -23,3 +23,9 @@ test-results/
 
 # Personal agent instructions
 CLAUDE.local.md
+# Project-local caches (sandboxed installs)
+.pnpm-store/
+.cache/
+
+# Scratch output (screenshots, agent drafts)
+tmp/

@@ -84,7 +84,11 @@ if (new URLSearchParams(window.location.search).get("track") === null) {
       console.error(error);
     });
 } else {
-  createGame(canvas, hudElement)
+  createGame(canvas, hudElement, {
+    // ?countdown=0 starts racing immediately (e2e timing specs).
+    skipCountdown:
+      new URLSearchParams(window.location.search).get("countdown") === "0",
+  })
     .then((game) => {
       loadingScreen.classList.add("hidden");
       window.__SOAP_DEBUG__ = {
