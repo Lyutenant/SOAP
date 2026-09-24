@@ -28,7 +28,7 @@ pnpm lint          # ESLint
 pnpm format        # Prettier (format:check to verify only)
 pnpm typecheck     # TypeScript, all packages
 pnpm test          # Vitest unit tests
-pnpm test:e2e      # Playwright smoke test (needs: pnpm --filter @soap/game exec playwright install chromium)
+pnpm test:e2e      # Playwright e2e (browsers: PLAYWRIGHT_BROWSERS_PATH=$PWD/.cache/ms-playwright pnpm --filter @soap/game exec playwright install chromium webkit)
 ```
 
 ```bash
@@ -36,10 +36,13 @@ pnpm validate:tracks          # validate every tracks/*/track.json + assets
 pnpm generate:test-track      # regenerate tracks/test-flat GLBs after layout changes
 pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs after layout changes
 pnpm generate:office-track    # regenerate tracks/office-01 GLBs after layout changes
+pnpm generate:kitchen-track   # regenerate tracks/kitchen-01 (GLBs + track.json)
+pnpm generate:bathtub-track   # regenerate tracks/bathtub-01 (GLBs + track.json)
+node scripts/screenshot.mjs "track=kitchen-01"  # phone/desktop screenshots → tmp/shots
 pnpm deliver                  # build + pack a deployable static site into deliverable/
 ```
 
-The bare URL shows the track-select menu (driven by `tracks/index.json`);
+The bare URL shows the title screen; Play opens the track list (`/#tracks`, driven by `tracks/index.json`);
 `?track=<id>` deep-links straight into a track directory under `tracks/`,
 which is what the e2e specs and dev iteration use.
 
@@ -70,24 +73,37 @@ The soap drives itself (auto-cruise); steering is braking
 - `W` / `↑` — spend a boost charge
 - `R` — respawn at the last passed checkpoint (start if none)
 - `Enter` — restart the run from the start grid
+- `Esc` / `P` — pause menu
 
 On touch: the analog pad on the bottom fifth of the screen — thumb
 position left/right of the seam brakes that side, deeper is harder
-braking — with the boost GO button at its top-center; respawn (`R`),
-restart (`↻`), and track menu (`TRK`) top-right.
+braking — with the BOOST button above it; pause, respawn, restart, and
+the track list top-right.
 
-Debug overlay: green line = velocity, blue line = heading; the gap between
-them is the drift angle.
+URL flags: `?track=<id>` deep-links a track, `?countdown=0` skips the
+start gate and countdown, `?quality=high|medium|low` overrides the
+graphics tier, `?touch=1` forces touch controls, `?debug=1` adds the
+performance overlay and velocity (green) / heading (blue) lines.
+
+Everything you see and hear is generated in code — procedural
+textures, materials, props and synthesized audio; no image, model or
+sound files ship with the game.
 
 ## Structure
 
 ```text
 apps/game              playable game (Babylon.js + Havok + Vite)
+  src/render           procedural look: materials, lighting, room, FX
+  src/audio            Web Audio synth engine (SFX, drive layers, music)
+  src/ui               title, track select, HUD, overlays, settings
+  src/sim              race simulation + headless track bot
 packages/physics       fixed-step physics and soap controller
 packages/track-schema  track format schema and validation
 packages/shared        cross-cutting types and utilities
 schemas/               JSON Schema source of truth for .soaptrack
 tracks/                committed track packages (unpacked layout)
+scripts/               track generators (ribbon/geometry/decor libs),
+                       screenshot tool, deliverable packer
 docs/                  product, design, technical specs, ADRs, plans
 ```
 

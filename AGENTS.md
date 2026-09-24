@@ -143,6 +143,8 @@ pnpm validate:tracks
 pnpm generate:test-track      # regenerate tracks/test-flat GLBs
 pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs
 pnpm generate:office-track    # regenerate tracks/office-01 GLBs
+pnpm generate:kitchen-track   # regenerate tracks/kitchen-01 (GLBs + track.json)
+pnpm generate:bathtub-track   # regenerate tracks/bathtub-01 (GLBs + track.json)
 pnpm deliver                  # pack a deployable static site into deliverable/
 ```
 

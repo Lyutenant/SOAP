@@ -28,7 +28,7 @@ test("the track list shows every track; tapping a card starts that track", async
   await expect(cards.nth(1)).toContainText("Countertop Grand Prix");
   await expect(page.locator("#game-canvas")).toBeHidden();
 
-  await page.locator(".track-card", { hasText: "Test Flat" }).click();
+  await page.locator(".track-card", { hasText: "Practice Strip" }).click();
   await gameReady(page);
   expect(page.url()).toContain("track=test-flat");
 });
@@ -48,7 +48,7 @@ test("query flags like debug=1 survive the menu round-trip", async ({
   page,
 }) => {
   await page.goto("/?debug=1#tracks");
-  await page.locator(".track-card", { hasText: "Test Flat" }).click();
+  await page.locator(".track-card", { hasText: "Practice Strip" }).click();
   await gameReady(page);
   expect(page.url()).toContain("debug=1");
   // A menu-started track waits under the tap-to-start gate (frozen

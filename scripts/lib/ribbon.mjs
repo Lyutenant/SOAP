@@ -206,20 +206,40 @@ export function ribbonTrack(spec) {
 
   // Floor: top surface as a 5-column strip (collision + visual), plus a
   // visual-only beveled skirt so the slab reads as a thick counter.
+  // With `floor.segments`, the collision floor stays ONE seamless mesh
+  // (collision-only) and the visible floor is split into differently
+  // dressed segments (visual-only) — look varies, physics has no seams.
+  const floorSection = (fr) => {
+    const w = widthAt(fr.s) / 2;
+    return [
+      [w, 0],
+      [w / 2, 0],
+      [0, 0],
+      [-w / 2, 0],
+      [-w, 0],
+    ];
+  };
+  const segments = spec.floor.segments ?? [];
   parts.push({
     name,
     kind: "mesh",
     color: spec.floor.color,
-    geometry: sweep(f, (fr) => {
-      const w = widthAt(fr.s) / 2;
-      return [
-        [w, 0],
-        [w / 2, 0],
-        [0, 0],
-        [-w / 2, 0],
-        [-w, 0],
-      ].map(([x, y]) => [x, y]);
-    }),
+    collisionOnly: segments.length > 0,
+    geometry: sweep(f, floorSection),
+  });
+  segments.forEach((segment, i) => {
+    parts.push({
+      name: `${name}-look-${i}`,
+      kind: "mesh",
+      color: segment.color,
+      visualOnly: true,
+      geometry: sweep(
+        f.filter(
+          (fr) => fr.s >= segment.from - step && fr.s <= segment.to + step,
+        ),
+        floorSection,
+      ),
+    });
   });
   for (const side of [1, -1]) {
     parts.push({
@@ -284,6 +304,51 @@ export function ribbonTrack(spec) {
         }),
       });
     }
+  }
+
+  // End cap: a rounded curb across the end of the lane, so the soap
+  // coasting past the finish meets a wall instead of the void.
+  if (spec.curbs !== undefined && spec.curbs.endCap === true) {
+    const c = spec.curbs;
+    const h = c.height ?? 0.3;
+    const th = c.thickness ?? 0.1;
+    const last = f[f.length - 1];
+    const w = widthAt(last.s) / 2 + th;
+    const across = [];
+    for (let k = 0; k <= 12; k++) {
+      across.push(-w + (2 * w * k) / 12);
+    }
+    const cap = [];
+    for (let k = 0; k <= 8; k++) {
+      const a = Math.PI - (k / 8) * Math.PI;
+      cap.push([
+        th / 2 + (th / 2) * Math.cos(a),
+        h - th / 2 + (th / 2) * Math.sin(a),
+      ]);
+    }
+    const profile = [
+      [0, -0.02],
+      [0, h - th / 2],
+      ...cap.slice(1, -1),
+      [th, h - th / 2],
+      [th, -thickness],
+    ];
+    // Sweep the profile along the lane's lateral axis at the end.
+    const capFrames = across.map((x) => ({
+      s: last.s,
+      p: add(last.p, scale(last.l, x)),
+      l: last.t,
+      u: last.u,
+      t: last.l,
+    }));
+    parts.push({
+      name: "curb-end",
+      kind: "mesh",
+      color: c.color,
+      // Beyond the last sample along +travel; listed outer→inner so the
+      // swept normals put the inner face toward the approaching soap.
+      geometry: sweep(capFrames, () => [...profile].reverse()),
+    });
   }
 
   // Zones: raised overlay strips with feathered lips (collision + visual).

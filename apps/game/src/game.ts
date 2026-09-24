@@ -27,6 +27,7 @@ import {
   SOAP_SIZE,
   type RacePhase,
 } from "./sim/raceSim";
+import { BotDriver, type BotStyle } from "./sim/botDriver";
 import { loadTrack } from "./track/loader";
 import { manifestRotationToQuaternion } from "./track/race";
 import { loadBestTime, recordTime } from "./track/storage";
@@ -42,6 +43,9 @@ import { createRoom } from "./render/room";
 import { createSpriteTexture, TextureLibrary } from "./render/textures";
 
 export type { RacePhase };
+
+/** Attract mode lingers this long on a finish before going again. */
+const ATTRACT_RESTART_SECONDS = 4;
 
 /** Presentation events, emitted from the render loop (never the fixed step). */
 export type GameEvent =
@@ -63,6 +67,19 @@ export type GameEvent =
 export interface GameOptions {
   /** Skip the 3-2-1 countdown (e2e tests and instant restarts). */
   skipCountdown?: boolean;
+  /**
+   * The track bot drives (BotDriver, sim/botDriver.ts): player steering
+   * and boost are ignored; restart, respawn and pause still work.
+   */
+  autopilot?: boolean;
+  /** The bot's driving style; default "careful". */
+  autopilotStyle?: BotStyle;
+  /**
+   * Attract mode for a title-screen backdrop: autopilot on, no
+   * countdown, restarts by itself a few seconds after each finish, and
+   * never records best times.
+   */
+  attract?: boolean;
   skin?: SoapSkin;
   onEvent?(event: GameEvent): void;
 }
@@ -194,16 +211,31 @@ export async function createGame(
 
   let bestTime = loadBestTime(trackId);
   let previousBest: number | null = bestTime;
+  const attract = options.attract === true;
   const input = new PlayerInput();
   const sim = new RaceSim(scene, physicsPlugin, track, input, {
-    skipCountdown: options.skipCountdown,
+    skipCountdown: options.skipCountdown === true || attract,
     // Recorded from the fixed step so race().best is current the moment
-    // race().finished turns true.
+    // race().finished turns true. Attract runs are not the player's.
     onFinish(seconds) {
-      previousBest = bestTime;
-      bestTime = recordTime(trackId, seconds);
+      if (!attract) {
+        previousBest = bestTime;
+        bestTime = recordTime(trackId, seconds);
+      }
     },
   });
+  // The bot takes over the sim's input; the player's keys still reach
+  // it for restart and respawn through the fallback.
+  const driver =
+    attract || options.autopilot === true
+      ? new BotDriver(sim, physicsPlugin, track.manifest, {
+          style: options.autopilotStyle,
+          fallback: input,
+        })
+      : null;
+  if (driver !== null) {
+    sim.input = driver;
+  }
   const { race, rig, consumable, soap, surfaces, pending } = sim;
   const bounds = {
     min: new Vector3(Infinity, Infinity, Infinity),
@@ -303,7 +335,15 @@ export async function createGame(
     membership: 0xffffffff,
     collideWith: TRACK_FILTER_GROUP,
   };
-  const chase = new ChaseCamera(scene, soap.position);
+  const cameraRay = new PhysicsRaycastResult();
+  const cameraRayTo = new Vector3();
+  const chase = new ChaseCamera(scene, soap.position, (from, dir, max) => {
+    cameraRayTo.copyFrom(dir).scaleInPlace(max).addInPlace(from);
+    physicsPlugin.raycast(from, cameraRayTo, cameraRay, shadowQuery);
+    return cameraRay.hasHit
+      ? Vector3.Distance(from, cameraRay.hitPointWorld)
+      : Infinity;
+  });
   soap.getDirectionToRef(Axis.Z, heading);
   chase.snap(soap.position, heading);
   const camera = chase.camera;
@@ -313,9 +353,12 @@ export async function createGame(
   const emit = (event: GameEvent) => options.onEvent?.(event);
   let sceneSeconds = 0;
   let countdownShown = 0;
+  /** Attract mode: render-time seconds until the post-finish restart. */
+  let attractRestartIn = 0;
   let boostGlow = 0;
   let lastForwardSpeed = 0;
   const burstPoint = new Vector3();
+  const cameraForward = new Vector3();
   const snapshot: GameSnapshot = {
     phase: sim.phase,
     elapsed: 0,
@@ -424,8 +467,15 @@ export async function createGame(
       visual.punch(strength * 2.2);
       emit({ type: "impact", strength });
     }
+    if (attract && sim.phase === "finished" && !pending.finish) {
+      attractRestartIn -= dt;
+      if (attractRestartIn <= 0) {
+        sim.restart();
+      }
+    }
     if (pending.finish) {
       pending.finish = false;
+      attractRestartIn = ATTRACT_RESTART_SECONDS;
       effects.burst(soap.position, "sparkle", 60);
       effects.burst(soap.position, "bubbles", 40);
       emit({
@@ -478,7 +528,7 @@ export async function createGame(
     boostGlow = Math.max(0, boostGlow - dt * 1.4);
     postFx.setBoost(boostGlow);
 
-    const frameInput = input.input;
+    const frameInput = driver?.current ?? input.input;
     const surfaceId = surfaces.surfaceId();
     fxState.forward.set(heading.x, 0, heading.z).normalize();
     fxState.speed = sim.phase === "countdown" ? 0 : speed;
@@ -489,7 +539,10 @@ export async function createGame(
     fxState.grounded = sim.grounded;
     fxState.wet = surfaceId !== null && surfaceLooks.get(surfaceId) === "wet";
     fxState.boosting = boostGlow > 0.3;
-    effects.update(fxState, camera.target);
+    camera.getDirectionToRef(Axis.Z, cameraForward);
+    cameraForward.y = 0;
+    cameraForward.normalize();
+    effects.update(fxState, camera.target, cameraForward);
 
     snapshot.phase = sim.phase;
     snapshot.elapsed = race.elapsedSeconds;

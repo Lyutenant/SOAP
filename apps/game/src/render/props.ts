@@ -66,7 +66,7 @@ export class PickupVisual {
     bubble.environmentIntensity = 1.6;
     bubble.emissiveColor = new Color3(0.05, 0.08, 0.12);
     const core = new StandardMaterial("pickup-core-mat", scene);
-    core.emissiveColor = new Color3(1.0, 0.85, 0.35);
+    core.emissiveColor = new Color3(0.9, 0.7, 0.25);
     core.diffuseColor = Color3.Black();
     core.specularColor = Color3.Black();
     core.disableLighting = true;

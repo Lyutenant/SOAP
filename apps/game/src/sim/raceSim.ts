@@ -138,7 +138,11 @@ export class RaceSim {
     scene: Scene,
     physicsPlugin: HavokPlugin,
     track: SimTrack,
-    private readonly input: SimInputSource,
+    /**
+     * What the fixed step reads. Swappable after construction, so a
+     * driver that needs the sim itself (BotDriver) can take over.
+     */
+    public input: SimInputSource,
     private readonly options: RaceSimOptions = {},
   ) {
     this.race = new RaceState(track.manifest);

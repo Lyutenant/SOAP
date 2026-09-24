@@ -183,6 +183,41 @@ export function createRoom(
     { material: "paper", color: "#f4f4f2" },
     "room-ceiling-mat",
   );
+  // Giant ceiling light panels: the room's key fill, and what glossy
+  // floors and metals reflect (a dark ceiling made chrome read black).
+  const panelMaterial = new StandardMaterial("room-light-mat", scene);
+  panelMaterial.emissiveColor = new Color3(1, 0.98, 0.94).scale(2.2);
+  panelMaterial.diffuseColor = Color3.Black();
+  panelMaterial.specularColor = Color3.Black();
+  panelMaterial.disableLighting = true;
+  panelMaterial.backFaceCulling = false;
+  const panels: Quad[] = [];
+  const py = y1 - 0.05;
+  for (const [fx, fz] of [
+    [0.3, 0.3],
+    [0.7, 0.3],
+    [0.3, 0.7],
+    [0.7, 0.7],
+  ] as const) {
+    const cx = x0 + w * fx;
+    const cz = z0 + d * fz;
+    const hx = Math.min(5, w * 0.12);
+    const hz = Math.min(5, d * 0.12);
+    panels.push({
+      corners: [
+        v(cx - hx, py, cz - hz),
+        v(cx + hx, py, cz - hz),
+        v(cx + hx, py, cz + hz),
+        v(cx - hx, py, cz + hz),
+      ],
+      width: 1,
+      height: 1,
+    });
+  }
+  const panelMesh = quadMesh("room-lights", panels, scene);
+  panelMesh.material = panelMaterial;
+  panelMesh.receiveShadows = false;
+  meshes.push(panelMesh);
   meshes.push(ceiling);
 
   // Two tall windows on the walls the sun shines through: bloom makes

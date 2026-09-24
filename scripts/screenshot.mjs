@@ -1,4 +1,4 @@
-/* global window, performance, requestAnimationFrame */
+/* global window, performance, requestAnimationFrame, localStorage */
 /**
  * Visual review tool: opens the running dev server in headless Chromium
  * at iPhone-portrait and desktop sizes, drives each requested page for a
@@ -50,6 +50,11 @@ const keys = (option("keys", "") || "")
   });
 const evalExpr = option("eval", "");
 const setupExpr = option("setup", "");
+// Screenshots skip the one-time controls hint unless --fresh is given.
+const fresh = args.includes("--fresh");
+if (fresh) {
+  args.splice(args.indexOf("--fresh"), 1);
+}
 const queries = args.length > 0 ? args : ["track=bathroom-01"];
 
 const SIZES = {
@@ -72,6 +77,15 @@ const report = [];
 for (const sizeName of sizes) {
   for (const query of queries) {
     const context = await browser.newContext(SIZES[sizeName]);
+    if (!fresh) {
+      await context.addInitScript(() => {
+        try {
+          localStorage.setItem("soap-racer:hint-seen", "1");
+        } catch {
+          // Storage unavailable: the hint simply shows.
+        }
+      });
+    }
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));

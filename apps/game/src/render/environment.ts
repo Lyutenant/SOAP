@@ -115,7 +115,7 @@ export const THEMES: Record<string, Theme> = {
     ambientGround: "#8d7fa5",
     ambientIntensity: 0.49,
     windowGlow: 3,
-    fogDensity: 0.009,
+    fogDensity: 0.005,
     exposure: 1.0,
     roomFloor: { material: "tile", color: "#f1e9f3" },
     roomWall: { material: "tile", color: "#e9c6de" },

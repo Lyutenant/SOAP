@@ -100,3 +100,25 @@ the game now), added with Plan 010:
 | Meta buttons reachable; safe areas respected in portrait        |                              |
 | `?debug=1` FPS in portrait, test-flat + both tracks (numbers)   |                              |
 | Default-experience sign-off (owner)                             |                              |
+
+Ship v1 (plan 011) — title → tracks → race flow, new visuals, audio,
+five tracks. Carries the open plan-010 "default experience" rows.
+
+| Check                                                                 | Result (date, device, notes) |
+| --------------------------------------------------------------------- | ---------------------------- |
+| Bare URL shows the title; Play → track list; cards show medal targets |                              |
+| Tap-to-start gate: music + countdown audible after the tap            |                              |
+| Countdown 3-2-1-GO reads; soap launches on GO                         |                              |
+| HUD readable over bright scenes (timer, soap gauge, boost pips)       |                              |
+| Pause button: resume / restart / tracks / settings all work           |                              |
+| Results: time, new-best badge, medal, retry / next / tracks           |                              |
+| Settings: quality tier change reloads; music/SFX sliders apply live   |                              |
+| Skin picker: locked skins explain themselves; chosen skin in race     |                              |
+| Sound: slide hiss, brake grind, boost, pickup, checkpoint, finish     |                              |
+| App switch mid-race: audio stops, timer frozen, resumes cleanly       |                              |
+| Visuals: shadows, reflections, bloom, foam trail — no flicker         |                              |
+| `?debug=1` FPS in portrait on all five tracks (record the numbers)    |                              |
+| Sustained 5-minute session: FPS stable, phone not hot                 |                              |
+| Soap framed clear of the pad/boost button in portrait                 |                              |
+| Each track completable by a human; medal targets feel fair            |                              |
+| Ship-v1 sign-off (owner)                                              |                              |

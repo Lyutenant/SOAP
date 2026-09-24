@@ -51,6 +51,12 @@ budget; a track no style can finish is a track bug and is listed with
 its reason (skipped) until fixed. The printed best times feed medal
 times. Each run reports respawns by reason and where they happened.
 
+The driver itself (`apps/game/src/sim/botDriver.ts`: line planning,
+sensing, stuck recovery) has no Node imports, so the browser can run
+it too: `?track=<id>&autopilot=1` (or `=racer|careful|steady|coast`)
+lets the bot drive a real race, and `?attract=1` runs the
+self-restarting, never-recording demo loop (`GameOptions.attract`).
+
 ## End-to-end tests
 
 Use Playwright for:

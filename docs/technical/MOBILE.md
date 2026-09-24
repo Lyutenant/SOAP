@@ -17,9 +17,22 @@ the screen, 20dvh):
 - a translucent dot follows the thumb; live fill bars show the
   commanded steer/brake forces (`--steer`/`--brake` custom properties
   set by `PlayerInput`);
-- meta controls (respawn, restart, track menu) are small buttons
-  top-right;
+- meta controls (pause, respawn, restart, track list) are small
+  buttons top-right; pause opens a menu (resume, restart, tracks,
+  settings);
 - no hover dependency, no precision gestures.
+
+## Game flow (plan 011)
+
+- Bare URL: title screen → Play → track list (`/#tracks`) with best
+  times, medal targets, the soap-skin picker and settings.
+- A track opens behind a "Tap to start" gate: iOS only lets Web Audio
+  start inside a user gesture, and the page load that starts a track is
+  not one. The tap unlocks audio, then the 3-2-1 countdown runs.
+  `?countdown=0` skips gate and countdown (tests).
+- First run shows a one-time controls hint over the pad; the first
+  input dismisses it.
+- Finishing shows results (time, delta to best, medal, unlocks).
 
 ## Screen behavior
 

@@ -12,8 +12,8 @@ import type { Scene } from "@babylonjs/core/scene";
  * layout just shows more of the sides in a wide window.
  */
 export const CAMERA = {
-  radius: 1.55,
-  beta: 1.1, // polar angle from +Y
+  radius: 2.0,
+  beta: 1.02, // polar angle from +Y
   /** How fast the camera swings behind the soap's heading, per second. */
   followRate: 3.5,
   fov: 1.0,
@@ -36,7 +36,7 @@ export const CAMERA = {
    * narrow the vertical fov and pull the camera in a little.
    */
   landscapeFov: 0.72,
-  landscapeRadius: 1.35,
+  landscapeRadius: 1.7,
   /**
    * Portrait frames lift the soap toward the middle of the screen: the
    * bottom ~27% belongs to the thumb pad and boost button, and a soap
@@ -50,16 +50,33 @@ export const CAMERA = {
  * gestures (pinch, drag-orbit, wheel) can never move it during driving.
  * update() is allocation-free.
  */
+/**
+ * Returns the distance (m) from `from` along `direction` (unit) to the
+ * first blocking surface within `maxDistance`, or Infinity.
+ */
+export type OcclusionProbe = (
+  from: Vector3,
+  direction: Vector3,
+  maxDistance: number,
+) => number;
+
 export class ChaseCamera {
   readonly camera: ArcRotateCamera;
   private readonly lookAhead = new Vector3();
   private shake = 0;
   private fovKick = 0;
   private time = 0;
+  private radius = CAMERA.radius;
+  private readonly toCamera = new Vector3();
   /** Current look-ahead lead in meters (debug readout). */
   lead = 0;
 
-  constructor(scene: Scene, target: Vector3) {
+  constructor(
+    scene: Scene,
+    target: Vector3,
+    /** Keeps the camera out of walls and floors (track collision). */
+    private readonly occlusion?: OcclusionProbe,
+  ) {
     this.camera = new ArcRotateCamera(
       "camera",
       -Math.PI / 2,
@@ -130,8 +147,30 @@ export class ChaseCamera {
       CAMERA.fov +
       (CAMERA.landscapeFov - CAMERA.fov) * landscape +
       this.fovKick;
-    this.camera.radius =
+    const wanted =
       CAMERA.radius + (CAMERA.landscapeRadius - CAMERA.radius) * landscape;
+    // Pull in (fast) when geometry sits between soap and camera, ease
+    // back out (slowly) when it clears, so curbs and ramps never fill
+    // the frame or trap the camera inside a slab.
+    let limit = wanted;
+    if (this.occlusion !== undefined) {
+      const a = this.camera.alpha;
+      const b = this.camera.beta;
+      this.toCamera.set(
+        Math.cos(a) * Math.sin(b),
+        Math.cos(b),
+        Math.sin(a) * Math.sin(b),
+      );
+      const hit = this.occlusion(position, this.toCamera, wanted + 0.1);
+      if (hit < wanted + 0.1) {
+        limit = Math.max(0.35, hit - 0.12);
+      }
+    }
+    this.radius =
+      limit < this.radius
+        ? limit
+        : this.radius + (limit - this.radius) * Math.min(1, dt * 1.5);
+    this.camera.radius = this.radius;
     this.camera.targetScreenOffset.y =
       CAMERA.portraitScreenLift * (1 - landscape);
 

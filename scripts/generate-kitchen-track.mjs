@@ -38,7 +38,8 @@ const OIL = { color: [0.88, 0.72, 0.22], material: "liquid" };
 const FLOUR = { color: [0.98, 0.97, 0.94], material: "paper" };
 const SOAP = { color: [0.35, 0.78, 1.0], material: "gel" };
 const COUNTER = { color: [0.92, 0.9, 0.86], material: "marble" };
-const STOVE = { color: [0.12, 0.12, 0.14], material: "porcelain" };
+const STOVE = { color: [0.24, 0.25, 0.28], material: "porcelain" };
+const SILICONE = { color: [0.93, 0.33, 0.28], material: "rubber" };
 const TRAY = { color: [0.72, 0.74, 0.77], material: "metal" };
 const CHROME = { color: [0.86, 0.88, 0.9], material: "chrome" };
 const BURNER = { color: [1.0, 0.36, 0.12], material: "glow" };
@@ -60,7 +61,7 @@ const COUNTER_Y = 1.0;
 const STOVE_Y = 0.55;
 const FLOOR_T = 0.14;
 
-const track = ribbonTrack({
+const spec = {
   width: W,
   points: [
     [0, COUNTER_Y, 0],
@@ -98,6 +99,25 @@ const track = ribbonTrack({
     left: true,
     right: true,
   },
+};
+
+// Floor look by section (visual only; collision stays one seamless
+// strip): butcher block on the counter, the metal baking tray down the
+// descent, a red silicone mat on the stovetop. Arc lengths come from a
+// first build of the same route.
+const probe = ribbonTrack(spec);
+const descentStart = probe.nearestS([34, COUNTER_Y - 0.03, 9]);
+const descentEnd = probe.nearestS([34.5, STOVE_Y + 0.04, 23]);
+const track = ribbonTrack({
+  ...spec,
+  floor: {
+    ...spec.floor,
+    segments: [
+      { from: 0, to: descentStart, color: BLOCK },
+      { from: descentStart, to: descentEnd, color: TRAY },
+      { from: descentEnd, to: probe.length, color: SILICONE },
+    ],
+  },
 });
 const L = track.length;
 
@@ -132,8 +152,10 @@ function beside(s, side, out) {
 
 // ------------------------------------------------------------ slabs
 // Marble counter under the upper lane, dark stovetop under the lower one.
-prop(roundedBox([46, 1.2, 30], 0.08), COUNTER, {
-  position: [15, COUNTER_Y - FLOOR_T - 0.6, 9],
+// Stops at x 32: the baking-tray descent (x 33–36) runs off its edge
+// down to the stove; a wider slab swallowed the ramp and the camera.
+prop(roundedBox([40, 1.2, 30], 0.08), COUNTER, {
+  position: [12, COUNTER_Y - FLOOR_T - 0.6, 9],
 });
 prop(roundedBox([30, 0.9, 26], 0.06), STOVE, {
   position: [27, STOVE_Y - FLOOR_T - 0.45, 36.5],
@@ -143,9 +165,12 @@ prop(roundedBox([46, 4, 0.4], 0.05), TILE, {
   position: [15, COUNTER_Y + 1.4, -6.2],
 });
 // Baking tray under the descent.
+// Pitched with the lane (it drops ~0.4 m over ~14 m toward +z; a
+// positive x rotation lowers the +z end) and tucked just under it —
+// tilted the other way it rose through the lane and hid it.
 prop(roundedBox([3.2, 0.08, 16], 0.04), TRAY, {
-  position: [34.8, 0.62, 16],
-  rotationDeg: [-4, 4, 0],
+  position: [34.8, 0.6, 16],
+  rotationDeg: [1.7, 4, 0],
 });
 // Hob burners glowing on the stovetop (bloom catches them).
 for (const [x, z, r] of [
@@ -335,11 +360,12 @@ const lidProfile = [
 const gateS = [0.22, 0.44, 0.63, 0.82].map((k) => Math.round(L * k));
 const checkpoints = [
   ...gateS.map((s, i) => ({ id: `cp-${i + 1}`, ...track.gate(s) })),
-  { id: "finish", ...track.gate(L - 1.5, { width: W + 0.3, height: 1.2 }) },
+  // A 6 m run-off past the finish to the end cap.
+  { id: "finish", ...track.gate(L - 6, { width: W + 0.3, height: 1.2 }) },
 ];
 const respawnPoints = checkpoints.map((cp, i) => ({
   checkpointId: cp.id,
-  ...track.transform(i < gateS.length ? gateS[i] + 0.5 : L - 3),
+  ...track.transform(i < gateS.length ? gateS[i] + 0.5 : L - 7.5),
 }));
 const manifest = {
   format: "soaptrack",
@@ -364,7 +390,7 @@ const manifest = {
   respawnPoints,
   // From the headless track bot's best run (plan 011): gold ≈ bot × 1.05,
   // silver × 1.25, bronze × 1.6, rounded to 0.5 s.
-  medals: { gold: 42, silver: 49.5, bronze: 63.5 },
+  medals: { gold: 40.5, silver: 48, bronze: 61.5 },
   pickups: [
     track.pickup(track.nearestS([18.4, 1.0, 12.67])),
     track.pickup(track.nearestS([34.92, 0.64, 20.81])),

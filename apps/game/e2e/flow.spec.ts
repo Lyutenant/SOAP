@@ -11,7 +11,7 @@ test("a track with a countdown waits for a tap, then counts down to GO", async (
 
   // Frozen under the gate: the race has not started.
   await expect(page.locator("#start-gate")).toBeVisible();
-  await expect(page.locator("#start-gate")).toContainText("Test Flat");
+  await expect(page.locator("#start-gate")).toContainText("Practice Strip");
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.__SOAP_DEBUG__!.race().elapsed)).toBe(
     0,

@@ -2,6 +2,7 @@ import "./ui/styles.css";
 import { createGame, type GameEvent } from "./game";
 import { showTrackMenu } from "./menu";
 import { installZoomGuards } from "./preventZoom";
+import { isBotStyle } from "./sim/botDriver";
 import { bubbleField } from "./ui/bubbles";
 import { fetchCatalog } from "./ui/catalog";
 import { show } from "./ui/dom";
@@ -162,10 +163,18 @@ function runRace(
   loadingLabel: HTMLElement,
 ): void {
   // ?countdown=0 starts racing immediately (e2e timing specs).
-  const skipCountdown = params.get("countdown") === "0";
+  // ?autopilot=1 (or =<style>: racer, careful, steady, coast) lets the
+  // track bot drive; ?attract=1 is the self-restarting demo loop.
+  const autopilot = params.get("autopilot");
+  const attract = params.get("attract") === "1";
+  const skipCountdown = params.get("countdown") === "0" || attract;
   let handle: ((event: GameEvent) => void) | null = null;
   createGame(gameCanvas, {
     skipCountdown,
+    autopilot: autopilot !== null && autopilot !== "0",
+    autopilotStyle:
+      autopilot !== null && isBotStyle(autopilot) ? autopilot : undefined,
+    attract,
     skin: loadSkin(),
     onEvent: (event) => handle?.(event),
   })

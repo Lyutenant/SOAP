@@ -48,6 +48,7 @@ const PRESETS: Record<string, Preset> = {
   gel: { roughness: 0.12, clearCoat: 1, translucency: 0.6 },
   liquid: { texture: "ripples", roughness: 0.03, clearCoat: 1 },
   glass: { roughness: 0.03, alpha: 0.35 },
+  foam: { texture: "suds", roughness: 0.45, sheen: true },
   glow: { roughness: 0.4, glow: 0.9 },
   default: { texture: "speckle", roughness: 0.55 },
 };
@@ -57,13 +58,15 @@ const TEXTURE_METERS: Record<TextureKind, number> = {
   tiles: 2.4,
   marble: 4,
   wood: 2.4,
-  fabric: 0.6,
+  fabric: 1.2,
   paper: 1.5,
   carpet: 1.2,
   brushed: 1,
   speckle: 3,
   chevrons: 0.7,
   ripples: 2,
+  glints: 1.5,
+  suds: 1.2,
   grid: 4,
 };
 
@@ -146,6 +149,11 @@ export function presetMaterial(
   if (p.alpha !== undefined) {
     m.alpha = p.alpha;
   }
+  if ((p.metallic ?? 0) > 0.5) {
+    // Metals are all reflection: lift the (indoor, dim) environment so
+    // chrome and trays read as bright metal instead of black.
+    m.environmentIntensity = 1.8;
+  }
   return m;
 }
 
@@ -193,6 +201,7 @@ export function dressTrack(
   }
   const chevrons: Texture[] = [];
   let ripples: Texture | null = null;
+  let glints: Texture | null = null;
   const replaced = new Set<Material>();
 
   for (const mesh of meshes) {
@@ -228,6 +237,9 @@ export function dressTrack(
           ripples ??= scaledTexture(textures, "ripples").normal;
           m.clearCoat.bumpTexture = ripples;
         }
+        glints ??= scaledTexture(textures, "glints").albedo;
+        m.emissiveTexture = glints;
+        m.emissiveColor = new Color3(0.55, 0.55, 0.5);
       } else if (look === "sticky") {
         m.roughness = Math.max(m.roughness ?? 1, 0.8);
         m.clearCoat.isEnabled = false;
@@ -259,6 +271,10 @@ export function dressTrack(
       if (ripples !== null) {
         ripples.uOffset = seconds * 0.03;
         ripples.vOffset = seconds * 0.045;
+      }
+      if (glints !== null) {
+        glints.uOffset = -seconds * 0.02;
+        glints.vOffset = seconds * 0.035;
       }
     },
   };

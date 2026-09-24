@@ -10,7 +10,7 @@
  *     visualOnly?: boolean }     // decor: excluded from collision.glb
  * or a world-space mesh part (scripts/lib/ribbon.mjs, geometry.mjs):
  *   { name, kind: "mesh", geometry: { positions, normals, uvs, indices },
- *     color, visualOnly? }
+ *     color, visualOnly?, collisionOnly? }
  *
  * `material` names a visual preset (tile, chrome, wood, …) that the game
  * resolves to a procedural PBR look; see TRACK_FORMAT.md "Material
@@ -300,6 +300,11 @@ export async function buildGlb(parts, { withMaterials }) {
   const buffer = doc.createBuffer();
   const materials = new Map();
   for (const part of parts) {
+    // Collision-only parts (e.g. one seamless ribbon floor under several
+    // visual floor segments) never render.
+    if (withMaterials && part.collisionOnly === true) {
+      continue;
+    }
     if (!withMaterials && part.visualOnly === true) {
       continue;
     }

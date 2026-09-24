@@ -106,8 +106,8 @@
     },
     {
       "id": "finish",
-      "position": [7.037, 0.9, 26.018],
-      "rotation": [0, -7.805, 0],
+      "position": [6.749, 0.9, 21.603],
+      "rotation": [0, 24.831, 0],
       "width": 1.9,
       "height": 1.2
     }
@@ -135,14 +135,14 @@
     },
     {
       "checkpointId": "finish",
-      "position": [7.198, 0.37, 24.526],
-      "rotation": [0, -4.17, 0]
+      "position": [6.108, 0.37, 20.246],
+      "rotation": [0, 22.345, 0]
     }
   ],
   "medals": {
-    "gold": 29,
-    "silver": 35,
-    "bronze": 44.5
+    "gold": 27.5,
+    "silver": 32.5,
+    "bronze": 41.5
   },
   "pickups": [
     {

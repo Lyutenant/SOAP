@@ -19,6 +19,9 @@ export interface DriveFxState {
   boosting: boolean;
 }
 
+/** Meters ahead of the camera target the ambient bubble box is centered. */
+const AMBIENT_AHEAD = 3.5;
+
 function system(
   name: string,
   capacity: number,
@@ -153,8 +156,8 @@ export class DriveEffects {
     this.ambient.direction2 = new Vector3(0.08, 0.12, 0.08);
     this.ambient.minEmitPower = 0.2;
     this.ambient.maxEmitPower = 0.5;
-    this.ambient.minEmitBox = new Vector3(-5, -0.2, -5);
-    this.ambient.maxEmitBox = new Vector3(5, 2.2, 5);
+    this.ambient.minEmitBox = new Vector3(-3.5, -0.2, -3.5);
+    this.ambient.maxEmitBox = new Vector3(3.5, 2.2, 3.5);
     this.ambient.color1 = new Color4(1, 1, 1, 0.55);
     this.ambient.color2 = new Color4(1, 0.95, 1, 0.35);
     this.ambient.colorDead = new Color4(1, 1, 1, 0);
@@ -163,8 +166,16 @@ export class DriveEffects {
     this.ambient.start();
   }
 
-  /** Per render frame. */
-  update(state: DriveFxState, cameraTarget: Vector3): void {
+  /**
+   * Per render frame. `cameraForward` is the camera's horizontal look
+   * direction: ambient bubbles spawn in a box ahead of the view, never
+   * around the lens, where one would fill the screen as a bloomed blob.
+   */
+  update(
+    state: DriveFxState,
+    cameraTarget: Vector3,
+    cameraForward: Vector3,
+  ): void {
     const q = this.budget;
     // Emit from just behind and under the bar's tail.
     this.tail
@@ -186,7 +197,10 @@ export class DriveEffects {
       this.sparkle.manualEmitCount += Math.round(2 * q + 1);
       (this.sparkle.emitter as Vector3).copyFrom(this.tail);
     }
-    (this.ambient.emitter as Vector3).copyFrom(cameraTarget);
+    (this.ambient.emitter as Vector3)
+      .copyFrom(cameraForward)
+      .scaleInPlace(AMBIENT_AHEAD)
+      .addInPlace(cameraTarget);
   }
 
   /** One-shot celebratory burst at a point (pickup, checkpoint, boost start). */

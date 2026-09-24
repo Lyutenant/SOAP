@@ -24,6 +24,8 @@ export type TextureKind =
   | "speckle"
   | "chevrons"
   | "ripples"
+  | "glints"
+  | "suds"
   | "grid";
 
 interface Maps {
@@ -260,6 +262,56 @@ function generate(kind: TextureKind, size: number): Maps {
       }
       break;
     }
+    case "glints": {
+      // Sparse bright specks: sun glints on a liquid film. Used as an
+      // emissive layer that scrolls, so bloom makes wet zones sparkle.
+      const random = mulberry32(95);
+      albedo.fill(0);
+      for (let k = 0; k < size * 1.5; k++) {
+        const cx = Math.floor(random() * size);
+        const cy = Math.floor(random() * size);
+        const r = 1 + random() * 2.5;
+        const bright = 0.5 + random() * 0.5;
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const d = Math.hypot(dx, dy);
+            if (d <= r) {
+              const i =
+                ((cy + dy + size) % size) * size + ((cx + dx + size) % size);
+              albedo[i] = Math.max(albedo[i]!, bright * (1 - d / (r + 0.5)));
+            }
+          }
+        }
+      }
+      break;
+    }
+    case "suds": {
+      // Packed foam: overlapping bubble domes with bright rims.
+      const random = mulberry32(97);
+      albedo.fill(0.9);
+      height.fill(0.2);
+      for (let k = 0; k < size * 0.9; k++) {
+        const cx = random() * size;
+        const cy = random() * size;
+        const r = size * (0.012 + random() * 0.035);
+        const x0 = Math.floor(cx - r - 1);
+        const y0 = Math.floor(cy - r - 1);
+        for (let y = y0; y <= cy + r + 1; y++) {
+          for (let x = x0; x <= cx + r + 1; x++) {
+            const d = Math.hypot(x - cx, y - cy) / r;
+            if (d <= 1) {
+              const i = ((y + size) % size) * size + ((x + size) % size);
+              const dome = Math.sqrt(1 - d * d);
+              if (dome * 0.8 + 0.2 > height[i]!) {
+                height[i] = dome * 0.8 + 0.2;
+                albedo[i] = 0.9 + 0.1 * Math.pow(d, 6);
+              }
+            }
+          }
+        }
+      }
+      break;
+    }
     case "grid": {
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
@@ -338,13 +390,15 @@ const NORMAL_STRENGTH: Record<TextureKind, number> = {
   tiles: 2.2,
   marble: 0,
   wood: 0.9,
-  fabric: 3,
+  fabric: 1.2,
   paper: 0.8,
   carpet: 2.5,
   brushed: 0.6,
   speckle: 0.6,
   chevrons: 0,
   ripples: 1.4,
+  glints: 0,
+  suds: 1.6,
   grid: 0,
 };
 

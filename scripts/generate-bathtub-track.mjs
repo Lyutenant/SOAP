@@ -35,13 +35,13 @@ const outDir = join(
 );
 
 // Palette: authored color + visual material preset (TRACK_FORMAT.md).
-const LANE = { color: [0.97, 0.94, 0.96], material: "porcelain" };
+const LANE = { color: [0.9, 0.86, 0.95], material: "porcelain" };
 const CURB = { color: [0.93, 0.72, 0.85], material: "gel" };
 const TUB = { color: [0.98, 0.97, 0.98], material: "porcelain" };
 const WET = { color: [0.72, 0.84, 0.96], material: "porcelain" };
 const OIL = { color: [0.98, 0.55, 0.78], material: "gel" };
-const FOAM_ZONE = { color: [1.0, 1.0, 1.0], material: "fabric" };
-const FOAM = { color: [0.97, 0.98, 1.0], material: "glass" };
+const FOAM_ZONE = { color: [1.0, 1.0, 1.0], material: "foam" };
+const FOAM = { color: [0.98, 0.98, 1.0], material: "foam" };
 const DUCK = {
   body: { color: [1.0, 0.82, 0.12], material: "plastic" },
   beak: { color: [1.0, 0.45, 0.1], material: "plastic" },
@@ -89,7 +89,14 @@ const track = ribbonTrack({
     return 0.16 * Math.sin((k * Math.PI) / 2);
   },
   floor: { color: LANE, thickness: FLOOR_T, name: "lane" },
-  curbs: { color: CURB, height: 0.3, thickness: 0.12, left: true, right: true },
+  curbs: {
+    color: CURB,
+    height: 0.3,
+    thickness: 0.12,
+    left: true,
+    right: true,
+    endCap: true,
+  },
 });
 const L = track.length;
 
@@ -214,11 +221,12 @@ prop(ellipsoid([1.3, 1.1, 1.6], 24, 16), LOOFAH, {
 const gateS = [0.2, 0.4, 0.6, 0.8].map((k) => Math.round(L * k));
 const checkpoints = [
   ...gateS.map((s, i) => ({ id: `cp-${i + 1}`, ...track.gate(s) })),
-  { id: "finish", ...track.gate(L - 1.5, { width: W + 0.3, height: 1.2 }) },
+  // A 6 m run-off past the finish to the end cap.
+  { id: "finish", ...track.gate(L - 6, { width: W + 0.3, height: 1.2 }) },
 ];
 const respawnPoints = checkpoints.map((cp, i) => ({
   checkpointId: cp.id,
-  ...track.transform(i < gateS.length ? gateS[i] + 0.5 : L - 3),
+  ...track.transform(i < gateS.length ? gateS[i] + 0.5 : L - 7.5),
 }));
 const manifest = {
   format: "soaptrack",
@@ -243,7 +251,7 @@ const manifest = {
   respawnPoints,
   // From the headless track bot's best run (plan 011): gold ≈ bot × 1.05,
   // silver × 1.25, bronze × 1.6, rounded to 0.5 s.
-  medals: { gold: 29, silver: 35, bronze: 44.5 },
+  medals: { gold: 27.5, silver: 32.5, bronze: 41.5 },
   pickups: [
     track.pickup(track.nearestS([-0.03, 2.5, 12.0])),
     track.pickup(track.nearestS([13.49, 1.32, 10.52])),

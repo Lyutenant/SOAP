@@ -1,44 +1,29 @@
 /**
  * Node-only headless race harness behind the track bot: NullEngine +
  * Havok, a track package read from disk, and the RaceSim driven by the
- * autopilot at a fixed 60 Hz with no rendering. Never imported by the
+ * BotDriver (botDriver.ts) at a fixed 60 Hz with no rendering. Never imported by the
  * browser bundle (it reads files with node:fs).
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Axis } from "@babylonjs/core/Maths/math.axis";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import HavokPhysics from "@babylonjs/havok";
 import type { SoapInput } from "@soap/physics";
-import type { TrackManifest, Vec3Tuple } from "@soap/track-schema";
 import { GRAVITY, PHYSICS_STEP_SECONDS } from "@soap/physics";
-import {
-  Autopilot,
-  DEFAULT_AUTOPILOT_CONFIG,
-  travelDirection,
-  type AutopilotConfig,
-} from "../track/autopilot";
-import { TRACK_FILTER_GROUP } from "../collisionGroups";
+import type { AutopilotConfig } from "../track/autopilot";
 import {
   instantiateTrack,
   TrackLoadError,
   type LoadedTrack,
 } from "../track/loader";
-import {
-  DEFAULT_RACING_LINE_OPTIONS,
-  planRacingLine,
-  routeStations,
-  type LineGate,
-} from "../track/racingLine";
+import { BotDriver, type BotStyle } from "./botDriver";
 import {
   RaceSim,
-  SOAP_SIZE,
   type RaceSimOptions,
   type RespawnReason,
   type SimInputSource,
@@ -52,6 +37,8 @@ export interface BotRunOptions {
    * route progress — the bot's way out of a spot it cannot drive out of.
    */
   stuckSeconds?: number;
+  /** Driving style (default "racer"), with `autopilot` overrides on top. */
+  style?: BotStyle;
   autopilot?: Partial<AutopilotConfig>;
   /**
    * Plan a racing line through the track geometry (default) instead of
@@ -131,104 +118,6 @@ function readPackageAsset(trackDir: string, asset: string): Uint8Array {
   return new Uint8Array(readFileSync(full));
 }
 
-/**
- * Plan the bot's racing line (see racingLine.ts): floor heights under a
- * lattice of samples along the centerline, measured by downward rays
- * from just above wall height (so walls and obstacle tops read as
- * raised floor, while tunnel roofs above stay out of the way). Returns
- * null when no line connects start and finish.
- */
-function planLine(
-  plugin: HavokPlugin,
-  manifest: TrackManifest,
-): Vec3Tuple[] | null {
-  const options = DEFAULT_RACING_LINE_OPTIONS;
-  // Plan only up to the finish gate: centerlines may run on past it
-  // (into the end wall, on test-flat and office-01).
-  const allStations = routeStations(manifest.route.centerline, options.spacing);
-  const finish = manifest.checkpoints.at(-1)!.position;
-  let last = 0;
-  allStations.forEach((station, i) => {
-    const d = Math.hypot(station.x - finish[0], station.z - finish[2]);
-    const best = allStations[last]!;
-    if (d < Math.hypot(best.x - finish[0], best.z - finish[2])) {
-      last = i;
-    }
-  });
-  const stations = allStations.slice(0, last + 1);
-  const halfWidth = manifest.route.trackWidth * 0.75;
-  const offsets: number[] = [];
-  const samples = Math.round(halfWidth / options.lateralStep);
-  for (let j = -samples; j <= samples; j += 1) {
-    offsets.push(j * options.lateralStep);
-  }
-  const ray = new PhysicsRaycastResult();
-  const from = new Vector3();
-  const to = new Vector3();
-  const query = { membership: 0xffffffff, collideWith: TRACK_FILTER_GROUP };
-  const floorAt = (x: number, y: number, z: number): number => {
-    from.set(x, y + 0.45, z);
-    to.set(x, y - 1.5, z);
-    plugin.raycast(from, to, ray, query);
-    return ray.hasHit ? ray.hitPointWorld.y : NaN;
-  };
-  const heights = stations.map((station) =>
-    offsets.map((offset) => {
-      const x = station.x + station.nx * offset;
-      const z = station.z + station.nz * offset;
-      // A ray exactly on the seam between two abutting floor boxes can
-      // slip through; retry a centimeter along the route either way.
-      let h = floorAt(x, station.y, z);
-      for (const shift of [0.01, -0.01]) {
-        if (Number.isNaN(h)) {
-          h = floorAt(
-            x - station.nz * shift,
-            station.y,
-            z + station.nx * shift,
-          );
-        }
-      }
-      return h;
-    }),
-  );
-  // Each gate constrains the station nearest it to the gate's span.
-  const gates: LineGate[] = manifest.checkpoints.map((checkpoint) => {
-    const [gx, , gz] = checkpoint.position;
-    let nearest = 0;
-    let best = Infinity;
-    stations.forEach((station, i) => {
-      const d = Math.hypot(station.x - gx, station.z - gz);
-      if (d < best) {
-        best = d;
-        nearest = i;
-      }
-    });
-    const station = stations[nearest]!;
-    const center =
-      (gx - station.x) * station.nx + (gz - station.z) * station.nz;
-    const half = checkpoint.width / 2 - options.gateMargin;
-    return {
-      station: nearest,
-      minOffset: center - half,
-      maxOffset: center + half,
-    };
-  });
-  const pickups = (manifest.pickups ?? []).map((pickup) => pickup.position);
-  const plan = planRacingLine(stations, offsets, heights, gates, pickups);
-  if (plan === null) {
-    return null;
-  }
-  return stations.map((station, i) => {
-    const offset = plan[i]!;
-    const j = offsets.indexOf(offset);
-    return [
-      station.x + station.nx * offset,
-      heights[i]![j]! + SOAP_SIZE.height / 2,
-      station.z + station.nz * offset,
-    ];
-  });
-}
-
 /** A race running headless: NullEngine + Havok, no rendering. */
 export interface HeadlessRace {
   scene: Scene;
@@ -306,101 +195,27 @@ export async function runTrackBot(
   options: BotRunOptions = {},
 ): Promise<BotResult> {
   const maxSeconds = options.maxSeconds ?? 120;
-  const stuckSteps = Math.round(
-    (options.stuckSeconds ?? 12) / PHYSICS_STEP_SECONDS,
-  );
   const race = await createHeadlessRace(trackDir);
   const { plugin, track, sim, input } = race;
   try {
-    const line =
-      options.racingLine === false ? null : planLine(plugin, track.manifest);
-    const autopilot = new Autopilot(
-      {
-        centerline: line ?? track.manifest.route.centerline,
-        trackWidth: track.manifest.route.trackWidth,
-      },
-      track.manifest.checkpoints.map((checkpoint) => checkpoint.position),
-      { ...DEFAULT_AUTOPILOT_CONFIG, ...options.autopilot },
-    );
-
-    const heading = new Vector3();
-    const velocity = new Vector3();
-    const rayAngles = autopilot.config.rayAngles;
-    const clearance = rayAngles.map(() => Infinity);
-    const state = {
-      position: sim.soap.position,
-      heading,
-      velocity,
-      nextGate: 0,
-      clearance,
-    };
-    // Sensing rays: horizontal, against track geometry, a little above
-    // the soap's center. Up-facing hits (steeper than ~37°) are floors
-    // and ramps, not obstacles, so they read as clear.
-    const ray = new PhysicsRaycastResult();
-    const from = new Vector3();
-    const to = new Vector3();
-    const query = { membership: 0xffffffff, collideWith: TRACK_FILTER_GROUP };
-    const travel = { x: 0, z: 1 };
-    const sense = (angle: number, reach: number): number => {
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      from.copyFrom(sim.soap.position);
-      from.y += 0.01;
-      to.set(
-        from.x + (travel.x * cos + travel.z * sin) * reach,
-        from.y,
-        from.z + (-travel.x * sin + travel.z * cos) * reach,
-      );
-      plugin.raycast(from, to, ray, query);
-      if (!ray.hasHit || ray.hitNormalWorld.y > 0.8) {
-        return Infinity;
-      }
-      return Vector3.Distance(from, ray.hitPointWorld);
-    };
-    let minMass = 1;
-    const before = new Vector3();
     const respawnLog: BotResult["respawnLog"] = [];
-    let reached = 0;
-    let bestProgress = 0;
-    let stepsSinceProgress = 0;
+    const driver = new BotDriver(sim, plugin, track.manifest, {
+      style: options.style ?? "racer",
+      autopilot: options.autopilot,
+      racingLine: options.racingLine,
+      stuckSeconds: options.stuckSeconds,
+      fallback: input,
+      onRespawn: (reason, at) => {
+        respawnLog.push({ reason, at: [at.x, at.y, at.z] });
+      },
+    });
+    sim.input = driver;
+    let minMass = 1;
     const maxSteps = Math.round(maxSeconds / PHYSICS_STEP_SECONDS);
     for (let step = 0; step < maxSteps && !sim.race.finished; step += 1) {
-      sim.soap.getDirectionToRef(Axis.Z, heading);
-      sim.rig.body.getLinearVelocityToRef(velocity);
-      state.nextGate = sim.race.passedCount;
-      travelDirection(heading, velocity, travel);
-      const reach = autopilot.rayLength(Math.hypot(velocity.x, velocity.z));
-      for (let i = 0; i < rayAngles.length; i += 1) {
-        clearance[i] = sense(rayAngles[i]!, reach);
-      }
-      autopilot.update(state, PHYSICS_STEP_SECONDS, input.current);
-      if (stepsSinceProgress >= stuckSteps) {
-        input.resetQueued = true;
-        stepsSinceProgress = 0;
-      }
-
-      before.copyFrom(sim.soap.position);
       race.step();
-
-      if (sim.pending.respawn !== null) {
-        respawnLog.push({
-          reason: sim.pending.respawn,
-          at: [before.x, before.y, before.z],
-        });
-        sim.pending.respawn = null;
-        autopilot.relocate();
-        bestProgress = 0;
-      }
-      options.onStep?.(sim, input.current, step);
+      options.onStep?.(sim, driver.current, step);
       minMass = Math.min(minMass, sim.consumable.massFraction);
-      reached = Math.max(reached, autopilot.progress);
-      if (autopilot.progress > bestProgress + 0.05) {
-        bestProgress = autopilot.progress;
-        stepsSinceProgress = 0;
-      } else {
-        stepsSinceProgress += 1;
-      }
     }
 
     const p = sim.soap.position;
@@ -414,10 +229,10 @@ export async function runTrackBot(
       checkpoints: { passed: sim.race.passedCount, total: sim.race.totalCount },
       lastPosition: [p.x, p.y, p.z],
       progress: {
-        reached,
-        length: autopilot.routeLength,
+        reached: driver.reached,
+        length: driver.autopilot.routeLength,
       },
-      plannedLine: line !== null,
+      plannedLine: driver.plannedLine,
       respawnLog,
     };
   } finally {

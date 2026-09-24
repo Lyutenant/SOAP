@@ -3,9 +3,9 @@
   "formatVersion": "1.2.0",
   "metadata": {
     "id": "test-flat",
-    "name": "Test Flat",
+    "name": "Practice Strip",
     "author": "SOAP",
-    "description": "Flat development strip with two checkpoints. Not a shipping track."
+    "description": "A short warm-up straight: learn to brake-steer, grab the bubble, burst a boost."
   },
   "scene": {
     "visualModel": "visual.glb",

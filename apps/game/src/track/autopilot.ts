@@ -578,7 +578,8 @@ export function bestOpenAngle(
 ): number {
   let best: number | null = null;
   let bestCost = Infinity;
-  for (const angle of angles) {
+  for (let i = 0; i < angles.length; i += 1) {
+    const angle = angles[i]!;
     if (!isDirectionClear(angles, clearance, reach, angle, 0.6)) {
       continue;
     }

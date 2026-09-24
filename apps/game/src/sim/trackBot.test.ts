@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { AutopilotConfig } from "../track/autopilot";
+import { BOT_STYLES, type BotStyle } from "./botDriver";
 import { runTrackBot, type BotResult } from "./headless";
 
 /**
@@ -23,18 +23,6 @@ const trackIds = JSON.parse(
   readFileSync(join(tracksRoot, "index.json"), "utf8"),
 ) as string[];
 
-/**
- * Driving styles. The soap's handling is chaotic enough that one tuning
- * can meet a trap another drives past, so a track counts as finishable
- * when a style finishes it cleanly — a track no style can finish is a
- * track bug.
- */
-const STYLES: Record<string, Partial<AutopilotConfig>> = {
-  racer: {},
-  careful: { cornerSpeed: 1.5 },
-  steady: { lookaheadBase: 0.7, maxSpeed: 3.5 },
-  coast: { useBoost: false },
-};
 const MAX_SECONDS = 120;
 const MAX_RESPAWNS = 3;
 
@@ -72,10 +60,14 @@ describe("track bot", () => {
     }
     it(`finishes ${id}`, async () => {
       const results: [string, BotResult][] = [];
-      for (const [style, autopilot] of Object.entries(STYLES)) {
+      // The soap's handling is chaotic enough that one tuning can meet a
+      // trap another drives past, so a track counts as finishable when
+      // any style (botDriver.ts BOT_STYLES) finishes it cleanly — a
+      // track none can finish is a track bug.
+      for (const style of Object.keys(BOT_STYLES) as BotStyle[]) {
         const result = await runTrackBot(join(tracksRoot, id), {
           maxSeconds: MAX_SECONDS,
-          autopilot,
+          style,
         });
         console.log(summary(style, result));
         results.push([style, result]);
