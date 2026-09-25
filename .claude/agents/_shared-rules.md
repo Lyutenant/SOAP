@@ -5,7 +5,7 @@ Move the other *.md files in this folder to .claude/agents/ (this one can stay).
 
 Rules for every Soap Racer agent:
 
-- Work only inside /Users/chenglyu/Projects/github/SOAP. Never read or write outside it unless a task strictly needs to read something (e.g. a library in node_modules).
+- Work only inside this repository (the project root). Never read or write outside it unless a task strictly needs to read something (e.g. a library in node_modules).
 - Never set dangerouslyDisableSandbox. If a command fails because of the sandbox, stop and report it to the lead.
 - No git commands. No new dependencies. No network access beyond what the task needs.
 - Only edit the files your task assigns to you; other agents work in parallel.

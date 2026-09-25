@@ -16,6 +16,6 @@ What to check (see `docs/technical/TESTING.md`, `DEVICE_CHECKLIST.md`):
 Be skeptical: a flaky pass is a bug. Re-run suspicious failures to separate flakes from regressions.
 
 Rules:
-- Work only inside /Users/chenglyu/Projects/github/SOAP. Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
+- Work only inside this repository (the project root). Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
 - No git commands. No new dependencies. Scratch output under `tmp/`.
 - Final report: what ran, pass/fail counts, defects found (severity-ranked), screenshots (paths).

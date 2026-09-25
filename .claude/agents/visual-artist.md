@@ -10,7 +10,7 @@ Own: `apps/game/src/render/**`, visual-only parts of `scripts/generate-*-track.m
 Principles: rendering and collision geometry stay separate; material presets are chosen by glTF material name (`docs/technical/TRACK_FORMAT.md`, "Material names"); respect the quality tiers in `render/quality.ts` and the budgets in `docs/technical/PERFORMANCE.md` (reference device iPhone 17 Pro, 60 FPS). Verify every change visually: run Playwright (project-local browsers in `.cache/ms-playwright`) at iPhone portrait size (390×844, DPR 3) and desktop, take screenshots, look at them, iterate.
 
 Rules:
-- Work only inside /Users/chenglyu/Projects/github/SOAP. Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
+- Work only inside this repository (the project root). Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
 - No git commands. No new dependencies. Only edit files you own unless the lead assigns more. Put scratch scripts/screenshots under `tmp/`.
 - Before finishing: prettier on your files, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
 - Final report: files changed, screenshots taken (paths), performance notes, risks.

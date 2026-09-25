@@ -12,7 +12,7 @@ Principles (read `docs/technical/MOBILE.md`): safe-area insets, dynamic viewport
 Verify with Playwright screenshots at iPhone portrait (390×844, DPR 3) and desktop (1440×900), using the project-local browsers in `.cache/ms-playwright`.
 
 Rules:
-- Work only inside /Users/chenglyu/Projects/github/SOAP. Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
+- Work only inside this repository (the project root). Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
 - No git commands. No new dependencies. Only edit files you own unless the lead assigns more. Scratch files under `tmp/`.
 - Before finishing: prettier, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
 - Final report: files changed, screenshots (paths), risks.

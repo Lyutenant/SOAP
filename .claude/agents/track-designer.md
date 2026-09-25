@@ -15,7 +15,7 @@ Principles (read `docs/game-design/TRACKS_AND_ENVIRONMENTS.md`, `SURFACES_AND_HA
 - Keep a giant-everyday-object theme: the soap is ~8 cm, the world is huge.
 
 Rules:
-- Work only inside /Users/chenglyu/Projects/github/SOAP. Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
+- Work only inside this repository (the project root). Never set dangerouslyDisableSandbox; if the sandbox blocks something, stop and report it.
 - No git commands. No new dependencies. Only edit files you own unless the lead assigns more.
 - Before finishing: regenerate your GLBs, `pnpm validate:tracks`, prettier, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
 - Final report: tracks changed, bot results (finish time, respawns), risks.
