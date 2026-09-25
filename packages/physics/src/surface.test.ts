@@ -9,7 +9,7 @@ import { COAST, SoapSim } from "./testing/soapSim";
 const DT = 1 / 60;
 const cfg = DEFAULT_CONSUMABLE_SOAP_CONFIG;
 
-const LEFT_BRAKE = { steer: -1, throttle: 0, brake: 0 };
+const LEFT = { steer: -1, throttle: 0, brake: 0 };
 
 function makeSim(config = cfg) {
   return new SoapSim(new ConsumableSoapController(config), config.mass);
@@ -66,7 +66,7 @@ describe("lateral grip multiplier", () => {
     const drift = (surface?: SurfaceModifier) => {
       const sim = makeSim();
       sim.velocity.z = 3;
-      sim.run(LEFT_BRAKE, 0.5, DT, surface);
+      sim.run(LEFT, 0.5, DT, surface);
       return sim;
     };
     const slippery = drift(modifier({ lateralGripMultiplier: 0.25 }));
@@ -80,11 +80,11 @@ describe("lateral grip multiplier", () => {
 });
 
 describe("steering multiplier", () => {
-  it("scales the brake-steer yaw response", () => {
+  it("scales the steering yaw response", () => {
     const turn = (surface?: SurfaceModifier) => {
       const sim = makeSim();
       sim.velocity.z = 3;
-      sim.run(LEFT_BRAKE, 0.5, DT, surface);
+      sim.run(LEFT, 0.5, DT, surface);
       return Math.abs(sim.yaw);
     };
     expect(turn(modifier({ steeringMultiplier: 0.5 }))).toBeLessThan(turn());

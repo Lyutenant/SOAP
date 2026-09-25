@@ -163,10 +163,17 @@ export function showFirstRunHint(parent: HTMLElement): { dismiss(): void } {
       ? [
           h("div", { className: "hint-card glass" }, [
             h("p", { className: "hint-title", text: "One thumb drives" }),
-            h("p", {
-              className: "hint-text",
-              text: "The soap slides on its own. Grind a side to turn — braking wears the bar.",
-            }),
+            h("p", { className: "hint-text" }, [
+              "Slide left/right to ",
+              h("b", { className: "hint-steer-word", text: "steer" }),
+              " · Pull down to ",
+              h("b", { className: "hint-brake-word", text: "brake" }),
+              " ",
+              h("span", {
+                className: "hint-cost",
+                text: "(braking wears your soap)",
+              }),
+            ]),
           ]),
           h("div", { className: "hint-boost" }, [
             h("span", { text: "Tap for a burst" }),
@@ -187,11 +194,11 @@ export function showFirstRunHint(parent: HTMLElement): { dismiss(): void } {
         ]
       : [
           h("div", { className: "hint-card glass" }, [
-            h("p", { className: "hint-title", text: "Brake to steer" }),
+            h("p", { className: "hint-title", text: "Steer & brake" }),
             h("div", { className: "key-grid" }, [
-              row(["A", "←"], "brake left · turn left"),
-              row(["D", "→"], "brake right · turn right"),
-              row(["S", "Space"], "both brakes"),
+              row(["A", "←"], "steer left"),
+              row(["D", "→"], "steer right"),
+              row(["S", "↓", "Space"], "brake · wears your soap"),
               row(["W", "↑"], "boost burst"),
               row(["R"], "respawn"),
               row(["Enter"], "restart"),

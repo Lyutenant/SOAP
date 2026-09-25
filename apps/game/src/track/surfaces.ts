@@ -10,7 +10,7 @@ import { TRACK_FILTER_GROUP } from "../collisionGroups";
 
 /**
  * Ray length below the soap center. Long enough to reach the ground through
- * any resting tilt (half diagonal ≈ 0.047 m), short enough that airborne
+ * any resting tilt (half diagonal ≈ 0.059 m), short enough that airborne
  * hops read as "no surface".
  */
 const RAY_LENGTH = 0.1;

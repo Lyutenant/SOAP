@@ -12,11 +12,11 @@ import type { Scene } from "@babylonjs/core/scene";
  * layout just shows more of the sides in a wide window.
  */
 export const CAMERA = {
-  radius: 2.0,
-  beta: 1.02, // polar angle from +Y
+  radius: 1.6,
+  beta: 1.1, // polar angle from +Y
   /** How fast the camera swings behind the soap's heading, per second. */
   followRate: 3.5,
-  fov: 1.0,
+  fov: 0.9,
   /**
    * Look-ahead: seconds of horizontal velocity the camera target leads
    * the soap by, clamped to lookAheadMax meters (plan 010). The clamp is
@@ -26,17 +26,20 @@ export const CAMERA = {
    */
   lookAheadTime: 0.35,
   lookAheadMax: 0.5,
-  /** Extra vertical fov (radians) per m/s above cruise speed: speed feel. */
-  fovPerOverspeed: 0.05,
-  fovMaxKick: 0.18,
-  cruiseSpeed: 4,
+  /**
+   * Speed feel: the vertical fov widens with speed (fraction of
+   * `fovFullSpeed`), up to `fovSpeedKick` radians on top of `fov` —
+   * low, close, and widening is what makes a chase cam feel fast.
+   */
+  fovSpeedKick: 0.3,
+  fovFullSpeed: 8,
   /**
    * Landscape windows (desktop): the portrait tuning shows a very wide
    * horizontal angle there and the soap reads tiny, so wide frames
    * narrow the vertical fov and pull the camera in a little.
    */
   landscapeFov: 0.72,
-  landscapeRadius: 1.7,
+  landscapeRadius: 1.4,
   /**
    * Portrait frames lift the soap toward the middle of the screen: the
    * bottom ~27% belongs to the thumb pad and boost button, and a soap
@@ -136,10 +139,8 @@ export class ChaseCamera {
 
     // Speed feel: widen the fov above cruise (boosts, downhill).
     const speed = Math.hypot(velocity.x, velocity.z);
-    const kickTarget = Math.min(
-      CAMERA.fovMaxKick,
-      Math.max(0, speed - CAMERA.cruiseSpeed) * CAMERA.fovPerOverspeed,
-    );
+    const kickTarget =
+      CAMERA.fovSpeedKick * Math.min(1.15, speed / CAMERA.fovFullSpeed);
     this.fovKick += (kickTarget - this.fovKick) * Math.min(1, dt * 4);
     const landscape = Math.min(
       1,

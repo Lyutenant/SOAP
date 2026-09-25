@@ -3,6 +3,8 @@ import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imagePro
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import "@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent";
+import { Effect } from "@babylonjs/core/Materials/effect";
+import { PostProcess } from "@babylonjs/core/PostProcesses/postProcess";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Theme } from "./environment";
 import type { QualitySettings } from "./quality";
@@ -10,8 +12,30 @@ import type { QualitySettings } from "./quality";
 export interface PostFx {
   /** 0..1 extra punch while boosting: bloom + chromatic kick. */
   setBoost(amount: number): void;
+  /** 0..1 speed feel: radial edge blur (speed lines) strength. */
+  setSpeed(amount: number): void;
   dispose(): void;
 }
+
+// Radial "speed lines" blur: samples toward the screen center, weighted
+// so the middle (where the soap is) stays sharp and the edges streak.
+Effect.ShadersStore["soapSpeedBlurFragmentShader"] = `
+precision highp float;
+varying vec2 vUV;
+uniform sampler2D textureSampler;
+uniform float strength;
+uniform vec2 center;
+void main(void) {
+  vec2 dir = vUV - center;
+  float edge = smoothstep(0.18, 0.75, length(dir * vec2(1.0, 0.8)));
+  float k = strength * edge;
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    float t = float(i) / 7.0;
+    acc += texture2D(textureSampler, vUV - dir * k * t * 0.12);
+  }
+  gl_FragColor = acc / 8.0;
+}`;
 
 /**
  * The look: ACES tone mapping, gentle contrast and saturation, bloom on
@@ -31,7 +55,7 @@ export function createPostFx(
   processing.contrast = 1.12;
 
   if (!quality.postProcessing) {
-    return { setBoost() {}, dispose() {} };
+    return { setBoost() {}, setSpeed() {}, dispose() {} };
   }
 
   const pipeline = new DefaultRenderingPipeline("look", true, scene, [camera]);
@@ -67,14 +91,39 @@ export function createPostFx(
   pipeline.chromaticAberration.aberrationAmount = 0;
   pipeline.chromaticAberration.radialIntensity = 1.2;
 
+  // Speed lines on the high tier only (a full-screen 8-tap pass).
+  let speedBlur: PostProcess | null = null;
+  let speedStrength = 0;
+  if (quality.tier === "high") {
+    speedBlur = new PostProcess(
+      "speed-blur",
+      "soapSpeedBlur",
+      ["strength", "center"],
+      null,
+      1,
+      camera,
+    );
+    speedBlur.onApply = (effect) => {
+      effect.setFloat("strength", speedStrength);
+      // The soap sits a little below center in the portrait frame.
+      effect.setFloat2("center", 0.5, 0.46);
+    };
+  }
+  let boostAmount = 0;
+
   return {
+    setSpeed(amount) {
+      speedStrength = Math.min(1, amount + boostAmount * 0.6);
+    },
     setBoost(amount) {
+      boostAmount = amount;
       pipeline.bloomWeight = 0.22 + amount * 0.25;
       if (pipeline.chromaticAberrationEnabled) {
         pipeline.chromaticAberration.aberrationAmount = amount * 18;
       }
     },
     dispose() {
+      speedBlur?.dispose();
       pipeline.dispose();
     },
   };

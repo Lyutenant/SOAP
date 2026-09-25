@@ -1,5 +1,6 @@
 import "./ui/styles.css";
 import { createGame, type GameEvent } from "./game";
+import { BRAKE_DEAD_ZONE } from "./input";
 import { showTrackMenu } from "./menu";
 import { installZoomGuards } from "./preventZoom";
 import { isBotStyle } from "./sim/botDriver";
@@ -50,6 +51,10 @@ const params = new URLSearchParams(window.location.search);
 if (params.get("touch") === "1") {
   document.body.classList.add("force-touch");
 }
+// The pad's glide line is drawn where input.ts starts braking.
+document
+  .getElementById("analog-pad")
+  ?.style.setProperty("--brake-start", `${BRAKE_DEAD_ZONE * 100}%`);
 
 const canvas = document.getElementById("game-canvas");
 const gameRoot = document.getElementById("game-root");

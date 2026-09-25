@@ -1492,10 +1492,21 @@ body.gated #ctl-menu {
 }
 
 /* Analog pad — the touch control surface (one thumb drives
-   everything): thumb x from the center seam = steer force, depth below
-   the top band = brake force. Live fill bars read the --steer/--brake
-   custom properties PlayerInput sets on the pad. */
+   everything). Two axes, drawn so they read apart at a glance:
+   - horizontal = steer: thumb x from the center seam, through a dead
+     zone and an expo curve. Chevrons sit sparse near the seam and grow
+     bigger, bolder and closer together toward the edges (full lock);
+     each one lights up once the commanded steer reaches it.
+   - vertical = brake: the top band above the glide line is clear (no
+     brake); below it the pad shades to warm red at the bottom, where
+     braking is hardest — and braking is what wears the bar.
+   Live fills read the --steer (-1..1) / --brake (0..1) custom
+   properties PlayerInput sets on the pad; --brake-start is synced to
+   input.ts BRAKE_DEAD_ZONE by main.ts. No backdrop-filter (perf). */
 #analog-pad {
+  --brake-start: 15%;
+  /* The chevron lane sits just under the glide line. */
+  --steer-row: calc(var(--brake-start) + 17%);
   position: fixed;
   z-index: 2;
   bottom: 0;
@@ -1506,90 +1517,230 @@ body.gated #ctl-menu {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  background: linear-gradient(
-    to bottom,
-    rgba(9, 19, 37, 0.1),
-    rgba(9, 19, 37, 0.58)
-  );
+  /* Steer lane (a soft dark band behind the chevrons), the warm brake
+     shading below the glide line, and a light navy base for contrast. */
+  background:
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--steer-row) - 24px),
+      rgba(9, 19, 37, 0.24) var(--steer-row),
+      transparent calc(var(--steer-row) + 24px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent var(--brake-start),
+      rgba(255, 110, 92, 0.06) var(--brake-start),
+      rgba(255, 92, 76, 0.34) 100%
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(9, 19, 37, 0.04),
+      rgba(9, 19, 37, 0.12) var(--brake-start),
+      rgba(9, 19, 37, 0.5)
+    );
   border-top: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 #analog-pad > * {
   pointer-events: none;
 }
-/* Where the brake band begins (input.ts BRAKE_DEAD_ZONE). */
-#analog-pad::after {
-  content: "";
+/* Glide line: where braking starts (input.ts BRAKE_DEAD_ZONE). */
+.pad-brake-line {
   position: absolute;
   left: 0;
   right: 0;
-  top: 25%;
-  border-top: 1px dashed rgba(255, 255, 255, 0.14);
-  pointer-events: none;
+  top: var(--brake-start);
+  border-top: 1.5px solid rgba(255, 184, 172, 0.5);
 }
+/* Brake force rises from the bottom of the brake band. */
 #pad-brake-fill {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: var(--brake-start);
+  bottom: 0;
   background: linear-gradient(
     to top,
-    rgba(255, 128, 118, 0.42),
-    rgba(255, 128, 118, 0.08)
+    rgba(255, 86, 70, 0.6),
+    rgba(255, 128, 110, 0.14)
   );
+  box-shadow: inset 0 2px 0 rgba(255, 196, 186, 0.8);
   transform: scaleY(var(--brake, 0));
   transform-origin: bottom;
 }
+/* Steer zero, between the STEER and BRAKE labels. */
+#pad-seam {
+  position: absolute;
+  top: calc(var(--steer-row) + 12px);
+  bottom: calc(var(--safe-b) + 46px);
+  left: 50%;
+  border-left: 1.5px dashed rgba(255, 255, 255, 0.22);
+}
+/* Commanded steer: a mint band growing from the seam toward the thumb
+   side (scaleX(-s) mirrors it left), strongest at its leading end. */
 #pad-steer-fill {
   position: absolute;
-  top: 0;
+  top: var(--steer-row);
   left: 50%;
   width: 50%;
-  height: 5px;
-  border-radius: 0 3px 3px 0;
-  background: linear-gradient(90deg, var(--mint), var(--mint-hi));
-  box-shadow: 0 0 10px rgba(63, 217, 165, 0.7);
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(
+    90deg,
+    rgba(143, 242, 207, 0.04),
+    rgba(63, 217, 165, 0.55)
+  );
+  box-shadow: inset -3px 0 0 var(--mint-hi);
   transform: scaleX(var(--steer, 0));
   transform-origin: left;
 }
-#pad-seam {
+/* Steer chevrons. --x: distance from the seam as a fraction of the
+   half-width; --t: the steer (0..1) at which it lights — the input.ts
+   pad curve (7% dead zone, expo k 0.55) evaluated at --x; --s size,
+   --w stroke, --o resting opacity. Positions follow an expo curve:
+   equal steps of steer land closer together toward the edge. */
+.pad-chevs {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  border-left: 2px dashed rgba(255, 255, 255, 0.28);
+  inset: 0;
 }
+.pad-chevs i,
 .pad-hint {
+  --on: clamp(0, (var(--steer, 0) - var(--t)) * 40 + 1, 1);
   position: absolute;
+  top: var(--steer-row);
+  left: calc(50% + var(--x) * 50%);
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  color: #fff;
+  opacity: calc(var(--o) + (1 - var(--o)) * var(--on));
+  transform: scale(calc(1 + 0.2 * var(--on)));
+}
+.pad-chevs.l i,
+#pad-hint-left {
+  --on: clamp(0, (var(--steer, 0) * -1 - var(--t)) * 40 + 1, 1);
+  left: calc(50% - var(--x) * 50%);
+}
+.pad-chevs.l i {
+  transform: scale(calc(-1 - 0.2 * var(--on)), calc(1 + 0.2 * var(--on)));
+}
+.pad-chevs i::before,
+.pad-chevs i::after {
+  content: "";
+  position: absolute;
+  right: 23%;
   top: 50%;
-  width: 26px;
-  height: 26px;
-  color: rgba(255, 255, 255, 0.55);
-  transform: translateY(-50%);
+  width: 75%;
+  height: var(--w);
+  margin-top: calc(var(--w) / -2);
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: calc(100% - var(--w) / 2) 50%;
+}
+.pad-chevs i::before {
+  transform: rotate(45deg);
+}
+.pad-chevs i::after {
+  transform: rotate(-45deg);
+}
+.pad-chevs i:nth-child(1) {
+  --x: 0.3;
+  --t: 0.12;
+  --s: 11px;
+  --w: 2.5px;
+  --o: 0.26;
+}
+.pad-chevs i:nth-child(2) {
+  --x: 0.54;
+  --t: 0.3;
+  --s: 15px;
+  --w: 3px;
+  --o: 0.38;
+}
+.pad-chevs i:nth-child(3) {
+  --x: 0.72;
+  --t: 0.5;
+  --s: 19px;
+  --w: 3.5px;
+  --o: 0.52;
+}
+/* Edge arrows: full lock. */
+.pad-hint {
+  --x: 0.87;
+  --t: 0.95;
+  --s: 28px;
+  --o: 0.72;
 }
 .pad-hint svg {
+  display: block;
   width: 100%;
   height: 100%;
   fill: none;
   stroke: currentColor;
-  stroke-width: 3;
+  stroke-width: 3.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#pad-hint-left {
-  left: 12px;
-}
-#pad-hint-right {
-  right: 12px;
-}
+.pad-glide-label,
+.pad-steer-label,
 .pad-brake-label {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--safe-b) + 6px);
-  transform: translateX(-50%);
-  font-size: 0.66rem;
   font-weight: 900;
-  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.pad-glide-label {
+  top: calc(var(--brake-start) / 2);
+  transform: translate(-50%, -50%);
+  font-size: 0.56rem;
+  letter-spacing: 0.26em;
+  color: rgba(255, 255, 255, 0.55);
+}
+.pad-steer-label {
+  top: var(--steer-row);
+  transform: translate(-50%, -50%);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  color: var(--mint-hi);
+  opacity: 0.8;
+}
+.pad-brake-label {
+  bottom: calc(var(--safe-b) + 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: #ffc9c1;
+  opacity: calc(0.7 + 0.3 * var(--brake, 0));
+  transform: translateX(-50%);
+}
+.pad-brake-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+}
+/* Wear icon: the bar's old outline, dashed, over what's left of it. */
+.pad-brake-name svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+.pad-brake-name .wear-was {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-dasharray: 2.4 2.2;
+}
+.pad-brake-cost {
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: rgba(255, 214, 206, 0.85);
 }
 /* Thumb indicator: centered on the touch point by the negative
    margins; PlayerInput moves it via transform. */
@@ -1960,6 +2111,16 @@ body.gated #ctl-menu {
   line-height: 1.35;
   color: var(--ink-soft);
 }
+.hint-steer-word {
+  color: var(--mint-hi);
+}
+.hint-brake-word {
+  color: #ffc2bb;
+}
+.hint-cost {
+  white-space: nowrap;
+  color: var(--ink-mute);
+}
 .hint-boost {
   position: absolute;
   left: 50%;
@@ -1990,55 +2151,63 @@ body.gated #ctl-menu {
   bottom: 0;
   height: 20dvh;
 }
+/* Pill positions mirror the pad: steer on the chevron lane (32%),
+   brake below it, the ghost thumb starting in the glide band (15%). */
 .hint-steer {
   position: absolute;
-  top: 10%;
+  top: 32%;
   background: var(--mint-hi);
   color: #053223;
+  transform: translate(-50%, -50%);
 }
 .hint-steer.left {
-  left: 46px;
+  left: 27%;
 }
 .hint-steer.right {
-  right: 46px;
+  left: 73%;
 }
 .hint-brake {
   position: absolute;
   left: 50%;
-  top: 56%;
-  transform: translateX(-50%);
+  top: 52%;
+  transform: translate(-50%, -50%);
   background: #ffc2bb;
   color: #4a0f0a;
 }
 .ghost-thumb {
   position: absolute;
   left: 50%;
-  top: 14%;
+  top: 7.5%;
   width: 44px;
   height: 44px;
-  margin-left: -22px;
+  margin: -22px 0 0 -22px;
   box-sizing: border-box;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.9);
   background: rgba(255, 255, 255, 0.3);
-  animation: ghost 3.6s ease-in-out infinite;
+  animation: ghost 4.2s ease-in-out infinite;
 }
+/* Steer is sideways only (slide left, back, right, back); brake is
+   straight down and back up to the glide band. */
 @keyframes ghost {
   0%,
   100% {
     transform: translate(0, 0);
   }
-  20% {
-    transform: translate(-30vw, 0);
+  17% {
+    transform: translate(-34vw, 0);
   }
-  40% {
+  34% {
     transform: translate(0, 0);
   }
-  60% {
-    transform: translate(30vw, 0);
+  51% {
+    transform: translate(34vw, 0);
   }
-  80% {
-    transform: translate(0, 9dvh);
+  66% {
+    transform: translate(0, 0);
+  }
+  82% {
+    transform: translate(0, 13dvh);
   }
 }
 .key-grid {
@@ -2049,7 +2218,7 @@ body.gated #ctl-menu {
 }
 .key-row {
   display: grid;
-  grid-template-columns: 7.5rem 1fr;
+  grid-template-columns: 8.75rem 1fr;
   align-items: center;
   gap: 12px;
   font-size: 0.92rem;

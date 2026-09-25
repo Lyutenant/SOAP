@@ -5,7 +5,7 @@
     "id": "test-flat",
     "name": "Practice Strip",
     "author": "SOAP",
-    "description": "A short warm-up straight: learn to brake-steer, grab the bubble, burst a boost."
+    "description": "A short warm-up straight: learn to steer and brake, grab the bubble, burst a boost."
   },
   "scene": {
     "visualModel": "visual.glb",
@@ -48,5 +48,5 @@
     }
   ],
   "pickups": [{ "position": [0, 0.15, 5], "kind": "boost" }],
-  "medals": { "gold": 2, "silver": 2.5, "bronze": 3 }
+  "medals": { "gold": 1.5, "silver": 2, "bronze": 2.5 }
 }

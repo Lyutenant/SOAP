@@ -9,6 +9,7 @@ import {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
   PHYSICS_STEP_SECONDS,
+  SOAP_SIZE,
   isStalledStep,
 } from "@soap/physics";
 import type { TrackManifest, TrackSurface } from "@soap/track-schema";
@@ -16,8 +17,11 @@ import { SoapRig } from "../soap";
 import { RaceState } from "../track/race";
 import { SurfaceTracker } from "../track/surfaces";
 
-/** Placeholder soap dimensions in meters. See docs/game-design/TRACKS_AND_ENVIRONMENTS.md. */
-export const SOAP_SIZE = { width: 0.05, height: 0.025, depth: 0.08 };
+/**
+ * The soap collider size lives in @soap/physics (one source of truth);
+ * re-exported for the presentation layer.
+ */
+export { SOAP_SIZE };
 
 /** Fraction of the bar restored by a zero-mass respawn. */
 const RESPAWN_MASS = 0.35;
@@ -25,7 +29,8 @@ const PICKUP_RADIUS = 0.25;
 /** Boost-charge economy: pickups grant charges, the GO button spends one. */
 export const START_CHARGES = 2;
 export const MAX_CHARGES = 3;
-const BOOST_DELTA_V = 2.5;
+/** Boost burst in m/s: ~64% of the 5.5 m/s cruise (was 2.5 on 4). */
+const BOOST_DELTA_V = 3.5;
 /** Steps of consecutive stall (isStalledStep) before the fail respawn. */
 const STALL_STEPS = 60;
 /**

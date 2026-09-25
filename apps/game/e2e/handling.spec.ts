@@ -26,7 +26,8 @@ test("the launch drives without throttle and braking wears the bar", async ({
     { timeout: 30_000 },
   );
 
-  // Grinding both brakes wears the bar down and slows the soap.
+  // A held brake (S) grinds the bar down and slows the soap — braking
+  // is the only thing that wears it.
   const before = await page.evaluate(
     () => window.__SOAP_DEBUG__!.stepStats().mass,
   );
@@ -95,19 +96,20 @@ test("pickups grant boost charges and W spends one as a burst", async ({
   );
   // Cruise-holding regression (also pins that Havok contact friction
   // stays neutral): launch speed equals the emergent top speed, so
-  // after 6 m of coasting the 4 m/s is intact.
+  // after 6 m of coasting the 5.5 m/s is intact.
   expect(
     await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
-  ).toBeGreaterThan(3.7);
+  ).toBeGreaterThan(5.1);
   expect(
     await page.evaluate(() => window.__SOAP_DEBUG__!.stepStats().charges),
   ).toBe(3);
 
-  // W is the boost button: an instant burst (~+2.5 on ~4 coasting)
-  // and one charge consumed.
+  // W is the boost button: an instant burst (~+3.5 on ~5.5 coasting;
+  // test-flat has no pads, so only the burst passes 7.5) and one
+  // charge consumed.
   await page.keyboard.down("KeyW");
   await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() > 5.5,
+    () => window.__SOAP_DEBUG__!.horizontalSpeed() > 7.5,
     undefined,
     { timeout: 10_000 },
   );

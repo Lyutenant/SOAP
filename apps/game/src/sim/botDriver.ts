@@ -3,7 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import type { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import type { SoapInput } from "@soap/physics";
-import { PHYSICS_STEP_SECONDS } from "@soap/physics";
+import { PHYSICS_STEP_SECONDS, SOAP_SIZE } from "@soap/physics";
 import type { TrackManifest, Vec3Tuple } from "@soap/track-schema";
 import { TRACK_FILTER_GROUP } from "../collisionGroups";
 import {
@@ -19,12 +19,7 @@ import {
   routeStations,
   type LineGate,
 } from "../track/racingLine";
-import {
-  SOAP_SIZE,
-  type RaceSim,
-  type RespawnReason,
-  type SimInputSource,
-} from "./raceSim";
+import type { RaceSim, RespawnReason, SimInputSource } from "./raceSim";
 
 /**
  * The track bot's driver, browser-safe (no Node imports): it plans a
@@ -41,8 +36,8 @@ import {
  */
 export const BOT_STYLES = {
   racer: {},
-  careful: { cornerSpeed: 1.5 },
-  steady: { lookaheadBase: 0.7, maxSpeed: 3.5 },
+  careful: { cornerSpeed: 3 },
+  steady: { lookaheadBase: 0.7, maxSpeed: 4.5 },
   coast: { useBoost: false },
 } satisfies Record<string, Partial<AutopilotConfig>>;
 

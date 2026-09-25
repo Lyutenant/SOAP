@@ -43,7 +43,7 @@ Test:
 (`apps/game/src/sim/headless.ts`), the same `RaceSim` fixed step as
 the game, the track loaded from disk through the loader's
 `instantiateTrack` seam, and a pure autopilot
-(`apps/game/src/track/autopilot.ts`) steering by differential braking
+(`apps/game/src/track/autopilot.ts`) steering and braking like a player
 along a racing line planned through the collision geometry
 (`apps/game/src/track/racingLine.ts`). A track passes when one of a
 few driving styles finishes it within the time limit and respawn

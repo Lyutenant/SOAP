@@ -26,7 +26,8 @@ Target:
 The soap uses:
 
 - one dynamic rigid body;
-- rounded-box or convex-hull collider;
+- rounded-box or convex-hull collider, sized by `SOAP_SIZE`
+  (`packages/physics`, the single source of truth);
 - configurable mass;
 - configurable center of mass;
 - constrained maximum angular speed;
@@ -39,14 +40,18 @@ The controller (`ConsumableSoapController`; intent in
 
 - auto-cruise: fixed inherent acceleration against speed-proportional
   drag (emergent top speed, no player throttle);
-- differential-brake steering torque (one-sided brake yaws toward the
-  braked side, authority peaks then tapers with speed);
-- weathervane align torque while coasting;
-- lateral-velocity damping with both-brake grip boost;
+- steering as a target yaw rate tracked by a stiff yaw servo
+  (authority grows from zero with speed, peaks near cruise, tapers
+  gently above); steering never brakes or wears;
+- weathervane target yaw rate while the steer is released;
+- brake friction (`brake²`) as forward drag, plus linear lateral-grip
+  boost;
+- lateral-velocity damping, with most of the slide's scrubbed speed
+  returned along the heading (`gripRetention`);
 - pad forces from boost surfaces;
 - angular damping;
 - upright stabilization;
-- wear accounting (brake force × distance drains `massFraction`);
+- wear accounting (brake friction × distance drains `massFraction`);
 - reset behavior.
 
 ## Velocity decomposition

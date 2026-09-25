@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
+  SOAP_SIZE,
   isStalledStep,
 } from "./consumable";
 import { createSoapBodyState, createSoapForces } from "./controller";
@@ -10,10 +11,12 @@ import { COAST, SoapSim } from "./testing/soapSim";
 
 const DT = 1 / 60;
 const cfg = DEFAULT_CONSUMABLE_SOAP_CONFIG;
+const DEG = Math.PI / 180;
 
-const LEFT_BRAKE = { steer: -1, throttle: 0, brake: 0 };
-const RIGHT_BRAKE = { steer: 1, throttle: 0, brake: 0 };
-const BOTH_BRAKES = { steer: 0, throttle: 0, brake: 1 };
+const LEFT = { steer: -1, throttle: 0, brake: 0 };
+const RIGHT = { steer: 1, throttle: 0, brake: 0 };
+const BRAKE = { steer: 0, throttle: 0, brake: 1 };
+const LIGHT_BRAKE = { steer: 0, throttle: 0, brake: 0.3 };
 
 /** SoapSim integrating a consumable-soap controller. */
 function makeSim(config = cfg) {
@@ -30,53 +33,69 @@ const WET = { ...NEUTRAL_SURFACE_MODIFIER, lateralGripMultiplier: 0.3 };
 // side. Throttle still propels nothing (it is the boost button).
 const TOP_SPEED = cfg.cruiseAccel / cfg.forwardDrag;
 
+/** Heading of the horizontal velocity, radians (atan2(x, z)). */
+const pathAngle = (sim: SoapSim) => Math.atan2(sim.velocity.x, sim.velocity.z);
+
+describe("soap size", () => {
+  it("is the 1.4× bar (owner device pass 2026-09-24)", () => {
+    expect(SOAP_SIZE.width).toBeCloseTo(0.07, 10);
+    expect(SOAP_SIZE.height).toBeCloseTo(0.035, 10);
+    expect(SOAP_SIZE.depth).toBeCloseTo(0.112, 10);
+  });
+});
+
 describe("auto-cruise", () => {
+  it("cruises at 5.5 m/s, the launch speed", () => {
+    expect(TOP_SPEED).toBeCloseTo(5.5, 10);
+    expect(cfg.launchSpeed).toBe(TOP_SPEED);
+  });
+
   it("from rest the soap cruises up to top speed on its own", () => {
     const { sim } = makeSim();
     sim.run(COAST, 6, DT);
-    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.85);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.95);
     expect(sim.horizontalSpeed()).toBeLessThanOrEqual(TOP_SPEED * 1.01);
   });
 
   it("converges to top speed from below and from above", () => {
     const slow = makeSim().sim;
-    slow.velocity.z = 2;
+    slow.velocity.z = 2.5;
     slow.run(COAST, 2, DT);
-    expect(slow.horizontalSpeed()).toBeGreaterThan(2.5);
+    expect(slow.horizontalSpeed()).toBeGreaterThan(4.5);
     expect(slow.horizontalSpeed()).toBeLessThan(TOP_SPEED);
 
     const fast = makeSim().sim;
-    fast.velocity.z = 6;
+    fast.velocity.z = 8;
     fast.run(COAST, 2, DT);
-    expect(fast.horizontalSpeed()).toBeLessThan(5.5);
+    expect(fast.horizontalSpeed()).toBeLessThan(7.5);
     expect(fast.horizontalSpeed()).toBeGreaterThan(TOP_SPEED);
 
-    slow.run(COAST, 6, DT);
-    fast.run(COAST, 6, DT);
+    slow.run(COAST, 8, DT);
+    fast.run(COAST, 8, DT);
     expect(slow.horizontalSpeed()).toBeCloseTo(TOP_SPEED, 1);
     expect(fast.horizontalSpeed()).toBeCloseTo(TOP_SPEED, 1);
   });
 
-  it("a scrubbed turn self-recovers to cruise (the stranding fix)", () => {
+  it("a braked corner entry self-recovers to cruise", () => {
     const { sim } = makeSim();
     sim.velocity.z = TOP_SPEED;
-    sim.run(LEFT_BRAKE, 1, DT);
-    expect(sim.horizontalSpeed()).toBeLessThan(2.5);
-    sim.run(COAST, 3, DT);
-    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.8);
+    sim.run(BRAKE, 0.6, DT);
+    expect(sim.horizontalSpeed()).toBeLessThan(2);
+    sim.run(COAST, 2, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.85);
   });
 
-  it("full both-sided braking floors the speed but never stops", () => {
+  it("a full brake floors the speed but never stops", () => {
     const { sim } = makeSim();
     sim.velocity.z = TOP_SPEED;
-    sim.run(BOTH_BRAKES, 3, DT);
+    sim.run(BRAKE, 3, DT);
     const floor = sim.horizontalSpeed();
-    expect(floor).toBeGreaterThan(0.4);
+    expect(floor).toBeGreaterThan(0.5);
     expect(floor).toBeLessThan(1.2);
-    sim.run(BOTH_BRAKES, 2, DT);
-    expect(sim.horizontalSpeed()).toBeGreaterThan(0.4);
+    sim.run(BRAKE, 2, DT);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(0.5);
     sim.run(COAST, 3, DT);
-    expect(sim.horizontalSpeed()).toBeGreaterThan(3);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(4.5);
   });
 });
 
@@ -105,18 +124,18 @@ describe("corner-exit recovery boost", () => {
   it("leaves decay from above cruise (boost tails) bit-identical", () => {
     const tail = (config = cfg) => {
       const { sim } = makeSim(config);
-      sim.velocity.z = 6;
+      sim.velocity.z = 8;
       sim.run(COAST, 2, DT);
       return sim.horizontalSpeed();
     };
     expect(tail()).toBe(tail(noBoost));
   });
 
-  it("leaves the full both-brake floor where it always was", () => {
+  it("leaves the full-brake floor where it always was", () => {
     const floor = (config = cfg) => {
       const { sim } = makeSim(config);
       sim.velocity.z = 3;
-      sim.run(BOTH_BRAKES, 4, DT);
+      sim.run(BRAKE, 4, DT);
       return sim.horizontalSpeed();
     };
     expect(floor()).toBeCloseTo(floor(noBoost), 6);
@@ -129,6 +148,7 @@ describe("acceleration pads (boost surfaces)", () => {
     sim.run(COAST, 1, DT, PAD);
     expect(sim.horizontalSpeed()).toBeGreaterThan(0.5);
     sim.run(COAST, 30, DT, PAD);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 1.2);
     expect(sim.horizontalSpeed()).toBeLessThanOrEqual(
       cfg.maxPadSpeed * PAD.boostMultiplier * 1.01,
     );
@@ -143,66 +163,188 @@ describe("acceleration pads (boost surfaces)", () => {
   });
 });
 
-describe("differential friction steering", () => {
-  it("left brake yaws the nose left, right brake right, both slow the soap", () => {
+describe("steering: a direct turn, decoupled from the brake", () => {
+  it("steer left yaws the nose left, steer right yaws it right", () => {
     const left = makeSim().sim;
-    left.velocity.z = 3;
-    left.run(LEFT_BRAKE, 0.5, DT);
+    left.velocity.z = TOP_SPEED;
+    left.run(LEFT, 0.3, DT);
     expect(left.yaw).toBeGreaterThan(0);
+    expect(pathAngle(left)).toBeGreaterThan(0);
 
     const right = makeSim().sim;
-    right.velocity.z = 3;
-    right.run(RIGHT_BRAKE, 0.5, DT);
+    right.velocity.z = TOP_SPEED;
+    right.run(RIGHT, 0.3, DT);
     expect(right.yaw).toBeLessThan(0);
-
-    const coast = makeSim().sim;
-    coast.velocity.z = 3;
-    coast.run(COAST, 0.5, DT);
-    expect(left.horizontalSpeed()).toBeLessThan(coast.horizontalSpeed());
+    expect(pathAngle(right)).toBeLessThan(0);
   });
 
-  it("equal braking is straight braking: no yaw, more slowdown than coasting", () => {
-    const braking = makeSim().sim;
-    braking.velocity.z = 3;
-    braking.run(BOTH_BRAKES, 1, DT);
-    expect(braking.yaw).toBeCloseTo(0, 10);
+  it("steering neither brakes nor wears the bar", () => {
+    const { controller, sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(LEFT, 2, DT);
+    // A held full-lock turn keeps most of the cruise (only the drift's
+    // own slide costs a little), and costs no soap at all.
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.85);
+    expect(controller.massFraction).toBe(1);
 
-    const coasting = makeSim().sim;
-    coasting.velocity.z = 3;
-    coasting.run(COAST, 1, DT);
-    expect(braking.horizontalSpeed()).toBeLessThan(coasting.horizontalSpeed());
+    // No brake-drag force either: pure steer vs coast differ only in
+    // the torque on the first step.
+    const forces = (steer: number) => {
+      const c = new ConsumableSoapController(cfg);
+      const state = createSoapBodyState();
+      const out = createSoapForces();
+      state.linearVelocity.z = TOP_SPEED;
+      c.step(state, { steer, throttle: 0, brake: 0 }, out);
+      return out;
+    };
+    const steered = forces(-1);
+    const coasting = forces(0);
+    expect(steered.force.z).toBe(coasting.force.z);
+    expect(steered.force.x).toBe(coasting.force.x);
+    expect(steered.torque.y).toBeGreaterThan(0);
   });
 
-  it("friction steering has no authority at standstill", () => {
+  it("is agile: ~90% of the target yaw rate within 0.12 s at cruise", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(LEFT, 0.12, DT);
+    const early = sim.yawRate;
+    sim.run(LEFT, 1.5, DT);
+    const steady = sim.yawRate;
+    expect(early / steady).toBeGreaterThan(0.85);
+    // Well above the brake-steer model's ~130°/s peak.
+    expect(steady).toBeGreaterThan(165 * DEG);
+    expect(steady).toBeLessThan(200 * DEG);
+  });
+
+  it("full lock at cruise holds a 1.5–2.5 m turn radius", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(LEFT, 1.5, DT);
+    const before = pathAngle(sim);
+    sim.run(LEFT, 0.25, DT);
+    const turned = pathAngle(sim) - before;
+    const radius = (sim.horizontalSpeed() * 0.25) / turned;
+    expect(radius).toBeGreaterThan(1.5);
+    expect(radius).toBeLessThan(2.5);
+  });
+
+  it("carries the soap through a 90° corner in well under a second", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    let t = 0;
+    while (pathAngle(sim) < Math.PI / 2 && t < 2) {
+      sim.step(LEFT, DT);
+      t += DT;
+    }
+    expect(t).toBeLessThan(0.8);
+    expect(sim.horizontalSpeed()).toBeGreaterThan(TOP_SPEED * 0.85);
+  });
+
+  it("has no authority at standstill", () => {
     const controller = new ConsumableSoapController(cfg);
     const state = createSoapBodyState();
     const out = createSoapForces();
-    controller.step(state, LEFT_BRAKE, out);
+    controller.step(state, LEFT, out);
     expect(out.torque.y).toBe(0);
+  });
+
+  it("authority peaks at steerPeakSpeed and tapers gently above it", () => {
+    const torqueAt = (speed: number) => {
+      const controller = new ConsumableSoapController(cfg);
+      const state = createSoapBodyState();
+      const out = createSoapForces();
+      state.forward.z = 1;
+      state.linearVelocity.z = speed;
+      controller.step(state, LEFT, out);
+      return out.torque.y;
+    };
+    const slow = torqueAt(cfg.steerPeakSpeed / 4);
+    const atPeak = torqueAt(cfg.steerPeakSpeed);
+    const fast = torqueAt(cfg.steerPeakSpeed * 2);
+    expect(slow).toBeGreaterThan(0);
+    expect(slow).toBeLessThan(atPeak);
+    expect(fast).toBeLessThan(atPeak);
+    // Gentle: twice the peak speed keeps 80% of the authority.
+    expect(fast / atPeak).toBeCloseTo(0.8, 6);
+  });
+
+  it("releasing the steer stops the rotation quickly", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(LEFT, 0.5, DT);
+    sim.run(COAST, 0.15, DT);
+    expect(Math.abs(sim.yawRate)).toBeLessThan(40 * DEG);
   });
 });
 
-describe("wear", () => {
-  it("only braking wears the bar; coasting wears nothing", () => {
-    const rolling = makeSim();
-    rolling.sim.velocity.z = 3;
-    rolling.sim.run(COAST, 1, DT);
-    expect(rolling.controller.massFraction).toBe(1);
+describe("brake: friction, grip, and the only wear", () => {
+  it("a light brake is a gentle scrub, a full brake bites hard", () => {
+    const after = (input: typeof BRAKE) => {
+      const { sim } = makeSim();
+      sim.velocity.z = TOP_SPEED;
+      sim.run(input, 0.5, DT);
+      return sim.horizontalSpeed();
+    };
+    const coast = after(COAST);
+    const light = after(LIGHT_BRAKE);
+    const full = after(BRAKE);
+    expect(light).toBeLessThan(coast);
+    expect(light).toBeGreaterThan(TOP_SPEED * 0.85);
+    expect(full).toBeLessThan(TOP_SPEED * 0.4);
+  });
 
-    const grinding = makeSim();
-    grinding.sim.velocity.z = 3;
-    grinding.sim.run(BOTH_BRAKES, 1, DT);
-    expect(grinding.controller.massFraction).toBeLessThan(1);
+  it("braking is straight: no yaw", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(BRAKE, 1, DT);
+    expect(sim.yaw).toBeCloseTo(0, 10);
+  });
 
-    // Round 5: "parked with brakes held" no longer exists on open
-    // ground — the cruise acceleration creeps the soap at the floor
-    // speed, so a held brake grinds slowly instead of resting free.
-    const creeping = makeSim();
-    creeping.sim.run(BOTH_BRAKES, 1, DT);
-    expect(creeping.controller.massFraction).toBeLessThan(1);
-    expect(creeping.controller.massFraction).toBeGreaterThan(
-      grinding.controller.massFraction,
-    );
+  it("the brake adds lateral grip", () => {
+    // Pure lateral motion: heading +Z, velocity +X. The lateral damping
+    // force is then the only x-force, so it can be read directly.
+    const lateralForceX = (brake: number) => {
+      const controller = new ConsumableSoapController(cfg);
+      const state = createSoapBodyState();
+      const out = createSoapForces();
+      state.forward.z = 1;
+      state.linearVelocity.x = 3;
+      controller.step(state, { steer: 0, throttle: 0, brake }, out);
+      return out.force.x;
+    };
+    const coast = lateralForceX(0);
+    expect(coast).toBeLessThan(0);
+    expect(lateralForceX(0.3)).toBeLessThan(coast);
+    expect(lateralForceX(1)).toBeLessThan(coast * 2);
+  });
+
+  it("only braking wears the bar, harder at full brake", () => {
+    const wearAfter = (input: typeof BRAKE, seconds = 1) => {
+      const { controller, sim } = makeSim();
+      sim.velocity.z = TOP_SPEED;
+      sim.run(input, seconds, DT);
+      return 1 - controller.massFraction;
+    };
+    expect(wearAfter(COAST)).toBe(0);
+    expect(wearAfter(LEFT)).toBe(0);
+    const light = wearAfter(LIGHT_BRAKE);
+    const full = wearAfter(BRAKE);
+    expect(light).toBeGreaterThan(0);
+    expect(full).toBeGreaterThan(light * 2);
+
+    // Full brake grinds brakeWearRate per meter: from rest there is
+    // no distance, so the first step wears nothing.
+    const parked = new ConsumableSoapController(cfg);
+    parked.step(createSoapBodyState(), BRAKE, createSoapForces());
+    expect(parked.massFraction).toBe(1);
+  });
+
+  it("the brake floor creeps, so a held brake still grinds slowly", () => {
+    const { controller, sim } = makeSim();
+    sim.run(BRAKE, 1, DT);
+    expect(controller.massFraction).toBeLessThan(1);
+    expect(controller.massFraction).toBeGreaterThan(0.97);
   });
 
   it("with rolling wear configured, wet terrain wears slower than dry", () => {
@@ -226,7 +368,7 @@ describe("wear", () => {
   it("restore clamps at a fresh bar and resetMass sets the fraction", () => {
     const { controller, sim } = makeSim();
     sim.velocity.z = 3;
-    sim.run(BOTH_BRAKES, 2, DT);
+    sim.run(BRAKE, 2, DT);
     const worn = controller.massFraction;
     expect(worn).toBeLessThan(1);
 
@@ -239,6 +381,74 @@ describe("wear", () => {
     expect(controller.massFraction).toBe(0.5);
     controller.resetMass();
     expect(controller.massFraction).toBe(1);
+  });
+});
+
+describe("drift: velocity lags the nose", () => {
+  it("a full-lock turn at cruise slides visibly", () => {
+    const { sim } = makeSim();
+    sim.velocity.z = TOP_SPEED;
+    sim.run(LEFT, 0.5, DT);
+    expect(sim.driftAngle()).toBeGreaterThan(10 * DEG);
+    expect(sim.driftAngle()).toBeLessThan(30 * DEG);
+  });
+
+  it("the slide grows with speed", () => {
+    const maxDriftFrom = (entrySpeed: number) => {
+      const { sim } = makeSim();
+      sim.velocity.z = entrySpeed;
+      let maxDrift = 0;
+      for (let t = 0; t < 0.5; t += DT) {
+        sim.step(LEFT, DT);
+        maxDrift = Math.max(maxDrift, sim.driftAngle());
+      }
+      return maxDrift;
+    };
+    expect(maxDriftFrom(9)).toBeGreaterThan(maxDriftFrom(TOP_SPEED));
+    expect(maxDriftFrom(TOP_SPEED)).toBeGreaterThan(maxDriftFrom(3));
+  });
+
+  it("releasing or braking recovers a drift; holding the turn keeps it", () => {
+    const drifted = () => {
+      const { sim } = makeSim();
+      sim.velocity.z = TOP_SPEED;
+      sim.yaw = 30 * DEG;
+      return sim;
+    };
+    const braked = drifted();
+    braked.run(BRAKE, 0.3, DT);
+    const coasted = drifted();
+    coasted.run(COAST, 0.3, DT);
+    const steered = drifted();
+    steered.run(LEFT, 0.3, DT);
+    expect(braked.driftAngle()).toBeLessThan(10 * DEG);
+    expect(coasted.driftAngle()).toBeLessThan(10 * DEG);
+    expect(braked.driftAngle()).toBeLessThan(steered.driftAngle());
+    expect(coasted.driftAngle()).toBeLessThan(steered.driftAngle());
+  });
+
+  it("a knocked nose weathervanes back while coasting; a held turn keeps its drift", () => {
+    const knocked = (config = cfg) => {
+      const { sim } = makeSim(config);
+      sim.velocity.z = 3;
+      sim.yaw = 30 * DEG;
+      return sim;
+    };
+    const aligned = knocked();
+    aligned.run(COAST, 0.2, DT);
+    const noAlign = knocked({ ...cfg, alignYawRate: 0 });
+    noAlign.run(COAST, 0.2, DT);
+    expect(aligned.driftAngle()).toBeLessThan(noAlign.driftAngle());
+    // The weathervane turns the nose back toward the path, not the
+    // path to the nose: less of the knock survives as a heading change.
+    expect(aligned.yaw).toBeLessThan(noAlign.yaw);
+
+    // Full steer fades the weathervane out entirely.
+    const steered = knocked();
+    steered.run(LEFT, 0.5, DT);
+    const steeredNoAlign = knocked({ ...cfg, alignYawRate: 0 });
+    steeredNoAlign.run(LEFT, 0.5, DT);
+    expect(steered.yaw).toBeCloseTo(steeredNoAlign.yaw, 10);
   });
 });
 
@@ -266,8 +476,9 @@ describe("determinism", () => {
       const { controller, sim } = makeSim();
       sim.velocity.z = cfg.launchSpeed;
       sim.run(COAST, 1, DT, PAD);
-      sim.run(LEFT_BRAKE, 1, DT);
-      sim.run(BOTH_BRAKES, 1, DT);
+      sim.run(LEFT, 1, DT);
+      sim.run(BRAKE, 1, DT);
+      sim.run({ steer: 0.4, throttle: 0, brake: 0.5 }, 1, DT);
       return [
         sim.position.x,
         sim.position.z,
@@ -281,7 +492,7 @@ describe("determinism", () => {
 });
 
 describe("degenerate orientations", () => {
-  it("no pad force or friction steering when the soap points straight up", () => {
+  it("no pad force or steering when the soap points straight up", () => {
     const controller = new ConsumableSoapController(cfg);
     const state = createSoapBodyState();
     const out = createSoapForces();
@@ -291,136 +502,10 @@ describe("degenerate orientations", () => {
     state.up.x = 0;
     state.up.y = 0;
     state.up.z = -1;
-    controller.step(state, LEFT_BRAKE, out, PAD);
+    controller.step(state, LEFT, out, PAD);
     expect(out.force.x).toBe(0);
     expect(out.force.z).toBe(0);
     expect(out.torque.y).toBe(0);
     expect(Number.isFinite(out.torque.x)).toBe(true);
-  });
-});
-
-describe("drift: body yaws, velocity lags (round 4)", () => {
-  it("a one-sided brake opens a visible drift window within half a second", () => {
-    const { sim } = makeSim();
-    sim.velocity.z = cfg.launchSpeed;
-    sim.run(LEFT_BRAKE, 0.5, DT);
-    // The nose leads the velocity vector: drift, not an on-rails turn.
-    expect(sim.driftAngle()).toBeGreaterThan((10 * Math.PI) / 180);
-    expect(Math.abs(sim.yaw)).toBeGreaterThan(sim.driftAngle() / 2);
-  });
-
-  it("one-sided braking does not boost lateral grip; both-sided does", () => {
-    // Pure lateral motion: heading +Z, velocity +X. The lateral damping
-    // force is then the only x-force, so it can be read directly.
-    const lateralForceX = (input: {
-      steer: number;
-      throttle: number;
-      brake: number;
-    }) => {
-      const controller = new ConsumableSoapController(cfg);
-      const state = createSoapBodyState();
-      const out = createSoapForces();
-      state.forward.z = 1;
-      state.linearVelocity.x = 3;
-      controller.step(state, input, out);
-      return out.force.x;
-    };
-    const coast = lateralForceX(COAST);
-    const oneSided = lateralForceX(LEFT_BRAKE);
-    const bothSided = lateralForceX(BOTH_BRAKES);
-    expect(coast).toBeLessThan(0);
-    expect(oneSided).toBeCloseTo(coast, 12);
-    expect(bothSided).toBeLessThan(coast * 1.5);
-  });
-
-  it("overheld drift deepens with speed and is never clamped", () => {
-    // Round 5's cruise drag bleeds speed during a hold, so drift
-    // practically tops out near ~50° instead of spinning free — but
-    // the mechanism has no clamp: more entry speed always digs deeper.
-    const maxDriftFrom = (entrySpeed: number) => {
-      const { sim } = makeSim();
-      sim.velocity.z = entrySpeed;
-      let maxDrift = 0;
-      for (let t = 0; t < 2; t += DT) {
-        sim.step(LEFT_BRAKE, DT);
-        maxDrift = Math.max(maxDrift, sim.driftAngle());
-      }
-      return maxDrift;
-    };
-    const fromCruise = maxDriftFrom(cfg.launchSpeed);
-    const fromBoosted = maxDriftFrom(8);
-    expect(fromCruise).toBeGreaterThan((30 * Math.PI) / 180);
-    expect(fromBoosted).toBeGreaterThan((45 * Math.PI) / 180);
-    expect(fromBoosted).toBeGreaterThan(fromCruise);
-  });
-
-  it("releasing or gripping recovers a drift; a held one-sided brake digs it", () => {
-    // Two recovery tools since round 5: coasting weathervanes the nose
-    // to the path, the both-sided brake grips the path to the nose.
-    // Either beats holding the drift open with a one-sided brake.
-    const drifted = () => {
-      const { sim } = makeSim();
-      sim.velocity.z = 3;
-      sim.yaw = (30 * Math.PI) / 180;
-      return sim;
-    };
-    const gripped = drifted();
-    gripped.run(BOTH_BRAKES, 0.5, DT);
-    const coasted = drifted();
-    coasted.run(COAST, 0.5, DT);
-    const steered = drifted();
-    steered.run(LEFT_BRAKE, 0.5, DT);
-    expect(gripped.driftAngle()).toBeLessThan((5 * Math.PI) / 180);
-    expect(coasted.driftAngle()).toBeLessThan((5 * Math.PI) / 180);
-    expect(gripped.driftAngle()).toBeLessThan(steered.driftAngle());
-    expect(coasted.driftAngle()).toBeLessThan(steered.driftAngle());
-  });
-
-  it("a knocked nose weathervanes back while coasting; braking hands it to the player", () => {
-    // A contact knock leaves the nose 30° off the velocity. Coasting,
-    // the align torque plus grip converge nose and path (the cruise
-    // acceleration would otherwise drive the soap off-line).
-    const knocked = (config = cfg) => {
-      const { sim } = makeSim(config);
-      sim.velocity.z = 3;
-      sim.yaw = (30 * Math.PI) / 180;
-      return sim;
-    };
-    // Compare mid-recovery (0.5 s): by 1 s lateral grip has both runs
-    // near-converged and the margin is noise (the recovery boost's
-    // extra along-heading push closed most of the visible gap).
-    const aligned = knocked();
-    aligned.run(COAST, 0.5, DT);
-    const noAlign = knocked({ ...cfg, alignTorque: 0 });
-    noAlign.run(COAST, 0.5, DT);
-    expect(aligned.driftAngle()).toBeLessThan(noAlign.driftAngle());
-
-    aligned.run(COAST, 0.5, DT);
-    expect(aligned.driftAngle()).toBeLessThan((10 * Math.PI) / 180);
-
-    // Any full brake press disables the weathervane: a held one-sided
-    // brake must keep digging the drift, not fight it (round 4 feel).
-    const steered = knocked();
-    steered.run(LEFT_BRAKE, 0.5, DT);
-    const steeredNoAlign = knocked({ ...cfg, alignTorque: 0 });
-    steeredNoAlign.run(LEFT_BRAKE, 0.5, DT);
-    expect(steered.yaw).toBeCloseTo(steeredNoAlign.yaw, 10);
-  });
-
-  it("steering authority peaks at brakeSteerPeakSpeed and tapers above it", () => {
-    const torqueAt = (forwardSpeed: number) => {
-      const controller = new ConsumableSoapController(cfg);
-      const state = createSoapBodyState();
-      const out = createSoapForces();
-      state.forward.z = 1;
-      state.linearVelocity.z = forwardSpeed;
-      controller.step(state, LEFT_BRAKE, out);
-      return out.torque.y;
-    };
-    const atPeak = torqueAt(cfg.brakeSteerPeakSpeed);
-    const fast = torqueAt(cfg.brakeSteerPeakSpeed * 2);
-    expect(atPeak).toBeGreaterThan(0);
-    expect(fast).toBeGreaterThan(0);
-    expect(fast).toBeLessThan(atPeak);
   });
 });

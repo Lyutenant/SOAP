@@ -6,7 +6,7 @@ import type { Vec3Tuple } from "@soap/track-schema";
  * follows a route polyline with pure pursuit — the harness's planned
  * racing line (racingLine.ts), or the manifest centerline — and drives
  * the soap the only way a player can (docs/game-design/SOAP_HANDLING.md):
- * one-sided braking yaws the nose, both-sided braking slows it, and the
+ * steer turns the nose, the brake slows (and wears) the soap, and the
  * throttle input spends a boost charge. Obstacle sensing arrives as
  * numbers (ray clearances the harness measures), so this module never
  * touches the engine.
@@ -23,7 +23,7 @@ export interface AutopilotConfig {
   yawRateGain: number;
   /** How far the nose leads past the aim, as a fraction of the velocity's error. */
   aimLead: number;
-  /** Heading error in radians below which the bot keeps its brakes off. */
+  /** Heading error in radians below which the bot holds the steer centered. */
   steerDeadband: number;
   /** Corner scan window: meters ahead, plus this many seconds of travel. */
   cornerLookahead: number;
@@ -47,14 +47,18 @@ export interface AutopilotConfig {
   avoidCommitment: number;
   /** Target speed while the way to the target is blocked, in m/s. */
   obstacleSpeed: number;
-  /** Speed cap in m/s (the soap cruises at 4; pads and boosts go past). */
+  /** Brake command per m/s over the speed limit. */
+  brakeGain: number;
+  /** Speed cap in m/s (the soap cruises at 5.5; pads and boosts go past). */
   maxSpeed: number;
   /**
    * Speed-cap reduction per failed attempt at the same gate (respawn
-   * without new progress): the bot drives more carefully each retry,
-   * down to `minCautiousSpeed`, and resets once a new gate is passed.
+   * without new progress): the bot drives more carefully each retry —
+   * from `cautionBaseSpeed` down to `minCautiousSpeed` — and resets
+   * once a new gate is passed.
    */
   cautionStep: number;
+  cautionBaseSpeed: number;
   minCautiousSpeed: number;
   /** Spend boost charges on straights. */
   useBoost: boolean;
@@ -67,13 +71,13 @@ export interface AutopilotConfig {
 export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   lookaheadBase: 0.9,
   lookaheadPerSpeed: 0.3,
-  steerGain: 1.6,
+  steerGain: 2.5,
   yawRateGain: 0.25,
   aimLead: 0.5,
   steerDeadband: 0.03,
   cornerLookahead: 1.5,
   cornerLookaheadPerSpeed: 0.5,
-  cornerSpeed: 2,
+  cornerSpeed: 4,
   cornerAngle: 0.5,
   gateCapture: 2,
   rayAngles: [-0.9, -0.6, -0.35, -0.15, 0, 0.15, 0.35, 0.6, 0.9],
@@ -81,12 +85,14 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   rayPerSpeed: 0.5,
   avoidCommitment: 1,
   obstacleSpeed: 1.8,
+  brakeGain: 1,
   maxSpeed: Infinity,
   cautionStep: 0.8,
+  cautionBaseSpeed: 5.5,
   minCautiousSpeed: 1.2,
   useBoost: true,
   boostStraight: 8,
-  boostBelowSpeed: 4.5,
+  boostBelowSpeed: 6,
 };
 
 export interface AutopilotState {
@@ -426,7 +432,7 @@ export class Autopilot {
     }
     this.lastHeadingAngle = headingAngle;
 
-    // Left-positive error needs the left brake: steer -1 is full left.
+    // Left-positive error needs a left turn: steer -1 is full left.
     let steer = cfg.yawRateGain * yawRate;
     if (Math.abs(noseError) > cfg.steerDeadband) {
       steer -= cfg.steerGain * noseError;
@@ -434,15 +440,15 @@ export class Autopilot {
     steer = Math.min(1, Math.max(-1, steer));
 
     // Speed: capped (more so on retries), slowed for sharp corners in
-    // the scan window and for obstacles in the way. Steering keeps
-    // priority — a both-sided brake on top of a full one-sided one
-    // would cancel the differential — unless well over the limit.
+    // the scan window and for obstacles in the way. The brake is its
+    // own input, independent of the steer.
     let limit =
       this.caution === 0
         ? cfg.maxSpeed
         : Math.max(
             cfg.minCautiousSpeed,
-            Math.min(cfg.maxSpeed, 4) - this.caution * cfg.cautionStep,
+            Math.min(cfg.maxSpeed, cfg.cautionBaseSpeed) -
+              this.caution * cfg.cautionStep,
           );
     const scan = cfg.cornerLookahead + cfg.cornerLookaheadPerSpeed * speed;
     const turn = path.turnAngle(
@@ -458,9 +464,7 @@ export class Autopilot {
     if (blocked) {
       limit = Math.min(limit, cfg.obstacleSpeed);
     }
-    const steerShare = speed > limit + 0.5 ? 0.5 : 1;
-    const brake = Math.min(1, Math.max(0, speed - limit));
-    out.brake = Math.min(brake, 1 - Math.abs(steer) * steerShare);
+    out.brake = Math.min(1, Math.max(0, (speed - limit) * cfg.brakeGain));
     out.steer = steer;
 
     // Boost: tap (press, then release next update) on a long, clear

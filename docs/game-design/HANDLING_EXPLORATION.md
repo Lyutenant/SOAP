@@ -284,3 +284,54 @@ item for the acceptance work rather than verdict data. The other two
 round-1 watch items resolved during round 2: the midline brake wart
 was fixed by the continuous pad, and the boost button settled into
 the center-top dead zone.
+
+## Steer/brake split (plan 011 device pass, 2026-09-24)
+
+Owner feedback after playing the plan-011 build on the reference iPhone
+(owner decisions; they supersede the "braking is steering" rule):
+
+1. "The speed is not fast enough. Even at top speed it does not feel
+   fast."
+2. "The turning is the big problem. Right now the turn is not agile
+   enough. And because the braking (due to friction) is always
+   associated with turning, the combination feels just not right." The
+   turn should follow the thumb's left/right distance through a
+   non-linear racing-game response curve; the brake should follow the
+   pad's top/bottom — top almost no friction, bottom heavy braking and
+   more bar loss.
+3. "The soap feels too small."
+
+Change (`SOAP_HANDLING.md` rewritten):
+
+- Steering is a direct yaw input: a target yaw rate (`steerYawRate`
+  3.1 rad/s × speed authority peaking at `steerPeakSpeed` 5 m/s)
+  tracked by a stiff yaw servo (`yawResponse`, ~0.05 s time constant).
+  Measured in the unit integrator: ~94% of the target within 0.12 s,
+  ~178°/s and a ~1.65 m radius at full lock at cruise (the brake-steer
+  model: ~130°/s after a slow ramp), drift ~20°, a 90° path change in
+  0.67 s. Steering neither brakes nor wears.
+- Lateral grip raised (base 20/s, falloff 0.3 s/m — ~8/s at cruise,
+  was ~1.8/s) so turns carry the soap round corners; `gripRetention`
+  0.9 hands most of the slide's scrubbed speed back along the heading
+  (without it a full-lock turn bled 5.5 → 3.5 m/s, which read as
+  braking again).
+- The brake is friction only: `brake²` drag (`brakeDrag` 2.8) and wear
+  (2%/m at full), linear grip boost. It is the only wear.
+- Cruise 4 → 5.5 m/s (`cruiseAccel` 2.75, drag unchanged), launch
+  5.5, boost burst 2.5 → 3.5 m/s, pad force/cap scaled ×1.375.
+- Weathervane re-expressed as a target yaw rate (`alignYawRate`),
+  faded by |steer| instead of disabled by any brake.
+- Soap 1.4× in every dimension (`SOAP_SIZE`, now one constant in
+  `packages/physics`); mass 0.1 → 0.27 kg, upright torques ×5.4 with
+  the inertia.
+- Input: the pad's horizontal axis goes through a 7% dead zone and
+  the expo curve `(1-k)x + kx³`, k 0.55; the vertical axis has a 15%
+  glide band then a linear brake. Keyboard steer ramps over 0.12 s
+  (returns in 0.06 s); A+D is no longer a brake.
+
+Watch items for the next device pass: with this much turning
+authority the headless bot laps every track without needing the brake
+for corners (tracks were authored for the slow brake-steer soap), and
+the bathroom plank shortcut saves only ~0.2 s over the (now fast)
+drain bend — tighter corners or retuned shortcuts may be needed to
+give the brake and the bar real work again.

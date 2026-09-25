@@ -57,10 +57,11 @@ Each track should include:
 
 World units use meters.
 
-Default soap dimensions:
+Default soap dimensions (`SOAP_SIZE`, `packages/physics`; 1.4× the
+original bar since 2026-09-24):
 
-- length: 0.08 m;
-- width: 0.05 m;
-- height: 0.025 m.
+- length: 0.112 m;
+- width: 0.07 m;
+- height: 0.035 m.
 
 Objects should remain believable relative to those dimensions, though deliberate exaggeration is allowed for readability and humor.

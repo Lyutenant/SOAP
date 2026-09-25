@@ -38,7 +38,8 @@ import { dressTrack, surfaceLook } from "./render/materials";
 import { createPostFx } from "./render/postfx";
 import { createFinishArch, PickupVisual } from "./render/props";
 import { FrameRateWatch, initialQuality, QUALITY } from "./render/quality";
-import { SoapVisual, type SoapSkin } from "./render/soapVisual";
+import { SOAP_SKINS, SoapVisual, type SoapSkin } from "./render/soapVisual";
+import { SoapTrail } from "./render/soapTrail";
 import { createRoom } from "./render/room";
 import { createSpriteTexture, TextureLibrary } from "./render/textures";
 
@@ -295,7 +296,8 @@ export async function createGame(
   // the real-time shadow map is off (low tier) or too coarse.
   const blobShadow = MeshBuilder.CreatePlane(
     "soap-shadow",
-    { size: 0.13 },
+    // ~1.6x the bar's footprint: a soft contact pool around it.
+    { size: SOAP_SIZE.depth * 1.6 },
     scene,
   );
   const blobShadowMaterial = new StandardMaterial("soap-shadow-mat", scene);
@@ -354,6 +356,10 @@ export async function createGame(
   const camera = chase.camera;
   const postFx = createPostFx(scene, camera, theme, quality);
   const effects = new DriveEffects(scene, quality);
+  const trail = new SoapTrail(scene);
+  trail.setColor(
+    Color3.FromHexString(SOAP_SKINS[options.skin ?? "mint"].color),
+  );
   const frameWatch = new FrameRateWatch();
   const emit = (event: GameEvent) => options.onEvent?.(event);
   let sceneSeconds = 0;
@@ -420,6 +426,7 @@ export async function createGame(
       }
       soap.getDirectionToRef(Axis.Z, heading);
       chase.snap(soap.position, heading);
+      trail.cut();
       emit({ type: "restart" });
     }
     while (pending.checkpoints > 0) {
@@ -462,6 +469,7 @@ export async function createGame(
       pending.respawn = null;
       soap.getDirectionToRef(Axis.Z, heading);
       chase.snap(soap.position, heading);
+      trail.cut();
       effects.burst(soap.position, "bubbles", 20);
       emit({ type: "respawn", reason });
     }
@@ -537,10 +545,7 @@ export async function createGame(
     const surfaceId = surfaces.surfaceId();
     fxState.forward.set(heading.x, 0, heading.z).normalize();
     fxState.speed = sim.phase === "countdown" ? 0 : speed;
-    fxState.brake = Math.min(
-      1,
-      Math.abs(frameInput.steer) * 0.7 + frameInput.brake,
-    );
+    fxState.brake = Math.min(1, frameInput.brake);
     fxState.grounded = sim.grounded;
     fxState.wet = surfaceId !== null && surfaceLooks.get(surfaceId) === "wet";
     fxState.boosting = boostGlow > 0.3;
@@ -548,6 +553,24 @@ export async function createGame(
     cameraForward.y = 0;
     cameraForward.normalize();
     effects.update(fxState, camera.target, cameraForward);
+    // Soap film on the floor: only while the bar is actually touching
+    // it; thinner as the bar wears, stronger under braking.
+    const onFloor =
+      sim.phase !== "countdown" &&
+      shadowRay.hasHit &&
+      soap.position.y - shadowRay.hitPointWorld.y < SOAP_SIZE.height * 1.2;
+    trail.update(
+      dt,
+      onFloor,
+      shadowRay.hitPointWorld,
+      shadowRay.hitNormalWorld,
+      fxState.forward,
+      SOAP_SIZE.width *
+        1.1 *
+        Math.max(0.35, Math.cbrt(consumable.massFraction)),
+      0.14 + 0.36 * fxState.brake,
+    );
+    postFx.setSpeed(Math.min(1, Math.max(0, (speed - 3.5) / 4)) * 0.85);
 
     snapshot.phase = sim.phase;
     snapshot.elapsed = race.elapsedSeconds;
@@ -672,6 +695,7 @@ export async function createGame(
     },
     setSkin(skin) {
       visual.setSkin(skin);
+      trail.setColor(Color3.FromHexString(SOAP_SKINS[skin].color));
     },
   };
 }

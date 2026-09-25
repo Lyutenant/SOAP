@@ -65,19 +65,18 @@ Record findings in `docs/technical/DEVICE_CHECKLIST.md`.
 
 ### Controls
 
-The soap drives itself (auto-cruise); steering is braking
-(`docs/game-design/SOAP_HANDLING.md`). Keyboard:
+The soap drives itself (auto-cruise); steering and braking are
+separate (`docs/game-design/SOAP_HANDLING.md`). Keyboard:
 
-- `A` `D` / `←` `→` — left/right brake (steer toward the braked side)
-- `S` / `↓` / `Space` (or `A`+`D`) — both brakes: straight brake + grip
+- `A` `D` / `←` `→` — steer (ramps to full lock over 0.12 s)
+- `S` / `↓` / `Space` — brake: slows, grips, and wears the bar
 - `W` / `↑` — spend a boost charge
 - `R` — respawn at the last passed checkpoint (start if none)
 - `Enter` — restart the run from the start grid
 - `Esc` / `P` — pause menu
 
 On touch: the analog pad on the bottom fifth of the screen — thumb
-position left/right of the seam brakes that side, deeper is harder
-braking — with the BOOST button above it; pause, respawn, restart, and
+distance left/right of the seam steers, deeper is harder braking — with the BOOST button above it; pause, respawn, restart, and
 the track list top-right.
 
 URL flags: `?track=<id>` deep-links a track, `?countdown=0` skips the

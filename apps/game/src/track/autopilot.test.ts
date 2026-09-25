@@ -118,7 +118,7 @@ describe("ray clearance", () => {
 });
 
 describe("Autopilot", () => {
-  it("brakes the side it turns toward: target left → steer left (negative)", () => {
+  it("turns toward the target: target left → steer left (negative)", () => {
     const left = new Autopilot(
       {
         centerline: [
@@ -177,11 +177,35 @@ describe("Autopilot", () => {
       [],
     );
     const out = bot.update(
-      state([0, 0, 8], [0, 1], [0, 0, 4]),
+      state([0, 0, 8], [0, 1], [0, 0, 6]),
       1 / 60,
       input(),
     );
     expect(out.brake).toBeGreaterThan(0);
+  });
+
+  it("brakes and steers at once: the brake is independent of the steer", () => {
+    const bot = new Autopilot(
+      {
+        centerline: [
+          [0, 0, 0],
+          [0, 0, 9],
+          [-10, 0, 9],
+        ],
+        trackWidth: 2,
+      },
+      [],
+      { ...DEFAULT_AUTOPILOT_CONFIG, useBoost: false },
+    );
+    // Well over the corner limit and already turning in: full lock and
+    // a hard brake together (the brake-steer model had to trade them).
+    const out = bot.update(
+      state([0, 0, 8.5], [0, 1], [0, 0, 7]),
+      1 / 60,
+      input(),
+    );
+    expect(out.steer).toBe(1);
+    expect(out.brake).toBe(1);
   });
 
   it("spends a boost only on a long clear straight, one tap at a time", () => {

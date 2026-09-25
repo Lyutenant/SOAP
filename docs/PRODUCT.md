@@ -47,7 +47,7 @@ Players who enjoy:
 - One office test environment.
 - One-hand analog touch controls (portrait).
 - Keyboard controls.
-- Consumable-soap drift physics: brake-steering, wear, boost charges.
+- Consumable-soap drift physics: separate steer and brake, brake wear, boost charges.
 - Respawn and checkpoint system.
 - Surface-material system.
 - Static track package loading.

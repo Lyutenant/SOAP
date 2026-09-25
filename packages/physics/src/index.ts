@@ -18,5 +18,6 @@ export type { ConsumableSoapConfig } from "./consumable";
 export {
   ConsumableSoapController,
   DEFAULT_CONSUMABLE_SOAP_CONFIG,
+  SOAP_SIZE,
   isStalledStep,
 } from "./consumable";

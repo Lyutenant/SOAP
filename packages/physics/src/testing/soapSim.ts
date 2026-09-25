@@ -2,6 +2,7 @@ import { createSoapBodyState, createSoapForces } from "../controller";
 import type { SoapInput, SoapStepper } from "../controller";
 import { NEUTRAL_SURFACE_MODIFIER, type SurfaceModifier } from "../surface";
 import { vec3 } from "../vec3";
+import { SOAP_SIZE } from "../consumable";
 
 /**
  * Deterministic semi-implicit Euler integrator used only by regression
@@ -28,7 +29,7 @@ export class SoapSim {
     readonly controller: SoapStepper,
     /** Body mass for integration; must match the controller's config. */
     readonly mass: number,
-    soapSize = { width: 0.05, height: 0.025, depth: 0.08 },
+    soapSize: { width: number; height: number; depth: number } = SOAP_SIZE,
   ) {
     const { width, height, depth } = soapSize;
     this.yawInertia = (mass * (width * width + depth * depth)) / 12;

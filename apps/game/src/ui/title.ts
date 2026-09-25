@@ -49,7 +49,7 @@ export function buildTitleScreen(
       ]),
       h("p", {
         className: "tagline",
-        text: "Slide a bar of soap through giant rooms. Brake to steer. Don't wash away.",
+        text: "Slide a bar of soap through giant rooms. Steer, brake, don't wash away.",
       }),
       button("Play", {
         id: "title-play",

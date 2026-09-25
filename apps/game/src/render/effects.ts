@@ -53,6 +53,8 @@ export class DriveEffects {
   private readonly sparkle: ParticleSystem;
   private readonly pop: ParticleSystem;
   private readonly ambient: ParticleSystem;
+  /** Speed lines in the world: stretched streaks flying past low. */
+  private readonly streaks: ParticleSystem;
   private readonly tail = new Vector3();
   private readonly burstAt = new Vector3();
   private readonly budget: number;
@@ -161,6 +163,27 @@ export class DriveEffects {
     this.ambient.color1 = new Color4(1, 1, 1, 0.55);
     this.ambient.color2 = new Color4(1, 0.95, 1, 0.35);
     this.ambient.colorDead = new Color4(1, 1, 1, 0);
+    this.streaks = system("fx-streaks", 140 * q + 20, soft, scene);
+    this.streaks.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
+    this.streaks.blendMode = ParticleSystem.BLENDMODE_ADD;
+    this.streaks.minSize = 0.006;
+    this.streaks.maxSize = 0.012;
+    this.streaks.minScaleY = 10;
+    this.streaks.maxScaleY = 22;
+    this.streaks.minLifeTime = 0.2;
+    this.streaks.maxLifeTime = 0.4;
+    this.streaks.gravity = Vector3.Zero();
+    this.streaks.minEmitPower = 1;
+    this.streaks.maxEmitPower = 1;
+    this.streaks.minEmitBox = new Vector3(-1.3, 0.03, -0.6);
+    this.streaks.maxEmitBox = new Vector3(1.3, 0.7, 0.6);
+    this.streaks.color1 = new Color4(1, 1, 1, 0.35);
+    this.streaks.color2 = new Color4(0.8, 0.92, 1, 0.25);
+    this.streaks.colorDead = new Color4(1, 1, 1, 0);
+    this.streaks.direction1 = new Vector3();
+    this.streaks.direction2 = new Vector3();
+    this.streaks.start();
+
     this.ambient.preWarmCycles = 200;
     this.ambient.preWarmStepOffset = 5;
     this.ambient.start();
@@ -197,6 +220,19 @@ export class DriveEffects {
       this.sparkle.manualEmitCount += Math.round(2 * q + 1);
       (this.sparkle.emitter as Vector3).copyFrom(this.tail);
     }
+    // Streaks spawn ahead and fly back past the soap at a multiple of
+    // its speed, so they read as the world rushing by; only above a
+    // brisk pace, ramping up with speed.
+    const rush = Math.max(0, state.speed - 3.5);
+    this.streaks.emitRate = state.grounded ? rush * 45 * q : 0;
+    (this.streaks.emitter as Vector3)
+      .copyFrom(state.forward)
+      .scaleInPlace(2.2)
+      .addInPlace(state.position);
+    this.streaks.direction1
+      .copyFrom(state.forward)
+      .scaleInPlace(-(state.speed * 1.4 + 2));
+    this.streaks.direction2.copyFrom(this.streaks.direction1);
     (this.ambient.emitter as Vector3)
       .copyFrom(cameraForward)
       .scaleInPlace(AMBIENT_AHEAD)

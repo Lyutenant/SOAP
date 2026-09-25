@@ -9,11 +9,17 @@ iPhone Safari in portrait orientation, played one-handed.
 One thumb drives everything through the analog pad (bottom fifth of
 the screen, 20dvh):
 
-- horizontal distance from the center seam = that side's brake force
-  (steering);
-- depth below the top quarter = symmetric both-brake force;
+- horizontal distance from the center seam = steer: a 7% dead zone
+  at the seam, then the expo curve `(1-k)·x + k·x³` (k = 0.55) — fine
+  near the center, full lock at the edge. Steering never brakes;
+- depth below the top 15% glide band = brake, rising linearly to full
+  at the bottom (the physics makes light braking gentle and full
+  braking hard and bar-costly);
 - center-top is the neutral dead zone, with the boost GO button sitting
   on top of the pad so hard-braking can never fat-thumb a charge away;
+- pad contract (`apps/game/src/input.ts`): `resolvePadPosition(xNorm,
+yNorm)` → `{ steer, brake }`; `BRAKE_DEAD_ZONE` (0.15) is exported
+  for the pad's glide-line CSS;
 - a translucent dot follows the thumb; live fill bars show the
   commanded steer/brake forces (`--steer`/`--brake` custom properties
   set by `PlayerInput`);

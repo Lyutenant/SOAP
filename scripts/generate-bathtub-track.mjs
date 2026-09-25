@@ -249,9 +249,10 @@ const manifest = {
   route: { closedLoop: false, centerline: track.centerline(2), trackWidth: W },
   checkpoints,
   respawnPoints,
-  // From the headless track bot's best run (plan 011): gold ≈ bot × 1.05,
+  // From the headless track bot's best run (plan 011, re-timed 2026-09-24
+  // for the decoupled steer/brake handling): gold ≈ bot × 1.05,
   // silver × 1.25, bronze × 1.6, rounded to 0.5 s.
-  medals: { gold: 28, silver: 33.5, bronze: 43 },
+  medals: { gold: 14.5, silver: 17, bronze: 22 },
   pickups: [
     track.pickup(track.nearestS([-0.03, 2.5, 12.0])),
     track.pickup(track.nearestS([13.49, 1.32, 10.52])),

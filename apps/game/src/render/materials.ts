@@ -38,7 +38,9 @@ const PRESETS: Record<string, Preset> = {
   marble: { texture: "marble", roughness: 0.32, clearCoat: 0.2 },
   chrome: { roughness: 0.06, metallic: 1 },
   mirror: { roughness: 0.01, metallic: 1 },
-  metal: { texture: "brushed", roughness: 0.32, metallic: 1 },
+  // Brushed steel is only partly metallic: large fully-metallic floors
+  // (trays) show nothing but the dim indoor reflections and read black.
+  metal: { texture: "brushed", roughness: 0.35, metallic: 0.55 },
   wood: { texture: "wood", roughness: 0.42, clearCoat: 0.35 },
   fabric: { texture: "fabric", roughness: 0.95, sheen: true },
   paper: { texture: "paper", roughness: 0.85 },

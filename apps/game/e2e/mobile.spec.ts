@@ -90,29 +90,34 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
     ...at(0.5, 0.06),
   });
   await expect(page.locator("#pad-dot")).toBeVisible();
-  await page.waitForTimeout(700);
+  // Short hold: at 5.5 m/s the practice strip's far wall comes fast.
+  await page.waitForTimeout(400);
   expect(
     await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
-  ).toBeGreaterThan(3.5);
+  ).toBeGreaterThan(4.5);
   await pad.dispatchEvent("pointerup", { ...touch, pointerId: 1 });
   await expect(page.locator("#pad-dot")).toBeHidden();
 
-  // Left edge, above the brake band = full left steer: the path yaws
-  // and the pad's live feedback reflects the commanded force.
+  // Left edge, in the top glide band = full left steer and no brake:
+  // steering and braking are separate axes. The path yaws and the
+  // pad's live feedback reflects the commanded forces.
   await pad.dispatchEvent("pointerdown", {
     ...touch,
     pointerId: 2,
-    ...at(0.03, 0.1),
+    ...at(0.01, 0.08),
   });
-  expect(
-    await page.evaluate(() =>
-      Number(
-        document
-          .getElementById("analog-pad")!
-          .style.getPropertyValue("--steer"),
-      ),
-    ),
-  ).toBeLessThan(-0.9);
+  const padForce = (name: string) =>
+    page.evaluate(
+      (property) =>
+        Number(
+          document
+            .getElementById("analog-pad")!
+            .style.getPropertyValue(property),
+        ),
+      name,
+    );
+  expect(await padForce("--steer")).toBeLessThan(-0.9);
+  expect(await padForce("--brake")).toBe(0);
   await page.waitForFunction(
     (startX) => Math.abs(window.__SOAP_DEBUG__!.position()[0] - startX) > 0.05,
     start[0],
@@ -121,7 +126,7 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
   await pad.dispatchEvent("pointerup", { ...touch, pointerId: 2 });
 
   // Bottom center = hard straight brake: speed drops toward the brake
-  // floor (~0.8 m/s) — a held brake slows but never strands.
+  // floor (~1 m/s) — a held brake slows but never strands.
   await pad.dispatchEvent("pointerdown", {
     ...touch,
     pointerId: 3,

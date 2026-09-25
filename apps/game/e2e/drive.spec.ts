@@ -18,7 +18,7 @@ test("the start launch drives the soap; A opens a turn; R respawns", async ({
     await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
   ).toBeGreaterThan(0.3);
 
-  // A one-sided brake curves the path.
+  // A steers: the path curves (a pure turn — no brake involved).
   await page.keyboard.down("KeyA");
   await page.waitForFunction(
     (startX) => Math.abs(window.__SOAP_DEBUG__!.position()[0] - startX) > 0.05,

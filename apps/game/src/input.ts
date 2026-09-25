@@ -1,4 +1,5 @@
 import type { SoapInput } from "@soap/physics";
+import { PHYSICS_STEP_SECONDS } from "@soap/physics";
 
 interface TouchState {
   steerLeft: boolean;
@@ -11,29 +12,50 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
 /** Fraction of the pad half-width around the center seam with no steer. */
-export const STEER_DEAD_ZONE = 0.12;
+export const STEER_DEAD_ZONE = 0.07;
+/**
+ * Expo weight of the steering response curve `y = (1-k)·x + k·x³`
+ * (the common racing-game "expo"): fine control near the center, full
+ * lock at the edge. 0 is linear.
+ */
+export const STEER_EXPO = 0.55;
 /** Fraction of the pad height from the top with no brake. */
-export const BRAKE_DEAD_ZONE = 0.25;
+export const BRAKE_DEAD_ZONE = 0.15;
+/** Seconds for a held steer key to ramp from center to full lock. */
+export const STEER_RAMP_SECONDS = 0.12;
+/** Seconds for a released steer key to return from full lock to center. */
+export const STEER_RETURN_SECONDS = 0.06;
 
 /**
- * Map a thumb position on the analog pad to analog forces (plan 009
- * round 2): horizontal distance from the center seam toward an edge is
- * that side's steer/brake force, depth below the top dead band is the
- * symmetric brake force — which Model B turns into faster soap wear
- * for free. `xNorm`/`yNorm` are 0..1 across the pad rect (top-left
- * origin); positions outside saturate at full force.
+ * Racing-style steering response: dead zone around the center, the
+ * rest rescaled to 0..1 and shaped by the expo curve. Odd-symmetric;
+ * saturates at ±1.
+ */
+export function steerCurve(deflection: number): number {
+  const x = clamp(
+    (Math.abs(deflection) - STEER_DEAD_ZONE) / (1 - STEER_DEAD_ZONE),
+    0,
+    1,
+  );
+  return (
+    Math.sign(deflection) * ((1 - STEER_EXPO) * x + STEER_EXPO * x * x * x)
+  );
+}
+
+/**
+ * Map a thumb position on the analog pad to steer and brake (2026-09-24
+ * owner redesign: steering and braking are separate axes). Horizontal
+ * distance from the center seam is the steer through `steerCurve`;
+ * depth below the top glide band is the brake, rising linearly to 1 at
+ * the bottom (the physics shapes it into friction — light is a gentle
+ * scrub, full is hard and wears the bar). `xNorm`/`yNorm` are 0..1
+ * across the pad rect (top-left origin); positions outside saturate.
  */
 export function resolvePadPosition(
   xNorm: number,
   yNorm: number,
 ): { steer: number; brake: number } {
-  const centered = clamp(xNorm * 2 - 1, -1, 1);
-  const magnitude = clamp(
-    (Math.abs(centered) - STEER_DEAD_ZONE) / (1 - STEER_DEAD_ZONE),
-    0,
-    1,
-  );
-  const steer = Math.sign(centered) * magnitude;
+  const steer = steerCurve(clamp(xNorm * 2 - 1, -1, 1));
   const brake = clamp(
     (clamp(yNorm, 0, 1) - BRAKE_DEAD_ZONE) / (1 - BRAKE_DEAD_ZONE),
     0,
@@ -43,27 +65,47 @@ export function resolvePadPosition(
 }
 
 /**
- * Merge held sources into `out` without allocating. Both steer sides
- * held is a straight brake — steering is differential braking, so
- * left+right means both brakes down. The analog pad's continuous forces
- * add onto the digital sources: steer sums and clamps, brake takes the
- * strongest source.
+ * Advance a digital (key/button) steer by `dt` seconds toward the held
+ * direction: ramps to full lock over STEER_RAMP_SECONDS instead of
+ * snapping, and returns toward center (released, or reversing past
+ * center) at the faster STEER_RETURN_SECONDS rate. Both sides held
+ * cancel to center.
  */
-export function resolveSoapInput(
+export function rampDigitalSteer(
+  current: number,
   left: boolean,
   right: boolean,
+  dt: number,
+): number {
+  const target = (right ? 1 : 0) - (left ? 1 : 0);
+  const returning = current !== 0 && target * current <= 0;
+  const goal = returning ? 0 : target;
+  const rate = returning ? 1 / STEER_RETURN_SECONDS : 1 / STEER_RAMP_SECONDS;
+  const step = rate * dt;
+  return clamp(current + clamp(goal - current, -step, step), -1, 1);
+}
+
+/**
+ * Merge held sources into `out` without allocating. `digitalSteer` is
+ * the ramped key/button steer (rampDigitalSteer); the analog pad's
+ * continuous steer adds onto it and the sum clamps. Brake takes the
+ * strongest source; a digital brake is a full brake.
+ */
+export function resolveSoapInput(
+  digitalSteer: number,
   throttle: boolean,
   brake: boolean,
   analogSteer: number,
   analogBrake: number,
   out: SoapInput,
 ): SoapInput {
-  const both = left && right;
-  const digitalSteer = both ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
-  out.steer = clamp(digitalSteer + clamp(analogSteer, -1, 1), -1, 1);
+  out.steer = clamp(
+    clamp(digitalSteer, -1, 1) + clamp(analogSteer, -1, 1),
+    -1,
+    1,
+  );
   out.throttle = throttle ? 1 : 0;
-  const digitalBrake = brake || both ? 1 : 0;
-  out.brake = Math.max(digitalBrake, clamp(analogBrake, 0, 1));
+  out.brake = Math.max(brake ? 1 : 0, clamp(analogBrake, 0, 1));
   return out;
 }
 
@@ -81,6 +123,8 @@ export class PlayerInput {
     brake: false,
   };
   private readonly analog = { steer: 0, brake: 0 };
+  /** Ramped key/button steer, advanced once per update(). */
+  private digitalSteer = 0;
   private resetQueued = false;
   private restartQueued = false;
   /**
@@ -232,14 +276,24 @@ export class PlayerInput {
     this.touch.brake = false;
     this.analog.steer = 0;
     this.analog.brake = 0;
+    this.digitalSteer = 0;
     this.boostQueued = false;
   }
 
+  /**
+   * Resolve this fixed step's input. Called exactly once per fixed step
+   * (RaceSim.step), so the digital steer ramp advances by one step.
+   */
   update(): SoapInput {
     const has = (code: string) => this.pressed.has(code);
-    return resolveSoapInput(
+    this.digitalSteer = rampDigitalSteer(
+      this.digitalSteer,
       has("KeyA") || has("ArrowLeft") || this.touch.steerLeft,
       has("KeyD") || has("ArrowRight") || this.touch.steerRight,
+      PHYSICS_STEP_SECONDS,
+    );
+    return resolveSoapInput(
+      this.digitalSteer,
       has("KeyW") || has("ArrowUp") || this.touch.throttle,
       has("KeyS") || has("ArrowDown") || has("Space") || this.touch.brake,
       this.analog.steer,

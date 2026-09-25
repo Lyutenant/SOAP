@@ -115,10 +115,21 @@
             <path d="M19.5 4.5v4.5H15" />
           </svg>
         </div>
+        <!-- Two axes, drawn apart: x from the center seam = steer
+             (chevrons thicken toward the edges, where the curve turns
+             hard); depth below the glide line = brake, which is the only
+             thing that wears the bar. -->
         <div id="analog-pad">
           <div id="pad-brake-fill"></div>
-          <div id="pad-steer-fill"></div>
+          <div class="pad-brake-line"></div>
           <div id="pad-seam"></div>
+          <div id="pad-steer-fill"></div>
+          <div class="pad-chevs l" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </div>
+          <div class="pad-chevs r" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </div>
           <div class="pad-hint" id="pad-hint-left">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15 5 8 12l7 7" />
@@ -129,7 +140,27 @@
               <path d="m9 5 7 7-7 7" />
             </svg>
           </div>
-          <div class="pad-brake-label">brake</div>
+          <div class="pad-glide-label">glide</div>
+          <div class="pad-steer-label">steer</div>
+          <div class="pad-brake-label">
+            <span class="pad-brake-name">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect
+                  class="wear-was"
+                  x="2.5"
+                  y="6"
+                  width="16"
+                  height="13"
+                  rx="4.5"
+                />
+                <rect x="2.5" y="11.5" width="16" height="7.5" rx="3.5" />
+                <circle cx="20.5" cy="6" r="1.6" />
+                <circle cx="22" cy="10.5" r="1.1" />
+              </svg>
+              brake
+            </span>
+            <span class="pad-brake-cost">wears your soap</span>
+          </div>
         </div>
         <div id="pad-dot"></div>
         <div
