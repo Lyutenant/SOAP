@@ -12,8 +12,8 @@ export async function gameReady(page: Page): Promise<void> {
 
 /**
  * Navigate to the game and wait for the readiness probe. Every spec
- * that drives the game starts here. The bare URL shows the track menu
- * (menu.spec.ts), so driving specs deep-link to a track.
+ * that drives the legacy track lab starts here. The desktop arcade is
+ * served at the bare URL, so lab specs deep-link to a track.
  */
 export async function gotoGame(
   page: Page,

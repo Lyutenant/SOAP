@@ -20,5 +20,17 @@ export default tseslint.config(
       globals: { console: "readonly", process: "readonly" },
     },
   },
+  {
+    files: ["apps/game/scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        console: "readonly",
+        process: "readonly",
+        document: "readonly",
+        URL: "readonly",
+        Buffer: "readonly",
+      },
+    },
+  },
   prettier,
 );

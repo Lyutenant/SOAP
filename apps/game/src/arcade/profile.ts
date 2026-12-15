@@ -1,0 +1,228 @@
+import { clamp } from "@soap/shared";
+import {
+  bars,
+  courses,
+  cups,
+  difficulties,
+  points,
+  type Cup,
+  type Difficulty,
+  type Progress,
+} from "./catalog";
+import { FIELD_SIZE, type Race } from "./race";
+
+export const cameras = ["Chase", "Wide", "Soap cam"] as const;
+export type CameraView = (typeof cameras)[number];
+export interface Options {
+  muted: boolean;
+  effects: number;
+  music: number;
+  calm: boolean;
+  camera: CameraView;
+  cruise: boolean;
+  ghost: boolean;
+  hints: boolean;
+  quality: "Auto" | "High" | "Low";
+}
+export interface Tour {
+  cup: number;
+  round: number;
+  skin: number;
+  difficulty: Difficulty;
+  scores: number[];
+  /** Finish order of the last round breaks points ties. */
+  order: number[];
+}
+export interface Profile extends Progress {
+  skin: number;
+  difficulty: Difficulty;
+  options: Options;
+  records: Record<string, number>;
+  /** Best place for a circuit or championship in each rival class. */
+  placings: Record<Difficulty, Record<string, number>>;
+  tour: Tour | null;
+}
+export function blankProfile(): Profile {
+  return {
+    finishes: 0,
+    wins: 0,
+    drifts: 0,
+    bubbles: 0,
+    trials: {},
+    medals: {},
+    records: {},
+    placings: { Chill: {}, Sport: {}, Turbo: {} },
+    tour: null,
+    skin: 0,
+    difficulty: "Sport",
+    options: {
+      muted: false,
+      effects: 0.72,
+      music: 0.41,
+      calm: false,
+      camera: "Chase",
+      cruise: false,
+      ghost: true,
+      hints: true,
+      quality: "Auto",
+    },
+  };
+}
+const profileKey = "soap-racer:arcade:v1";
+const nat = (x: unknown, max = 1e7): x is number =>
+  typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= max;
+function object(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+function validTour(t: unknown): t is Tour {
+  if (
+    !object(t) ||
+    !nat(t.cup, cups.length - 1) ||
+    !nat(t.round, 2) ||
+    t.round === 0 ||
+    !nat(t.skin, bars.length - 1)
+  )
+    return false;
+  const { scores, order, round } = t;
+  if (
+    !difficulties.some((d) => d === t.difficulty) ||
+    !Array.isArray(scores) ||
+    scores.length !== FIELD_SIZE ||
+    !scores.every((x) => nat(x, round * 12)) ||
+    !Array.isArray(order) ||
+    order.length !== FIELD_SIZE ||
+    !order.every((x) => nat(x, FIELD_SIZE - 1)) ||
+    new Set(order).size !== FIELD_SIZE
+  )
+    return false;
+  // Peel off the most recent award. A prior round, when present, must
+  // contain each available point value exactly once.
+  const prior = order.map((id, i) => scores[id]! - points[i]!);
+  return round === 1
+    ? prior.every((x) => x === 0)
+    : new Set(prior).size === FIELD_SIZE &&
+        prior.every((x) => points.includes(x));
+}
+
+export function readProfile(raw: unknown): Profile {
+  const p = blankProfile();
+  if (!object(raw)) return p;
+  for (const key of ["finishes", "wins", "drifts", "bubbles"] as const)
+    if (nat(raw[key])) p[key] = raw[key];
+  for (const key of ["trials", "records"] as const) {
+    const table = raw[key];
+    if (object(table))
+      for (const { id } of courses) {
+        const time = table[id];
+        if (typeof time === "number" && time > 0 && time < 86400)
+          p[key][id] = time;
+      }
+  }
+  if (object(raw.placings)) {
+    const events = [...courses.map((c) => c.id), ...cups.map((c) => c.name)];
+    for (const difficulty of difficulties) {
+      const scores = raw.placings[difficulty];
+      if (!object(scores)) continue;
+      for (const event of events) {
+        const rank = scores[event];
+        if (nat(rank, FIELD_SIZE) && rank > 0)
+          p.placings[difficulty][event] = rank;
+      }
+    }
+  }
+  const medals = raw.medals;
+  if (object(medals))
+    for (const { name } of cups) {
+      const v = medals[name];
+      if (nat(v, 6) && v > 0) p.medals[name] = v;
+    }
+  p.difficulty = difficulties.find((d) => d === raw.difficulty) ?? p.difficulty;
+  if (nat(raw.skin, bars.length - 1) && bars[raw.skin]!.unlocked(p))
+    p.skin = raw.skin;
+  if (validTour(raw.tour) && bars[raw.tour.skin]!.unlocked(p))
+    p.tour = raw.tour;
+  if (object(raw.options)) {
+    const o = raw.options;
+    p.options.camera =
+      cameras.find((camera) => camera === o.camera) ??
+      (o.wide === true ? "Wide" : "Chase");
+    for (const key of ["muted", "calm", "cruise", "ghost", "hints"] as const)
+      if (typeof o[key] === "boolean") p.options[key] = o[key];
+    for (const key of ["music", "effects"] as const) {
+      const value = o[key];
+      if (typeof value === "number" && Number.isFinite(value))
+        p.options[key] = clamp(value, 0, 1);
+    }
+    if (o.quality === "Low" || o.quality === "High")
+      p.options.quality = o.quality;
+  }
+  return p;
+}
+
+export function loadProfile() {
+  try {
+    return readProfile(JSON.parse(localStorage.getItem(profileKey) ?? "null"));
+  } catch {
+    return blankProfile();
+  }
+}
+
+export function saveProfile(p: Profile) {
+  try {
+    localStorage.setItem(profileKey, JSON.stringify(p));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startCup(p: Profile, cup: Cup): Tour {
+  return {
+    cup: cups.indexOf(cup),
+    round: 0,
+    skin: p.skin,
+    difficulty: p.difficulty,
+    scores: Array<number>(FIELD_SIZE).fill(0),
+    order: Array.from({ length: FIELD_SIZE }, (_, i) => i),
+  };
+}
+export function standings(tour: Tour) {
+  return [...tour.order].sort((a, b) => tour.scores[b]! - tour.scores[a]!);
+}
+
+/** Called exactly once per finished race. Only completed rounds count,
+ * so leaving from pause cannot duplicate points. */
+export function award(p: Profile, race: Race, tour: Tour | null) {
+  const old = bars.map((b) => b.unlocked(p));
+  const id = race.track.id;
+  const player = race.player;
+  const times = race.solo ? p.trials : p.records;
+  const previous = times[id] ?? Infinity;
+  const best = player.finish < previous;
+  if (best) times[id] = player.finish;
+  p.drifts += player.drifts;
+  p.bubbles += player.pickups;
+  p.finishes++;
+  const placings = p.placings[race.difficulty];
+  if (!race.solo) {
+    if (race.position === 1) p.wins++;
+    placings[id] = Math.min(placings[id] ?? Infinity, race.position);
+  }
+  if (tour) {
+    tour.order = race.order.map((r) => r.grid);
+    tour.order.forEach((grid, i) => {
+      tour.scores[grid] = tour.scores[grid]! + points[i]!;
+    });
+    tour.round++;
+    const cup = cups[tour.cup]!;
+    if (tour.round === cup.tracks.length) {
+      const result = standings(tour).indexOf(0) + 1;
+      placings[cup.name] = Math.min(placings[cup.name] ?? Infinity, result);
+      p.medals[cup.name] = Math.min(p.medals[cup.name] ?? Infinity, result);
+      p.tour = null;
+    } else p.tour = tour;
+  }
+  const unlocks = bars.filter((bar, i) => !old[i] && bar.unlocked(p));
+  return { best, previous, unlocks };
+}
+export type Award = ReturnType<typeof award>;

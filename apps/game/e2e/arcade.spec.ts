@@ -1,0 +1,287 @@
+import { test, expect, type Page } from "@playwright/test";
+import type { Tour } from "../src/arcade/profile";
+
+// Exercise the public menu and real input events. The debug probe only
+// reads state, and cannot set a lap time or take control of a racer.
+test.use({ viewport: { width: 960, height: 600 } });
+test.setTimeout(60_000);
+const command = (page: Page, name: string) =>
+  page.locator(`[data-action="${name}"]`).first();
+async function enter(page: Page) {
+  await page.goto("/?debug=1");
+  await expect(page.locator(".mode")).toHaveCount(4, { timeout: 20_000 });
+}
+const state = (page: Page) => page.evaluate(() => window.__ARCADE__!());
+const phase = (page: Page, expected: string) =>
+  page.waitForFunction(
+    (expected) => window.__ARCADE__?.().phase === expected,
+    expected,
+    { timeout: 20_000 },
+  );
+
+test("desktop entry, keyboard selection, garage and persistent settings", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await enter(page);
+  await expect(page.locator("#world")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".swatch")).toHaveCount(8);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".stats h3")).toHaveText("Fresh Mint");
+  await page.mouse.move(661, 296);
+  await page.mouse.down();
+  await page.mouse.move(775, 308, { steps: 5 });
+  await page.mouse.up();
+  await page.locator(".swatch").nth(7).click();
+  await expect(page.locator(".locked")).toContainText("Win both");
+  await page.locator(".swatch").nth(1).click();
+  await command(page, "equip").click();
+  await command(page, "settings").click();
+  await page.locator('[data-option="cruise"]').click();
+  await page.locator('[data-option="calm"]').click();
+  const camera = page.locator('[data-option="camera"]');
+  await expect(camera).toContainText("Chase");
+  await camera.click();
+  await expect(camera).toContainText("Wide");
+  await camera.click();
+  await expect(camera).toContainText("Soap cam");
+  await page.locator('[data-slider="music"]').fill("23");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("m");
+  await page.reload();
+  await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
+  await command(page, "settings").click();
+  await expect(page.locator('[data-slider="music"]')).toHaveValue("23");
+  await expect(camera).toContainText("Soap cam");
+  await camera.click();
+  await expect(camera).toContainText("Chase");
+  await expect(page.locator('[data-option="cruise"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("body")).toHaveClass(/calm/);
+  await page.keyboard.press("Escape");
+  await command(page, "timer").click();
+  await expect(page.locator(".course")).toHaveCount(6);
+  await expect(page.locator(".equip")).toContainText("Fresh Mint");
+  await expect(page.locator(".target").first()).toContainText("Bronze");
+  await command(page, "ghost").click();
+  await expect(command(page, "ghost")).toContainText("off");
+  expect(errors).toEqual([]);
+});
+
+test("quick race handles keyboard and mouse, pauses on blur and leaves without awarding a result", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && /shader/i.test(m.text())) errors.push(m.text());
+  });
+  await enter(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await phase(page, "ready");
+  expect(await state(page)).toMatchObject({
+    track: "bubble-bay",
+    distance: -16,
+    rank: 6,
+  });
+  await page.keyboard.down("w");
+  await phase(page, "countdown");
+  await phase(page, "racing");
+  await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 13);
+  await page.keyboard.down("q");
+  await expect(page.locator(".instruction")).toHaveText("Rear view");
+  await page.keyboard.up("q");
+  await page.keyboard.down("d");
+  await page.keyboard.down("Space");
+  await page.waitForFunction(() => (window.__ARCADE__?.().drift ?? 0) > 0.05);
+  await page.keyboard.up("d");
+  await page.keyboard.up("Space");
+  await page.keyboard.up("w");
+  await page.keyboard.press("r");
+  await page.mouse.move(254, 341);
+  await page.mouse.down();
+  await page.waitForFunction(() => (window.__ARCADE__?.().offset ?? 0) < -0.5);
+  await expect(page.locator(".pointer")).toBeVisible();
+  await page.mouse.up();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await phase(page, "paused");
+  const stopped = await state(page);
+  await page.waitForTimeout(350);
+  expect((await state(page)).elapsed).toBe(stopped.elapsed);
+  await command(page, "help").click();
+  await page.keyboard.press("Escape");
+  await command(page, "resume").click();
+  await page.waitForFunction(
+    (t) => window.__ARCADE__!().elapsed! > t,
+    stopped.elapsed!,
+  );
+  await page.keyboard.press("Escape");
+  await command(page, "quit").click();
+  await command(page, "back").click();
+  await expect(command(page, "resume")).toBeVisible();
+  await command(page, "quit").click();
+  await command(page, "home").click();
+  await expect(page.locator(".modes")).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("soap-racer:arcade:v1")),
+  ).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("resume a saved cup in its original class and protect it when changing cups", async ({
+  page,
+}) => {
+  const tour: Tour = {
+    cup: 1,
+    round: 1,
+    skin: 0,
+    difficulty: "Turbo",
+    scores: [12, 9, 7, 5, 3, 1],
+    order: [0, 1, 2, 3, 4, 5],
+  };
+  const p = { tour, difficulty: "Chill" };
+  await page.addInitScript(
+    (p) => localStorage.setItem("soap-racer:arcade:v1", JSON.stringify(p)),
+    p,
+  );
+  await enter(page);
+  await command(page, "trophy").click();
+  await expect(page.locator(".cup").last()).toContainText(
+    "Resume round 2 · Turbo",
+  );
+  await page.locator(".cup").first().click();
+  await expect(page.locator(".confirm")).toContainText("Switch cups?");
+  await page.keyboard.press("Escape");
+  await page.locator(".cup").last().click();
+  await phase(page, "ready");
+  expect((await state(page)).track).toBe("toybox-twist");
+  await expect(page.locator(".grid-description")).toContainText("Turbo Cup");
+  await expect(page.locator(".grid-description")).toContainText("Round 2");
+});
+
+test("a time trial can start with just the pointer, without rivals", async ({
+  page,
+}) => {
+  await enter(page);
+  await command(page, "timer").click();
+  await page.locator(".course").last().click();
+  await phase(page, "ready");
+  await expect(page.locator(".rank")).toHaveCount(0);
+  await page.mouse.move(486, 350);
+  await page.mouse.down();
+  await phase(page, "racing");
+  await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 21);
+  await page.mouse.move(603, 350);
+  await page.mouse.down({ button: "right" });
+  await page.waitForFunction(() => (window.__ARCADE__?.().drift ?? 0) > 0.04);
+  await page.mouse.up({ button: "right" });
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.up({ button: "middle" });
+  await page.waitForFunction(() => window.__ARCADE__?.().boost === 0);
+  await page.mouse.up();
+  await expect(page.locator(".trial-target")).toContainText("Bronze");
+  expect(await state(page)).toMatchObject({
+    rank: 1,
+    track: "neon-nights",
+    lap: 1,
+  });
+});
+
+test("the single-file edition loads six cards and starts a race without the network", async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  const network: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  page.on("request", (request) => {
+    if (/^https?:/.test(request.url())) network.push(request.url());
+  });
+  await context.setOffline(true);
+  const game = new URL(
+    "../../../deliverable/Soap Racer.html?debug=1",
+    import.meta.url,
+  );
+  await page.goto(game.href);
+  await expect(command(page, "race")).toBeVisible({ timeout: 15_000 });
+  await command(page, "race").click();
+  const cards = page.locator(".course img");
+  await expect(cards).toHaveCount(6);
+  await cards.evaluateAll((images) =>
+    Promise.all(images.map((img) => (img as HTMLImageElement).decode())),
+  );
+  await page.locator(".course").nth(1).click();
+  await phase(page, "ready");
+  await page.keyboard.down("ArrowUp");
+  await phase(page, "racing");
+  await page.waitForFunction(
+    () => (window.__ARCADE__!().distance ?? -16) > -12,
+  );
+  expect((await state(page)).track).toBe("citrus-sprint");
+  expect(network).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("three laps save the ghost at the flag and award the podium exactly once", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const start = Date.UTC(2026, 0, 1);
+  await page.clock.install({ time: new Date(start) });
+  await enter(page);
+  await command(page, "timer").click();
+  await page.locator(".course").first().click();
+  await phase(page, "ready");
+  // Step the browser clock, leaving all production simulation, display and
+  // input code in place. A 250 ms frame advances at most 15 fixed steps.
+  await page.clock.pauseAt(new Date(start + 60000));
+  await page.keyboard.down("w");
+  for (let i = 0; i < 100; i++) {
+    for (let frame = 0; frame < 4; frame++) await page.clock.fastForward(250);
+    if ((await state(page)).phase === "finished") break;
+  }
+  await page.keyboard.up("w");
+  expect(await state(page)).toMatchObject({
+    phase: "finished",
+    screen: "driving",
+    lap: 3,
+  });
+  const saved = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem("soap-racer:arcade:v1")!),
+    );
+  const flag = await saved();
+  expect(flag.finishes).toBe(1);
+  const tape = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("soap-racer:ghost:v1:bubble-bay")!),
+  );
+  expect(tape.time).toBe(flag.trials["bubble-bay"]);
+  expect(tape.frames.length).toBeGreaterThan(1000);
+  await page.clock.resume();
+  await expect(page.locator(".finish")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".ranking li")).toHaveCount(3);
+  await expect(page.locator(".unlock")).toContainText("Lemon Drop");
+  expect(await saved()).toEqual(flag);
+  await command(page, "tracks").click();
+  await expect(page.locator(".course .timer")).toHaveCount(1);
+  await page.reload();
+  await command(page, "timer").click();
+  await page.locator(".course").first().click();
+  await phase(page, "ready");
+  await page.keyboard.down("w");
+  await expect(page.locator(".split")).toBeVisible({ timeout: 15000 });
+  await page.keyboard.up("w");
+  expect(errors).toEqual([]);
+});

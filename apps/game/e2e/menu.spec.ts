@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { gameReady } from "./helpers";
 
-test("bare URL lists the tracks; tapping a card starts that track", async ({
+test("track lab lists the tracks; tapping a card starts that track", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?lab=1");
 
   const cards = page.locator(".track-card");
   await expect(cards).toHaveCount(3);
@@ -31,7 +31,7 @@ test("the tracks button returns from the game to the menu", async ({
 test("query flags like debug=1 survive the menu round-trip", async ({
   page,
 }) => {
-  await page.goto("/?debug=1");
+  await page.goto("/?lab=1&debug=1");
   await page.locator(".track-card", { hasText: "Test Flat" }).click();
   await gameReady(page);
   expect(page.url()).toContain("debug=1");
@@ -55,7 +55,7 @@ test("a broken track index fails closed with a readable error", async ({
   await page.route("**/index.json", (route) =>
     route.fulfill({ status: 500, body: "boom" }),
   );
-  await page.goto("/");
+  await page.goto("/?lab=1");
   await expect(page.locator(".menu-error")).toContainText(
     "Track list failed to load",
   );
@@ -74,7 +74,7 @@ for (const [label, body] of Object.entries(BAD_INDEX_BODIES)) {
     await page.route("**/index.json", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body }),
     );
-    await page.goto("/");
+    await page.goto("/?lab=1");
     await expect(page.locator(".menu-error")).toContainText(
       "Track list failed to load",
     );

@@ -159,12 +159,15 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
     await page.evaluate(() => window.__SOAP_DEBUG__!.stepStats().charges),
   ).toBe(chargesBefore - 1);
 
-  // Respawn stays reachable top-right; the soap teleports back to the
-  // last checkpoint (start or the z=4 gate, depending on how far the
-  // run got) and relaunches, so assert a clear jump backward instead
-  // of a fixed target.
-  const zBefore = await page.evaluate(
-    () => window.__SOAP_DEBUG__!.position()[2],
+  // Let the soap clear the z=4 checkpoint before requesting the reset.
+  // A boost can cross it just before the tap, so the distance back to the
+  // checkpoint at that instant is otherwise unpredictable.
+  await page.waitForFunction(
+    () =>
+      window.__SOAP_DEBUG__!.race().passed === 1 &&
+      window.__SOAP_DEBUG__!.position()[2] > 6.5,
+    undefined,
+    { timeout: 10_000 },
   );
   await page
     .locator("#ctl-respawn")
@@ -173,8 +176,8 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
     .locator("#ctl-respawn")
     .dispatchEvent("pointerup", { ...touch, pointerId: 5 });
   await page.waitForFunction(
-    (z) => window.__SOAP_DEBUG__!.position()[2] < z - 2,
-    zBefore,
+    () => Math.abs(window.__SOAP_DEBUG__!.position()[2] - 4) < 0.6,
+    undefined,
     { timeout: 5_000 },
   );
 });

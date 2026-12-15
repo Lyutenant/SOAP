@@ -6,11 +6,11 @@ export default defineConfig({
   // headless browsers contend for CPU and make them flaky.
   workers: 1,
   use: {
-    baseURL: "http://localhost:4173",
+    baseURL: "http://127.0.0.1:4173",
   },
   webServer: {
     command: "pnpm exec vite --port 4173 --strictPort",
-    url: "http://localhost:4173",
+    url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
   },
 });
