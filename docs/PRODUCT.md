@@ -1,88 +1,26 @@
-# Product Specification
+# Soap Racer
 
-## Product name
+## Premise
 
-Soap Racer
+A rally driver describes a slippery corner. A bar of soap takes it literally. The player sends a tiny, sunglass-wearing bar through familiar rooms where a toaster towers over the road and a stray rubber duck can ruin a perfect lap.
 
-## Elevator pitch
+## Current release
 
-A comedic arcade racing game where the player steers a bar of soap through giant everyday environments — by braking. The soap slides on its own; grinding the brakes turns it and wears it away.
+The owner changed the primary target to a **desktop browser with keyboard and mouse** for this revamp. The preferred look is colorful, stylized 3D. The game should start quickly, communicate through movement and sound, and offer a clean restart after a bad run. A static site and a self-contained offline HTML file offer the same arcade experience.
 
-## Core fantasy
+- Six complete three-lap circuits across two championships.
+- Quick Race against five computer opponents in Chill, Sport and Turbo classes.
+- Grand Prix scoring with local standings, a resume option and a best placing for each cup and rival class.
+- Time Trial with local records, replay ghosts, live splits and three medal targets per circuit.
+- Eight playable soaps with different speed, grip and boost duration. Two start unlocked.
+- Auto-acceleration, reduced motion, adjustable sound and music, three camera views and three resolution preferences.
 
-The player experiences ordinary spaces from the scale and perspective of a bar of soap. A bathroom sink becomes a canyon, a keyboard becomes a city, and a coffee mug becomes a stadium-sized landmark. The bar itself is the resource: drive hard and it shrinks to nothing.
+## What good play feels like
 
-## Product promise
+Within seconds, a player can start a race and see where to go. On a first run they should be able to steer, recover and finish. On later runs they can plan a line through the turns, chain drift releases, use the inside of a bend, time a jump or choose a faster bar. The best line depends on moving obstacles and where the player wants to spend a boost.
 
-The game should be instantly understandable, visually memorable, mechanically learnable, and funny without relying on dialogue or complicated lore.
+## Boundaries
 
-## Target platform
+This is a local single-player game. Online accounts, multiplayer, track uploads, remote phone control and app-store distribution are outside this release. Progress stays on the device. The game needs a hardware-accelerated WebGL browser. No server application is required.
 
-Primary:
-
-- iPhone Safari
-- portrait orientation, played one-handed
-- analog thumb-pad touch controls
-- private hosting during development through Tailscale
-
-Secondary:
-
-- desktop Chromium, Safari, and Firefox
-- keyboard or gamepad controls
-
-## Target player
-
-Players who enjoy:
-
-- arcade racing;
-- short replayable sessions;
-- absurd physical comedy;
-- drifting and momentum-based controls;
-- user-generated tracks.
-
-## MVP scope
-
-- One playable soap.
-- One complete bathroom track.
-- One office test environment.
-- One-hand analog touch controls (portrait).
-- Keyboard controls.
-- Consumable-soap drift physics: brake-steering, wear, boost charges.
-- Respawn and checkpoint system.
-- Surface-material system.
-- Static track package loading.
-- Local best-time storage.
-- iPhone Safari support.
-
-## Post-MVP scope
-
-- Multiple soaps with different handling.
-- Additional household and office environments.
-- Visual track editor.
-- AI-assisted map generation.
-- User-created track packages.
-- Track sharing.
-- Ghost replays.
-- Optional online leaderboard.
-
-## Explicit non-goals for MVP
-
-- Multiplayer.
-- Exact reconstruction of a real house from one photograph.
-- Realistic vehicle or tire simulation.
-- Destructible environments at large scale.
-- User-authored executable scripts.
-- App Store distribution.
-- Photorealistic rendering.
-- Complex story campaign.
-
-## Success criteria
-
-The MVP succeeds when:
-
-- a new player understands the premise within seconds;
-- driving feels slippery but predictable;
-- ordinary mistakes are funny and usually recoverable;
-- a full race runs smoothly on the reference iPhone;
-- a track can be loaded from a declarative package;
-- the codebase is structured for AI-assisted development and review.
+The original mobile prototype continues as a [track lab](technical/MOBILE.md) in the hosted build. Its Havok controller, package validation and touch controls stay available for experiments. See [ADR 005](decisions/ADR-005-desktop-arcade.md) for the separation between the two modes.

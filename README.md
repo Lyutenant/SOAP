@@ -1,94 +1,77 @@
 # Soap Racer
 
-Soap Racer is a mobile-first browser racing game where the player controls a bar of soap through oversized everyday environments.
+Race a bar of soap through a bathroom, kitchen, office, laundry room, playroom and neon arcade. Slide early, pop a lightning bubble and roll off the purple ramps. Watch out for the ducks.
 
-The project is designed for an AI-assisted workflow:
+![Soap Racer main menu with Bubblegum and the rubber duck](docs/images/soap-racer.jpg)
 
-- Claude Code builds.
-- Codex reviews.
-- Humans approve product, design, and architectural decisions.
+## Play on a computer
 
-Start with:
+Open **`deliverable/Soap Racer.html`** in a desktop browser with WebGL and hardware acceleration. The single file includes all six circuits, fonts, music and sound effects. It runs offline.
 
-1. `AGENTS.md`
-2. `docs/PRODUCT.md`
-3. `docs/game-design/OVERVIEW.md`
-4. `docs/technical/ARCHITECTURE.md`
-5. the active plan in `docs/plans/active/`
+To build that file from source, use Node 22.12 or newer and the pnpm version declared in `package.json`.
 
-## Development
-
-Requires Node 22.12+ and pnpm.
-
-```bash
-pnpm install       # install workspace dependencies
-pnpm dev           # start the game (Vite dev server)
-pnpm build         # production build of apps/game
-pnpm lint          # ESLint
-pnpm format        # Prettier (format:check to verify only)
-pnpm typecheck     # TypeScript, all packages
-pnpm test          # Vitest unit tests
-pnpm test:e2e      # Playwright smoke test (needs: pnpm --filter @soap/game exec playwright install chromium)
+```sh
+pnpm install --frozen-lockfile
+pnpm standalone
 ```
 
-```bash
-pnpm validate:tracks          # validate every tracks/*/track.json + assets
-pnpm generate:test-track      # regenerate tracks/test-flat GLBs after layout changes
-pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs after layout changes
-pnpm generate:office-track    # regenerate tracks/office-01 GLBs after layout changes
-pnpm deliver                  # build + pack a deployable static site into deliverable/
+For development, run `pnpm dev` and visit [the local game](http://127.0.0.1:5173/). The default server listens on the local computer. Sound starts with your first key or click.
+
+## How to race
+
+Use the arrow keys and Enter in the menus, or click a choice. Start with **Quick Race → Bubble Bay**. Try **Chill** for a relaxed first race. The bar follows the broad curve of the track. Steer early to control the slide and keep off the rails.
+
+| Action                  | Keyboard              | Mouse                                           |
+| ----------------------- | --------------------- | ----------------------------------------------- |
+| Start and accelerate    | Hold W or ↑           | Hold left button                                |
+| Steer                   | A / D or ← / →        | Move left or right of center while holding left |
+| Brake                   | S or ↓                | Release left to coast                           |
+| Drift                   | Hold Space in a turn  | Hold right while steering                       |
+| Roll in midair          | Hold Space at takeoff | Hold right at takeoff                           |
+| Use a boost             | Tap Shift             | Click the wheel                                 |
+| Pause or resume         | Esc or P              | Pause or Resume button                          |
+| Recover / change camera | R / C                 | Camera in Settings                              |
+| Look back               | Hold Q                | —                                               |
+| Mute / full screen      | M / F                 | Title screen buttons                            |
+
+- **Build speed** by releasing a blue or gold drift. Gold gives the longer burst. Hold drift on a purple ramp to roll and earn a landing boost.
+- **Collect lightning bubbles** to carry up to three boosts. Blue arrows speed you up. Red rings mark obstacles and berry-colored spills slow you down.
+- **Switch soaps** in the Garage. Drag the 3D bar to turn it. Bubblegum is balanced and Fresh Mint grips tighter. Finish races, hit collection goals and win cups to unlock six more.
+- **Press C** to cycle between Chase, Wide and Soap Cam. The last view puts the camera right above the sunglasses. Try auto-acceleration, reduced motion or a lower rendering resolution in Settings.
+
+![The chase camera on Bubble Bay](docs/images/bubble-bay.jpg)
+
+| Mode       | Goal                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Quick Race | Beat five rivals over three laps. Pick any course and one of three difficulty levels.                          |
+| Grand Prix | Win the Splash Cup or Turbo Cup over three races. Come back to a saved cup between rounds.                     |
+| Time Trial | Chase a personal ghost and earn bronze, silver and gold on every course. A negative split means you are ahead. |
+
+The podium shows the first three finishers or current cup leaders. Each difficulty keeps its own best placings. A saved cup keeps its original soap and difficulty. Race times are shared across difficulties, with a separate record for Time Trial.
+
+Best times, ghosts, unlocks, settings and cup progress stay in the current browser profile. A local file and a hosted site typically have separate saves. If the browser blocks storage, the current session still works.
+
+## Build and test
+
+```sh
+pnpm build
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm validate:tracks
+pnpm --filter @soap/game exec playwright install chromium
+pnpm test:e2e
+pnpm deliver
 ```
 
-The bare URL shows the track-select menu (driven by `tracks/index.json`);
-`?track=<id>` deep-links straight into a track directory under `tracks/`,
-which is what the e2e specs and dev iteration use.
+`pnpm deliver` creates the offline HTML and a separate static website in `deliverable/soap-racer-<timestamp>-<commit>/`. Open the HTML directly or serve the website over HTTP. Its README covers the optional private VPS setup. Packaging does not deploy anything. Third-party notices ship inside the HTML and in the site's `third-party.txt`.
 
-### Deploying
+## Track lab
 
-`pnpm deliver` builds the game and packs a self-contained static site into
-`deliverable/soap-racer-<timestamp>-<commit>/`. The folder contains its own
-`README.md` (step-by-step VPS instructions) and `setup-vps.sh` — copy the
-folder to the VPS and run `sudo ./setup-vps.sh` for a one-shot nginx site on
-port 7700 that answers tailnet sources only (or serve it at `/soap/` behind
-an existing nginx via the included snippet). Keep it behind Tailscale.
+The [original track menu](http://127.0.0.1:5173/?lab=1) and `?track=<id>` links still load the Babylon.js and Havok prototype on the hosted build. The lab uses its own controls, consumable soap, portrait touch layout and validated GLB packages. Add `?debug=1` to the arcade URL or `&debug=1` to a lab URL to see diagnostics.
 
-### Testing on iPhone
-
-Run `pnpm dev` (Vite binds all interfaces) and open
-`http://<this-machine's-tailscale-name>:5173` in iPhone Safari over
-Tailscale, portrait, one-handed. Touch controls appear automatically on
-touch devices (`?touch=1` forces them; `?debug=1` adds an FPS overlay).
-Record findings in `docs/technical/DEVICE_CHECKLIST.md`.
-
-### Controls
-
-The soap drives itself (auto-cruise); steering is braking
-(`docs/game-design/SOAP_HANDLING.md`). Keyboard:
-
-- `A` `D` / `←` `→` — left/right brake (steer toward the braked side)
-- `S` / `↓` / `Space` (or `A`+`D`) — both brakes: straight brake + grip
-- `W` / `↑` — spend a boost charge
-- `R` — respawn at the last passed checkpoint (start if none)
-- `Enter` — restart the run from the start grid
-
-On touch: the analog pad on the bottom fifth of the screen — thumb
-position left/right of the seam brakes that side, deeper is harder
-braking — with the boost GO button at its top-center; respawn (`R`),
-restart (`↻`), and track menu (`TRK`) top-right.
-
-Debug overlay: green line = velocity, blue line = heading; the gap between
-them is the drift angle.
-
-## Structure
-
-```text
-apps/game              playable game (Babylon.js + Havok + Vite)
-packages/physics       fixed-step physics and soap controller
-packages/track-schema  track format schema and validation
-packages/shared        cross-cutting types and utilities
-schemas/               JSON Schema source of truth for .soaptrack
-tracks/                committed track packages (unpacked layout)
-docs/                  product, design, technical specs, ADRs, plans
-```
-
-Completed plans live in `docs/plans/completed/`.
+- `pnpm generate:test-track`, `pnpm generate:bathroom-track` and `pnpm generate:office-track` regenerate the lab assets.
+- `apps/game/src/arcade/` contains the desktop game, circuit data, audio and screens. `apps/game/src/art/` builds the stylized 3D scenes.
+- `packages/physics/` holds the deterministic controllers. `packages/track-schema/` validates the two data formats.
+- See [product goals](docs/PRODUCT.md), [handling](docs/game-design/SOAP_HANDLING.md), [architecture](docs/technical/ARCHITECTURE.md) and [the desktop decision](docs/decisions/ADR-005-desktop-arcade.md).

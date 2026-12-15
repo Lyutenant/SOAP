@@ -1,62 +1,25 @@
-# Game Design Overview
+# Game design
 
-## Genre
+## The joke
 
-Third-person arcade racing with momentum-driven sliding, played
-one-handed in portrait — the soap drives itself, one thumb steers by
-braking.
+A tiny bar in shades slides around corners like a rally driver. Treat it like a serious race. Let a duck, the size of a house, or a slice of toast with an improbable flight path supply the punchline.
 
-## Core idea
+## A lap
 
-The player drives a bar of soap through ordinary environments rendered at exaggerated scale.
+1. Pick a course, class and soap. Hold W or the left mouse button through the countdown.
+2. Look ahead for chevrons. Ease into a bend, carry the slide and let go in time to catch it.
+3. Choose a line through pickups, obstacles and moving hazards. Cut inside to shorten the turn or go wide for a ramp.
+4. Turn a drift, a roll or a collected charge into speed. Recover from a hit and try the corner again on the next lap.
+5. Finish three laps. Compare results, improve a record, unlock a bar or advance to the next cup round.
 
-## Experience pillars
+## Art and motion
 
-### 1. Soap-sized wonder
+The camera runs close to the soap so a towel stack feels enormous. Giant props and a different road finish identify each room. The hazards that matter are on the road, marked by a red ring or a berry-colored puddle. The choreography above it is scenery.
 
-Everyday objects should feel monumental.
+The chase camera looks into the next turn, smooths steering and eases back for a boost. Wide view reveals more of the roadway. Soap Cam sits over the bar and looks just above its sunglasses. It follows the slope and the jump arc while keeping a steady horizon through spins. Reduced motion removes camera roll and boost zoom, disables decorative movement and confetti, and keeps the landing reward without spinning the camera or the soap.
 
-### 2. Controlled chaos
+## Two ways to practice
 
-The soap is slippery and difficult to aim, but never random.
+Chill opponents and auto-acceleration let a new player concentrate on steering. Time Trial removes the other five racers and measures each pass against the player's own fastest run. The time gap is measured at the same point on the course, even when both bars are on different laps.
 
-### 3. Physical comedy
-
-Crashes, spins, bumps, and near-falls should be amusing.
-
-### 4. Short mastery loop
-
-Players should improve through repeated three-to-five-minute runs.
-
-### 5. Environmental storytelling
-
-The track communicates humor through recognizable objects and scale rather than dialogue.
-
-## Core loop
-
-1. Start a race — the soap launches itself and cruises.
-2. Brake-steer through corners; manage speed against soap wear.
-3. Drift through hazards and surface changes.
-4. Collect and spend boost charges; recover from collisions.
-5. Reach checkpoints.
-6. Finish the race before the bar runs out of second chances.
-7. Improve time, score, or route choice.
-
-## Camera
-
-- Third-person chase camera, tuned for the tall portrait frame
-  (further back, more overhead, wider vertical FOV).
-- The target leads the soap along its velocity (look-ahead), so
-  corners enter the narrow frame in time to react.
-- Camera distance emphasizes scale.
-- The camera must avoid clipping into large objects.
-- Camera motion should be smooth enough for mobile play.
-- Crashes may temporarily widen the camera for comedic readability.
-
-## Tone
-
-- Absurd but sincere.
-- Bright and tactile.
-- Everyday objects are recognizable.
-- Humor comes from situation and scale.
-- Avoid excessive meme references or dialogue-heavy comedy.
+See [core gameplay](CORE_GAMEPLAY.md) and [handling](SOAP_HANDLING.md) for rules and the scope of the earlier track lab.
