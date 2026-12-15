@@ -114,7 +114,7 @@ class Arcade {
     const player = race?.player.bar;
     return {
       screen: this.screen,
-      phase: this.session?.phase,
+      phase: this.screen === "loading" ? undefined : this.session?.phase,
       elapsed: race?.elapsed,
       distance: player?.distance,
       offset: player?.offset,

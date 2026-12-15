@@ -16,6 +16,8 @@ A tiny bar in shades slides around corners like a rally driver. Treat it like a 
 
 The camera runs close to the soap so a towel stack feels enormous. Giant props and a different road finish identify each room. The hazards that matter are on the road, marked by a red ring or a berry-colored puddle. The choreography above it is scenery.
 
+A boost at the green light activates immediately. Its caption waits for the start signal to clear. If a roll crosses the finish line, the camera shows the landing while the clock stays fixed at the line.
+
 The chase camera looks into the next turn, smooths steering and eases back for a boost. Wide view reveals more of the roadway. Soap Cam sits over the bar and looks just above its sunglasses. It follows the slope and the jump arc while keeping a steady horizon through spins. New profiles use the browser’s reduced motion preference until a setting is saved. Reduced motion removes camera roll and boost zoom, disables decorative movement and confetti, and keeps the landing reward without spinning the camera or the soap.
 
 ## Two ways to practice

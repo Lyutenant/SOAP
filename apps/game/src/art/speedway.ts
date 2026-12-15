@@ -75,16 +75,19 @@ class Avatar {
     const slow = Math.exp(-coast * 1.64);
     this.distance += bar.speed * (1 - slow) * 0.471;
     this.offset *= 0.61 + 0.39 * slow;
-    this.elevation *= slow;
+    // The finish can come just before a landing. Complete the last part
+    // of the roll and level the soap without advancing race physics.
+    const flight = Math.max(0, bar.flight - coast);
+    this.elevation *= bar.flight ? flight / bar.flight : slow;
     const yaw = (this.lastYaw + (bar.yaw - this.lastYaw) * alpha) * slow;
     const q = loop.sample(this.distance, this.point, this.offset);
     const pitch = -Math.atan(q.slope);
     const air = this.elevation;
-    const jump = bar.flight / AIR_TIME;
+    const jump = flight / AIR_TIME;
     const launch = bar.ramp
       ? 0.17
       : Math.min(1, jump * 9) * (0.51 * jump - 0.28);
-    const trick = !calm && bar.trickStart ? 1 - bar.flight / bar.trickStart : 0;
+    const trick = !calm && bar.trickStart ? 1 - flight / bar.trickStart : 0;
     const roll =
       trick * trick * (3 - 2 * trick) * Math.PI * 2 * bar.trickDirection;
     const spin =

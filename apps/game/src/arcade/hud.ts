@@ -49,6 +49,7 @@ const crash = {
   toys: "Boing!",
   arcade: "Bzzt!",
 };
+const goDuration = 0.72;
 const messages: Partial<Record<Moment, string>> = {
   sticky: "Sticky!",
   pad: "Go go go!",
@@ -80,6 +81,7 @@ export class HUD {
   private mouse;
   private point = pose();
   private messageEnd = 0;
+  private messageQueued = false;
   private lastLap = 0;
   private lastPosition = 0;
   private lastCount = "";
@@ -140,7 +142,8 @@ export class HUD {
     this.hold = get("grid-intro");
     root.className = "hud waiting";
   }
-  count(phase: "ready" | "countdown" | "go", value: string) {
+  count(phase: "ready" | "countdown" | "go", value = "") {
+    if (phase === "go" && this.race.elapsed < goDuration) value = "Go!";
     this.hold.hidden = phase !== "ready";
     this.root.classList.toggle("waiting", phase !== "go");
     if (value === this.lastCount) return;
@@ -176,8 +179,10 @@ export class HUD {
       "oops",
       event === "hit" || event === "sticky",
     );
-    this.messageEnd = this.race.elapsed + (event === "lap" ? 1.26 : 0.78);
-    this.animate(this.message);
+    // A boost on the launch tick gets its own moment after the Go prompt.
+    this.messageEnd =
+      Math.max(goDuration, this.race.elapsed) + (event === "lap" ? 1.26 : 0.78);
+    this.messageQueued = true;
   }
   update(driver: Driver, options: Options) {
     const { race } = this;
@@ -235,7 +240,11 @@ export class HUD {
       this.drift.classList.toggle("blue", me.charge >= MINI_CHARGE);
       this.drift.classList.toggle("gold", me.charge >= FULL_CHARGE);
     }
-    this.message.hidden = this.messageEnd < seconds;
+    this.message.hidden = this.lastCount !== "" || this.messageEnd <= seconds;
+    if (this.messageQueued && !this.message.hidden) {
+      this.animate(this.message);
+      this.messageQueued = false;
+    }
     this.mouse.hidden = !driver.mouse;
     if (driver.mouse)
       this.mouse.style.setProperty("--steer", String(driver.position));

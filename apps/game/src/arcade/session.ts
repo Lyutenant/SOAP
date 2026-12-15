@@ -94,10 +94,10 @@ export class Session {
       this.endTime += dt;
       if (this.endTime > 1.59) return true;
     }
-    if (this.ready) hud.count("ready", "");
+    if (this.ready) hud.count("ready");
     else if (this.count > 0)
       hud.count("countdown", String(Math.ceil(this.count / 48)));
-    else hud.count("go", race.elapsed < 0.72 ? "Go!" : "");
+    else hud.count("go");
     const opts = this.profile.options;
     hud.update(this.driver, opts);
     const alpha = race.player.finish ? 1 : this.accumulator / DT;

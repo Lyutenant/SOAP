@@ -274,6 +274,14 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   const studioFrame = (await state(page)).studioFrame;
   await page.clock.pauseAt(new Date(start + 60000));
   await page.keyboard.down("w");
+  await page.keyboard.press("Shift");
+  for (let frame = 0; frame < 10; frame++) await page.clock.fastForward(250);
+  await expect(page.locator(".countdown")).toHaveText("Go!");
+  await expect(page.locator(".event")).toBeHidden();
+  for (let frame = 0; frame < 3; frame++) await page.clock.fastForward(250);
+  await expect(page.locator(".countdown")).toBeEmpty();
+  await expect(page.locator(".event")).toBeVisible();
+  await expect(page.locator(".event")).toHaveText("Boost!");
   for (let i = 0; i < 100; i++) {
     for (let frame = 0; frame < 4; frame++) await page.clock.fastForward(250);
     if ((await state(page)).phase === "finished") break;
