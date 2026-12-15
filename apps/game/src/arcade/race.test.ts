@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FULL_CHARGE, pose, racingInput, wrap } from "@soap/physics";
 import { bars, courses, cups, medal, nextTarget } from "./catalog";
 import { Race } from "./race";
@@ -10,7 +10,7 @@ import {
   startCup,
 } from "./profile";
 import { Driver } from "./controls";
-import { Replay, validFrames } from "./replay";
+import { loadReplay, Replay, Tape, validFrames } from "./replay";
 
 describe("desktop controls", () => {
   it("preserves a very quick boost tap but clears it on blur", () => {
@@ -405,6 +405,41 @@ describe("profile, championship and ghost", () => {
     expect(ghost.bar.distance).toBeCloseTo(-13.5);
     expect(ghost.read(9)).toBe(false);
     expect(ghost.skin).toBe(1);
+  });
+  it("keeps the matching ghost in this tab on a blocked profile or a full disk", () => {
+    const race = new Race(courses[0]!, 1, "Sport", true);
+    const input = racingInput();
+    input.throttle = 1;
+    const tape = new Tape(race);
+    tape.capture();
+    while (!race.player.finish && race.elapsed < 180) {
+      race.step(input);
+      tape.capture();
+    }
+    const time = race.player.finish;
+    const id = race.track.id;
+    expect(time).toBeGreaterThan(0);
+    const write = vi.fn<() => void>().mockImplementationOnce(() => {
+      throw new Error("Storage quota");
+    });
+    vi.stubGlobal("localStorage", { setItem: write, getItem: () => null });
+    try {
+      expect(tape.save(false)).toBe("session");
+      expect(write).not.toHaveBeenCalled();
+      expect(loadReplay(id, time)?.skin).toBe(1);
+      expect(tape.save(true)).toBe("session");
+      expect(write).toHaveBeenCalledOnce();
+      expect(loadReplay(id, time)?.read(10)).toBe(true);
+      expect(loadReplay(id, time + 1)).toBeNull();
+      // A later successful save clears the memory fallback.
+      expect(tape.save(true)).toBe("saved");
+      expect(loadReplay(id, time)).toBeNull();
+      race.player.finish = 361;
+      expect(tape.save(true)).toBe("too-long");
+      expect(write).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("keeps a ghost on the ramp before crossing the takeoff point", () => {
     const ghost = new Replay([

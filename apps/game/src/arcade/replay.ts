@@ -12,6 +12,9 @@ const stride = 4;
 const sampleRate = 6;
 const interval = DT * sampleRate;
 const maxFrames = 3601;
+// At most one bounded best recording per built-in circuit. Use the same
+// validation path for session-only and persistent replays.
+const sessionTapes = new Map<string, string>();
 function key(id: string) {
   return "soap-racer:ghost:v1:" + id;
 }
@@ -37,24 +40,26 @@ export class Tape {
     this.data[this.size++] = Math.round(bar.yaw * 100);
     this.data[this.size++] = Math.round(bar.flight * 100);
   }
-  save() {
-    try {
-      const id = key(this.race.track.id);
-      if (this.size >= this.data.length) {
-        localStorage.removeItem(id);
-        return;
+  save(persist: boolean) {
+    const id = key(this.race.track.id);
+    const { finish, skin } = this.race.player;
+    sessionTapes.delete(id);
+    if (finish > (maxFrames - 1) * interval) return "too-long";
+    const raw = JSON.stringify({
+      time: finish,
+      skin,
+      frames: Array.from(this.data.subarray(0, this.size)),
+    });
+    if (persist) {
+      try {
+        localStorage.setItem(id, raw);
+        return "saved";
+      } catch {
+        // A browser quota may fit the record but not its larger replay.
       }
-      localStorage.setItem(
-        id,
-        JSON.stringify({
-          time: this.race.player.finish,
-          skin: this.race.player.skin,
-          frames: Array.from(this.data.subarray(0, this.size)),
-        }),
-      );
-    } catch {
-      /* A record is useful even when the tape doesn't fit. */
     }
+    sessionTapes.set(id, raw);
+    return "session";
   }
 }
 
@@ -169,7 +174,8 @@ export function validFrames(frames: unknown, time: number): frames is number[] {
 export function loadReplay(id: string, time: number | undefined) {
   try {
     if (!time) return null;
-    const raw = localStorage.getItem(key(id));
+    const slot = key(id);
+    const raw = sessionTapes.get(slot) ?? localStorage.getItem(slot);
     if (!raw || raw.length > 300000) return null;
     const tape = JSON.parse(raw);
     if (tape.time !== time || !validFrames(tape.frames, time)) return null;

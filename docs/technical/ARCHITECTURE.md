@@ -31,6 +31,6 @@ The engine keeps rendering the moving title room, the active race and the podium
 
 The versioned `soap-racer:arcade:v1` localStorage profile holds settings, best times, progress, equipped bar, the best race and championship placing in each difficulty class and at most one unfinished tour. Ghost data lives under `soap-racer:ghost:v1:<id>`. A ghost stores the soap index, a pose every 100 ms and the final pose at the interpolated time. Only the matching best time can play back. The reader bounds and checks each channel, including monotonic distance. Recordings contain no code or input events.
 
-Storage failures leave the game playable for the current session. Circuit and package validation precede scene construction. A bad load reports the error and offers a way back. Missing WebGL or a failed application import produces a message instead of a blank canvas.
+At the flag the game writes the profile first, so a ghost cannot overwrite the previous saved replay if the new record fails to save. If either write fails, an alert explains what will be lost on reload. In-memory recordings use the same validation and six-minute cap as stored ghosts. Longer trials still count towards records. Circuit and package validation precede scene construction. A bad load reports the error and offers a way back. Missing WebGL or a failed application import produces a message instead of a blank canvas.
 
 See [ADR 005](../decisions/ADR-005-desktop-arcade.md), [physics](PHYSICS.md), [track formats](TRACK_FORMAT.md) and [testing](TESTING.md).

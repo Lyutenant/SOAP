@@ -77,6 +77,25 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   expect(errors).toEqual([]);
 });
 
+test("a mute confirmation cannot hide the warning when the browser blocks saves", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage blocked", "SecurityError");
+      },
+    });
+  });
+  await enter(page);
+  await page.keyboard.press("m");
+  await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
+  await expect(page.getByRole("alert")).toContainText(
+    "until you reload or close this tab",
+  );
+});
+
 test("quick race handles keyboard and mouse, pauses on blur and leaves without awarding a result", async ({
   page,
 }) => {

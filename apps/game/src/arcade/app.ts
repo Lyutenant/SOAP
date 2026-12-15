@@ -136,21 +136,29 @@ class Arcade {
     };
   }
 
-  private toast(text: string) {
+  private toast(text: string, alert = false) {
+    // An action such as mute may both fail to save and announce its new state.
+    if (!alert && !this.notice.hidden && this.notice.role === "alert") return;
+    this.notice.role = alert ? "alert" : "status";
     this.notice.textContent = text;
     this.notice.hidden = false;
     clearTimeout(this.noticeTimer);
     this.noticeTimer = window.setTimeout(
       () => (this.notice.hidden = true),
-      2200,
+      alert ? 4800 : 2200,
     );
   }
 
   private save() {
-    if (!saveProfile(this.profile) && this.hasStorage) {
-      this.toast("Storage unavailable. Progress will last this session.");
-      this.hasStorage = false;
+    const saved = saveProfile(this.profile);
+    if (!saved && this.hasStorage) {
+      this.toast(
+        "Can’t save. Progress lasts until you reload or close this tab.",
+        true,
+      );
     }
+    this.hasStorage = saved;
+    return saved;
   }
   private settingsChanged() {
     const options = this.profile.options;
@@ -366,8 +374,19 @@ class Arcade {
     if (!this.result) {
       race.settle();
       this.result = award(this.profile, race, this.tour);
-      if (this.result.best) session.saveTape();
-      this.save();
+      // Write the smaller profile first. A full disk must not let a new
+      // ghost displace the replay for the last successfully saved record.
+      const saved = this.save();
+      if (this.result.best && race.solo) {
+        const tape = session.saveTape(saved);
+        if (saved && tape === "session")
+          this.toast(
+            "Time saved. This ghost is only available in this tab.",
+            true,
+          );
+        if (saved && tape === "too-long")
+          this.toast("Time saved. Ghosts are limited to six minutes.", true);
+      }
     }
     if (!showBoard) return;
     const summary = this.result;

@@ -117,8 +117,8 @@ export class Session {
     );
     return false;
   }
-  saveTape() {
-    this.tape?.save();
+  saveTape(persist: boolean) {
+    return this.tape?.save(persist);
   }
   dispose() {
     this.hud.root.replaceChildren();
