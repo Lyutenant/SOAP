@@ -64,7 +64,26 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
   page,
 }) => {
   test.slow();
+  // Keep the duration of each press independent of GPU speed. Even a
+  // single long frame between a touch and a read can miss the checkpoint.
+  const startTime = Date.UTC(2026, 0, 1);
+  await page.clock.install({ time: new Date(startTime) });
   await gotoGame(page, "/?touch=1&track=test-flat");
+  await page.clock.pauseAt(new Date(startTime + 60_000));
+  await page.keyboard.press("Enter");
+  await page.clock.fastForward(32);
+  const position = () => page.evaluate(() => window.__SOAP_DEBUG__!.position());
+  const speed = () =>
+    page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed());
+  const advanceUntil = async (condition: () => Promise<boolean>) => {
+    for (let tick = 0; tick < 60; tick++) {
+      await page.clock.fastForward(50);
+      if (await condition()) return;
+    }
+    throw new Error(
+      `No match after three seconds of driving at ${await position()}`,
+    );
+  };
 
   const pad = page.locator("#analog-pad");
   const box = await pad.boundingBox();
@@ -75,12 +94,8 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
   });
 
   // The start launch moves the soap with no input at all.
-  await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.position()[2] > 0.5,
-    undefined,
-    { timeout: 30_000 },
-  );
-  const start = await page.evaluate(() => window.__SOAP_DEBUG__!.position());
+  await advanceUntil(async () => (await position())[2] > 0.5);
+  const start = await position();
 
   // Center-top is the neutral dead zone: holding it changes nothing —
   // the soap keeps cruising — and the thumb dot appears while held.
@@ -90,10 +105,8 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
     ...at(0.5, 0.06),
   });
   await expect(page.locator("#pad-dot")).toBeVisible();
-  await page.waitForTimeout(700);
-  expect(
-    await page.evaluate(() => window.__SOAP_DEBUG__!.horizontalSpeed()),
-  ).toBeGreaterThan(3.5);
+  for (let tick = 0; tick < 14; tick++) await page.clock.fastForward(50);
+  expect(await speed()).toBeGreaterThan(3.5);
   await pad.dispatchEvent("pointerup", { ...touch, pointerId: 1 });
   await expect(page.locator("#pad-dot")).toBeHidden();
 
@@ -113,10 +126,8 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
       ),
     ),
   ).toBeLessThan(-0.9);
-  await page.waitForFunction(
-    (startX) => Math.abs(window.__SOAP_DEBUG__!.position()[0] - startX) > 0.05,
-    start[0],
-    { timeout: 30_000 },
+  await advanceUntil(
+    async () => Math.abs((await position())[0] - start[0]) > 0.05,
   );
   await pad.dispatchEvent("pointerup", { ...touch, pointerId: 2 });
 
@@ -127,11 +138,7 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
     pointerId: 3,
     ...at(0.5, 0.95),
   });
-  await page.waitForFunction(
-    () => window.__SOAP_DEBUG__!.horizontalSpeed() < 1.5,
-    undefined,
-    { timeout: 30_000 },
-  );
+  await advanceUntil(async () => (await speed()) < 1.5);
   await pad.dispatchEvent("pointerup", { ...touch, pointerId: 3 });
 
   // The boost button spends exactly one charge as a burst. (Charges are
@@ -141,17 +148,11 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
     () => window.__SOAP_DEBUG__!.stepStats().charges,
   );
   expect(chargesBefore).toBeGreaterThan(0);
-  const speedBefore = await page.evaluate(() =>
-    window.__SOAP_DEBUG__!.horizontalSpeed(),
-  );
+  const speedBefore = await speed();
   await page
     .locator("#ctl-boost")
     .dispatchEvent("pointerdown", { ...touch, pointerId: 4 });
-  await page.waitForFunction(
-    (before) => window.__SOAP_DEBUG__!.horizontalSpeed() > before + 1.5,
-    speedBefore,
-    { timeout: 10_000 },
-  );
+  await advanceUntil(async () => (await speed()) > speedBefore + 1.5);
   await page
     .locator("#ctl-boost")
     .dispatchEvent("pointerup", { ...touch, pointerId: 4 });
@@ -162,12 +163,9 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
   // Let the soap clear the z=4 checkpoint before requesting the reset.
   // A boost can cross it just before the tap, so the distance back to the
   // checkpoint at that instant is otherwise unpredictable.
-  await page.waitForFunction(
-    () =>
-      window.__SOAP_DEBUG__!.race().passed === 1 &&
-      window.__SOAP_DEBUG__!.position()[2] > 6.5,
-    undefined,
-    { timeout: 10_000 },
+  await advanceUntil(async () => (await position())[2] > 6.5);
+  expect(await page.evaluate(() => window.__SOAP_DEBUG__!.race().passed)).toBe(
+    1,
   );
   await page
     .locator("#ctl-respawn")
@@ -175,11 +173,8 @@ test("one thumb drives: pad edge steers, pad bottom brakes, boost bursts, respaw
   await page
     .locator("#ctl-respawn")
     .dispatchEvent("pointerup", { ...touch, pointerId: 5 });
-  await page.waitForFunction(
-    () => Math.abs(window.__SOAP_DEBUG__!.position()[2] - 4) < 0.6,
-    undefined,
-    { timeout: 5_000 },
-  );
+  await page.clock.fastForward(34);
+  expect((await position())[2]).toBeCloseTo(4, 1);
 });
 
 test("hiding the page pauses the race timer; returning resumes it", async ({

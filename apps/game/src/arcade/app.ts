@@ -83,6 +83,7 @@ class Arcade {
   private scale = 1;
   private samples = 0;
   private slow = 0;
+  private stalls = 0;
   private dirty = true;
   private time = 0;
   private hasStorage = true;
@@ -126,8 +127,12 @@ class Arcade {
       fps: this.engine.getFps(),
       scale: this.scale,
       draws: this.engine._drawCalls.current,
+      studioFrame: this.studio.scene.getFrameId(),
       triangles:
-        (this.session?.view.scene ?? this.studio.scene).getActiveIndices() / 3,
+        (this.session && this.screen !== "results"
+          ? this.session.view.scene
+          : this.studio.scene
+        ).getActiveIndices() / 3,
     };
   }
 
@@ -190,13 +195,14 @@ class Arcade {
 
   private render(screen: Screen, content: string, initial?: string) {
     if (this.screen === "results") this.studio.clearPodium();
+    // Options and selections can replace the DOM without changing the scene.
+    this.dirty ||= screen !== this.screen || screen === "garage";
     this.screen = screen;
     if (screen !== "garage") {
       this.drag = undefined;
       this.studio.angle = 0;
     }
     this.navigation.show(content, initial);
-    this.dirty = true;
     this.root.dataset.screen = screen;
   }
   private show(page: Page, focus?: string) {
@@ -675,6 +681,7 @@ class Arcade {
       if (this.drag && this.drag.pointer === event.pointerId) {
         this.studio.angle =
           this.drag.angle - (14 * (event.clientX - this.drag.x)) / innerWidth;
+        this.dirty = true;
       }
       if (this.screen === "driving")
         this.session?.driver.pointer(event.buttons, event.clientX / innerWidth);
@@ -716,8 +723,25 @@ class Arcade {
     this.scale = Math.min(devicePixelRatio, density, cap / innerWidth);
     this.engine.setHardwareScalingLevel(1 / this.scale);
     this.engine.resize();
-    this.samples = this.slow = 0;
+    this.samples = this.slow = this.stalls = 0;
     this.dirty = true;
+  }
+
+  private measure(dt: number) {
+    if (this.profile.options.quality !== "Auto") return;
+    this.stalls = dt > 1 / 15 ? this.stalls + 1 : 0;
+    if (this.scale <= 0.62) return;
+    this.samples++;
+    if (dt > 0.026) this.slow++;
+    // Allow shader compilation spikes. Six consecutive frames under 15 FPS
+    // merit a quick fallback instead of waiting for 80 very long frames.
+    if (this.samples < 80 && this.stalls < 6) return;
+    if (this.slow > 43 || this.stalls >= 6) {
+      this.scale = this.stalls >= 6 ? 0.61 : Math.max(0.61, this.scale * 0.82);
+      this.engine.setHardwareScalingLevel(1 / this.scale);
+      this.dirty = true;
+    }
+    this.samples = this.slow = this.stalls = 0;
   }
 
   private frame(now: number) {
@@ -726,37 +750,31 @@ class Arcade {
     if (document.hidden) return;
     this.time += dt;
     if (debug) this.engine._drawCalls.fetchNewFrame();
+    // Consume the redraw request before stepping the race. Crossing the
+    // finish can request a new one for a still podium on the next frame.
+    const redraw = this.dirty;
+    this.dirty = false;
     if (this.screen === "driving" && this.session) {
       const showBoard = this.session.frame(dt);
       if (this.session.race.player.finish) this.finish(this.session, showBoard);
-    } else if (this.screen === "results") {
-      if (this.dirty || this.studio.motion) this.studio.render(this.time);
-    } else if (this.session && this.dirty && this.screen !== "loading") {
-      // Keep the last camera pose when a paused player resizes the window.
-      this.session.view.scene.render();
-    } else if (
-      !this.session &&
-      this.screen !== "loading" &&
-      (this.dirty || this.screen === "main" || this.screen === "garage")
-    ) {
-      this.studio.render(this.time, this.screen === "garage");
-    }
-    this.dirty = false;
-    // Give the shader compiler time to settle before sampling a sustained
-    // shortfall. Never change fixed-step physics to meet the render budget.
-    if (
-      this.profile.options.quality === "Auto" &&
-      this.scale > 0.62 &&
-      (this.screen === "driving" || this.screen === "main")
-    ) {
-      this.samples++;
-      if (dt > 0.026) this.slow++;
-      if (this.samples >= 80) {
-        if (this.slow > 43) {
-          this.scale = Math.max(0.61, this.scale * 0.82);
-          this.engine.setHardwareScalingLevel(1 / this.scale);
+      this.measure(dt);
+    } else if (this.screen !== "loading") {
+      if (this.session && this.screen !== "results") {
+        // Keep the last camera pose when a paused player resizes the window.
+        if (redraw) this.session.view.scene.render();
+      } else {
+        const animate =
+          this.studio.motion &&
+          this.stalls < 6 &&
+          (this.screen === "main" ||
+            this.screen === "garage" ||
+            this.screen === "results");
+        if (redraw || animate) {
+          // A still scene needs a final draw once all shaders have compiled.
+          if (redraw) this.dirty = !this.studio.scene.isReady();
+          this.studio.render(this.time, this.screen === "garage");
+          if (animate) this.measure(dt);
         }
-        this.samples = this.slow = 0;
       }
     }
     if (debug && now - this.lastMeter > 350) {
@@ -783,6 +801,7 @@ declare global {
       scale: number;
       draws: number;
       triangles: number;
+      studioFrame: number;
     };
   }
 }

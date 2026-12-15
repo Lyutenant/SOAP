@@ -23,16 +23,23 @@ export class Driver {
   private boostPress = false;
   private input = racingInput();
 
+  private get boostHeld() {
+    return (
+      this.keys.has("ShiftLeft") ||
+      this.keys.has("ShiftRight") ||
+      !!(this.buttons & 4)
+    );
+  }
+
   key(code: string, down: boolean) {
     if (down) {
-      if (code.startsWith("Shift") && !this.keys.has(code))
-        this.boostPress = true;
+      if (code.startsWith("Shift") && !this.boostHeld) this.boostPress = true;
       this.keys.add(code);
     } else this.keys.delete(code);
   }
 
   pointer(buttons: number, position: number) {
-    if (buttons & 4 && !(this.buttons & 4)) this.boostPress = true;
+    if (buttons & 4 && !this.boostHeld) this.boostPress = true;
     this.buttons = buttons;
     const normalized = clamp(position * 2 - 1, -1, 1);
     this.x =
@@ -66,12 +73,13 @@ export class Driver {
     this.input.throttle = throttle ? 1 : 0;
     this.input.brake = k.has("ArrowDown") || k.has("KeyS");
     this.input.drift = k.has("Space") || !!(this.buttons & 2);
-    this.input.boost =
-      this.boostPress ||
-      k.has("ShiftLeft") ||
-      k.has("ShiftRight") ||
-      !!(this.buttons & 4);
-    this.boostPress = false;
+    // Send a pulse per press. If the next tap arrived in the same frame
+    // as the release, first let the controller see the button lifted.
+    if (this.input.boost) this.input.boost = false;
+    else {
+      this.input.boost = this.boostPress;
+      this.boostPress = false;
+    }
     return this.input;
   }
 }

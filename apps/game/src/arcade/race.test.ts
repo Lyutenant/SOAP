@@ -24,6 +24,35 @@ describe("desktop controls", () => {
     driver.clear();
     expect(driver.read(false)).toEqual(racingInput());
   });
+  it("spends once for a held boost and once for a quick second tap between steps", () => {
+    const driver = new Driver();
+    const race = new Race(courses[0]!, 0, "Sport", true);
+    const bar = race.player.bar;
+    bar.boosts = 3;
+    const tick = () => race.step(driver.read(false));
+    driver.key("ShiftLeft", true);
+    tick();
+    expect(bar.boosts).toBe(2);
+    driver.key("ShiftLeft", false);
+    driver.pointer(4, 0.5);
+    driver.pointer(0, 0.5);
+    tick();
+    tick();
+    expect(bar.boosts).toBe(1);
+    driver.pointer(4, 0.5);
+    tick();
+    for (let i = 0; i < 6; i++) {
+      driver.key("ShiftRight", true);
+      driver.pointer(4, 0.5);
+      tick();
+    }
+    expect(bar.boosts).toBe(0);
+    bar.boosts = 1;
+    driver.pointer(0, 0.5);
+    driver.key("ShiftRight", true);
+    tick();
+    expect(bar.boosts).toBe(1);
+  });
   it("has a mouse dead zone, keeps keyboard steering priority and supports chords", () => {
     const driver = new Driver();
     driver.pointer(1, 0.512);
@@ -226,6 +255,15 @@ describe("profile, championship and ghost", () => {
     expect(p.trials).toEqual({ "toybox-twist": 91 });
     expect(p.tour).toBeNull();
     expect(p.drifts).toBe(0);
+  });
+  it("takes the system motion preference until a game preference is saved", () => {
+    expect(readProfile(null, true).options.calm).toBe(true);
+    expect(readProfile({ options: { calm: false } }, true).options.calm).toBe(
+      false,
+    );
+    expect(readProfile({ options: { calm: true } }, false).options.calm).toBe(
+      true,
+    );
   });
   it("tracks best placing by rival difficulty and ignores invalid placements", () => {
     const p = readProfile({

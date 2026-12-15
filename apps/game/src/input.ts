@@ -81,12 +81,28 @@ export class PlayerInput {
     brake: false,
   };
   private readonly analog = { steer: 0, brake: 0 };
+  private boostQueued = false;
   private resetQueued = false;
   private restartQueued = false;
   readonly input: SoapInput = { steer: 0, throttle: 0, brake: 0 };
 
+  private get boostHeld() {
+    return (
+      this.pressed.has("KeyW") ||
+      this.pressed.has("ArrowUp") ||
+      this.touch.throttle
+    );
+  }
+
   attachKeyboard(target: Window): void {
     target.addEventListener("keydown", (event) => {
+      if (
+        (event.code === "KeyW" || event.code === "ArrowUp") &&
+        !event.repeat &&
+        !this.boostHeld
+      ) {
+        this.boostQueued = true;
+      }
       this.pressed.add(event.code);
       if (event.code === "KeyR") {
         this.resetQueued = true;
@@ -121,6 +137,9 @@ export class PlayerInput {
         if (control === "restart") {
           this.restartQueued = this.restartQueued || active;
           return;
+        }
+        if (control === "throttle" && active && !this.boostHeld) {
+          this.boostQueued = true;
         }
         if (control in this.touch) {
           this.touch[control as keyof TouchState] = active;
@@ -208,6 +227,7 @@ export class PlayerInput {
 
   /** Release everything held; used on blur and when the page is hidden. */
   clear(): void {
+    this.boostQueued = false;
     this.pressed.clear();
     this.touch.steerLeft = false;
     this.touch.steerRight = false;
@@ -218,16 +238,26 @@ export class PlayerInput {
   }
 
   update(): SoapInput {
-    const has = (code: string) => this.pressed.has(code);
+    const keys = this.pressed;
     return resolveSoapInput(
-      has("KeyA") || has("ArrowLeft") || this.touch.steerLeft,
-      has("KeyD") || has("ArrowRight") || this.touch.steerRight,
-      has("KeyW") || has("ArrowUp") || this.touch.throttle,
-      has("KeyS") || has("ArrowDown") || has("Space") || this.touch.brake,
+      keys.has("KeyA") || keys.has("ArrowLeft") || this.touch.steerLeft,
+      keys.has("KeyD") || keys.has("ArrowRight") || this.touch.steerRight,
+      this.boostHeld,
+      keys.has("KeyS") ||
+        keys.has("ArrowDown") ||
+        keys.has("Space") ||
+        this.touch.brake,
       this.analog.steer,
       this.analog.brake,
       this.input,
     );
+  }
+
+  /** A complete tap can fall between fixed steps, even after a long hold. */
+  consumeBoost(): boolean {
+    const queued = this.boostQueued;
+    this.boostQueued = false;
+    return queued;
   }
 
   consumeReset(): boolean {

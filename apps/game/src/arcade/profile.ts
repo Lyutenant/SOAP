@@ -104,8 +104,9 @@ function validTour(t: unknown): t is Tour {
         prior.every((x) => points.includes(x));
 }
 
-export function readProfile(raw: unknown): Profile {
+export function readProfile(raw: unknown, reducedMotion = false): Profile {
   const p = blankProfile();
+  p.options.calm = reducedMotion;
   if (!object(raw)) return p;
   for (const key of ["finishes", "wins", "drifts", "bubbles"] as const)
     if (nat(raw[key])) p[key] = raw[key];
@@ -160,10 +161,16 @@ export function readProfile(raw: unknown): Profile {
 }
 
 export function loadProfile() {
+  const reducedMotion = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
   try {
-    return readProfile(JSON.parse(localStorage.getItem(profileKey) ?? "null"));
+    return readProfile(
+      JSON.parse(localStorage.getItem(profileKey) ?? "null"),
+      reducedMotion,
+    );
   } catch {
-    return blankProfile();
+    return readProfile(null, reducedMotion);
   }
 }
 

@@ -231,7 +231,6 @@ export async function createGame(
     SOAP_SIZE,
   );
   let boostCharges = START_CHARGES;
-  let boostHeld = false;
   let stallSteps = 0;
   const stallVelocity = new Vector3();
   const launch = () => {
@@ -352,16 +351,10 @@ export async function createGame(
     // The throttle input is the boost button: one charge per press.
     // While a launch is pending its setLinearVelocity would wipe the
     // impulse, so the press is ignored and the charge kept.
-    if (
-      frameInput.throttle > 0 &&
-      !boostHeld &&
-      boostCharges > 0 &&
-      !rig.launchPending
-    ) {
+    if (input.consumeBoost() && boostCharges > 0 && !rig.launchPending) {
       boostCharges -= 1;
       rig.boostImpulse(BOOST_DELTA_V, consumable.config.mass);
     }
-    boostHeld = frameInput.throttle > 0;
     surfaces.update(soap.position);
     rig.applyStep(frameInput, surfaces.modifier);
     statMaxSpeed = Math.max(statMaxSpeed, rig.horizontalSpeed());

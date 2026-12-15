@@ -22,6 +22,10 @@ const phase = (page: Page, expected: string) =>
 test("desktop entry, keyboard selection, garage and persistent settings", async ({
   page,
 }) => {
+  // This flow spins the 3D model, reloads and checks two sets of menus.
+  // Each pointer sample can cost a full software-rendered frame in CI.
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await enter(page);
@@ -236,6 +240,7 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
 }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 640, height: 360 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const start = Date.UTC(2026, 0, 1);
@@ -246,6 +251,8 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   await phase(page, "ready");
   // Step the browser clock, leaving all production simulation, display and
   // input code in place. A 250 ms frame advances at most 15 fixed steps.
+  await expect(page.locator("body")).toHaveClass(/calm/);
+  const studioFrame = (await state(page)).studioFrame;
   await page.clock.pauseAt(new Date(start + 60000));
   await page.keyboard.down("w");
   for (let i = 0; i < 100; i++) {
@@ -258,6 +265,8 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
     screen: "driving",
     lap: 3,
   });
+  // Auto resolution has adapted to the slow frames, even in reduced motion.
+  expect((await state(page)).scale).toBeLessThan(1);
   const saved = () =>
     page.evaluate(() =>
       JSON.parse(localStorage.getItem("soap-racer:arcade:v1")!),
@@ -272,6 +281,11 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   await page.clock.resume();
   await expect(page.locator(".finish")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ranking li")).toHaveCount(3);
+  // Reduced motion still paints the new podium over the final race frame.
+  await page.waitForFunction(
+    (prior) => window.__ARCADE__!().studioFrame > prior,
+    studioFrame,
+  );
   await expect(page.locator(".unlock")).toContainText("Lemon Drop");
   expect(await saved()).toEqual(flag);
   await command(page, "tracks").click();

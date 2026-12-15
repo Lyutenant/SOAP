@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SoapInput } from "@soap/physics";
 import {
   BRAKE_DEAD_ZONE,
+  PlayerInput,
   STEER_DEAD_ZONE,
   resolvePadPosition,
   resolveSoapInput,
@@ -113,5 +114,47 @@ describe("resolvePadPosition", () => {
     // Farther out is always stronger.
     expect(resolvePadPosition(0.9, 0.8).steer).toBeGreaterThan(mid.steer);
     expect(resolvePadPosition(0.9, 0.8).brake).toBeGreaterThan(mid.brake);
+  });
+});
+
+describe("track lab boost", () => {
+  const setup = () => {
+    const input = new PlayerInput();
+    const keys = new EventTarget();
+    input.attachKeyboard(keys as Window);
+    const key = (code: string, down: boolean, repeat = false) =>
+      keys.dispatchEvent(
+        Object.assign(new Event(down ? "keydown" : "keyup"), { code, repeat }),
+      );
+    return { input, key, keys };
+  };
+
+  it("retains a release and tap between physics steps without repeating a hold", () => {
+    const { input, key } = setup();
+    key("KeyW", true);
+    expect(input.update().throttle).toBe(1);
+    expect(input.consumeBoost()).toBe(true);
+    key("KeyW", true, true);
+    expect(input.consumeBoost()).toBe(false);
+    key("KeyW", false);
+    key("KeyW", true);
+    key("KeyW", false);
+    expect(input.update().throttle).toBe(0);
+    expect(input.consumeBoost()).toBe(true);
+    expect(input.consumeBoost()).toBe(false);
+  });
+
+  it("merges overlapping keys and cancels pending taps on blur", () => {
+    const { input, key, keys } = setup();
+    key("ArrowUp", true);
+    expect(input.consumeBoost()).toBe(true);
+    key("KeyW", true);
+    key("ArrowUp", false);
+    expect(input.consumeBoost()).toBe(false);
+    key("KeyW", false);
+    key("ArrowUp", true);
+    keys.dispatchEvent(new Event("blur"));
+    expect(input.update().throttle).toBe(0);
+    expect(input.consumeBoost()).toBe(false);
   });
 });

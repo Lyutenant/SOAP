@@ -6,7 +6,7 @@ Every bar slides. The course supplies the forward tangent, while the player aims
 
 - Holding W reaches full throttle. Letting go coasts at 59% of cruising speed. Braking adds grip and lowers the target to 5 m/s.
 - Pressing Space while steering loosens grip above 11 m/s. Blue charge starts at 0.42 and gold at 1.04. Tighter steering charges faster. Release for a burst, or brake to cancel. Reversing the drift reduces stored charge.
-- Each soap starts with one lightning charge and can carry three. Tapping Shift spends one. A held key cannot consume a whole stock.
+- Each soap starts with one lightning charge and can carry three. Tapping Shift spends one. A held key cannot consume a whole stock. A tap of Shift or the middle mouse button is remembered between steps, even if it follows the release of a held boost.
 - A purple board lifts the soap before takeoff. Press or hold drift during the first 0.49 seconds of the 0.94 second jump for a roll. Landing gives one extra burst unless the player brakes.
 - Bumping another bar pushes both sideways. A rail, an obstacle and a sticky patch each cost speed differently. The soap stays in play and retains its lap progress.
 
@@ -65,7 +65,7 @@ the player.
 - At zero the soap is gone: respawn at the last checkpoint with a
   partial bar.
 - Pickups grant boost charges (start 2, cap 3); the boost button
-  spends one as an instant burst along the heading.
+  spends one as an instant burst along the heading. The input layer remembers short taps until the next physics step and clears them when the window loses focus.
 - Track-design principle: the large majority of terrain is neutral —
   no acceleration, no friction, momentum preserved. Boost and friction
   elements are short, localized zones (kart-style pads and hazards),
