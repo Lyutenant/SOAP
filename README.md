@@ -51,6 +51,8 @@ The podium shows the first three finishers or current cup leaders. Each difficul
 
 Best times, ghosts, unlocks, settings and cup progress stay in the current browser profile. A local file and a hosted site typically have separate saves. When storage is unavailable, the game warns you and keeps progress and ghosts in the current tab until you reload or close it. Ghosts are limited to six minutes per trial.
 
+If you have the game open in two tabs, changing settings in an older tab preserves newer records. Both tabs share one cup save. If they advance different standings, the first saved standings take priority. Return to Grand Prix from the main menu to see the saved cup.
+
 ## Build and test
 
 ```sh

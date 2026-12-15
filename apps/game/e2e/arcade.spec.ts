@@ -96,6 +96,53 @@ test("a mute confirmation cannot hide the warning when the browser blocks saves"
   );
 });
 
+test("muting an older tab preserves another tab's time trial and unlock", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await enter(page);
+  const other = await context.newPage();
+  // Use a same-origin document to publish the newer save without a second GPU load.
+  await other.goto("/index.json");
+  await other.evaluate(() =>
+    localStorage.setItem(
+      "soap-racer:arcade:v1",
+      JSON.stringify({
+        finishes: 1,
+        trials: { "bubble-bay": 58.2 },
+        options: { music: 0.18 },
+      }),
+    ),
+  );
+  await page.bringToFront();
+  // The write must have reached the older renderer before we simulate
+  // a later user action there. Storage propagation crosses processes.
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("soap-racer:arcade:v1")),
+    )
+    .toContain("58.2");
+  await other.close();
+  await page.keyboard.press("m");
+  await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
+  expect(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("soap-racer:arcade:v1")!),
+    ),
+  ).toMatchObject({
+    finishes: 1,
+    trials: { "bubble-bay": 58.2 },
+    options: { music: 0.18, muted: true },
+  });
+  await command(page, "soap").click();
+  await page.getByRole("button", { name: "Lemon Drop" }).click();
+  await expect(command(page, "equip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await command(page, "timer").click();
+  await expect(page.locator(".course .timer")).toHaveCount(1);
+});
+
 test("quick race handles keyboard and mouse, pauses on blur and leaves without awarding a result", async ({
   page,
 }) => {

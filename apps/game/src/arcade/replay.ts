@@ -14,7 +14,7 @@ const interval = DT * sampleRate;
 const maxFrames = 3601;
 // At most one bounded best recording per built-in circuit. Use the same
 // validation path for session-only and persistent replays.
-const sessionTapes = new Map<string, string>();
+const sessionTapes = new Map<string, { time: number; raw: string }>();
 function key(id: string) {
   return "soap-racer:ghost:v1:" + id;
 }
@@ -58,7 +58,7 @@ export class Tape {
         // A browser quota may fit the record but not its larger replay.
       }
     }
-    sessionTapes.set(id, raw);
+    sessionTapes.set(id, { time: finish, raw });
     return "session";
   }
 }
@@ -175,7 +175,8 @@ export function loadReplay(id: string, time: number | undefined) {
   try {
     if (!time) return null;
     const slot = key(id);
-    const raw = sessionTapes.get(slot) ?? localStorage.getItem(slot);
+    const memory = sessionTapes.get(slot);
+    const raw = memory?.time === time ? memory.raw : localStorage.getItem(slot);
     if (!raw || raw.length > 300000) return null;
     const tape = JSON.parse(raw);
     if (tape.time !== time || !validFrames(tape.frames, time)) return null;

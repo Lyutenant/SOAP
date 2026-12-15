@@ -422,7 +422,8 @@ describe("profile, championship and ghost", () => {
     const write = vi.fn<() => void>().mockImplementationOnce(() => {
       throw new Error("Storage quota");
     });
-    vi.stubGlobal("localStorage", { setItem: write, getItem: () => null });
+    const read = vi.fn<() => string | null>().mockReturnValue(null);
+    vi.stubGlobal("localStorage", { setItem: write, getItem: read });
     try {
       expect(tape.save(false)).toBe("session");
       expect(write).not.toHaveBeenCalled();
@@ -431,6 +432,16 @@ describe("profile, championship and ghost", () => {
       expect(write).toHaveBeenCalledOnce();
       expect(loadReplay(id, time)?.read(10)).toBe(true);
       expect(loadReplay(id, time + 1)).toBeNull();
+      // A newer stored time from another tab must still find its own tape.
+      read.mockReturnValueOnce(
+        JSON.stringify({
+          time: 0.1,
+          skin: 0,
+          frames: [-1600, 0, 0, 0, -1450, 0, 0, 0],
+        }),
+      );
+      expect(loadReplay(id, 0.1)?.skin).toBe(0);
+      expect(loadReplay(id, time)?.skin).toBe(1);
       // A later successful save clears the memory fallback.
       expect(tape.save(true)).toBe("saved");
       expect(loadReplay(id, time)).toBeNull();

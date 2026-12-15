@@ -160,26 +160,84 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
   return p;
 }
 
-export function loadProfile() {
-  const reducedMotion = globalThis.matchMedia?.(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
+const reducedMotion = () =>
+  globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function loadProfile() {
+  let raw: string | null;
   try {
-    return readProfile(
-      JSON.parse(localStorage.getItem(profileKey) ?? "null"),
-      reducedMotion,
-    );
+    raw = localStorage.getItem(profileKey);
   } catch {
-    return readProfile(null, reducedMotion);
+    return null;
+  }
+  try {
+    return readProfile(JSON.parse(raw ?? "null"), reducedMotion());
+  } catch {
+    return readProfile(null, reducedMotion());
   }
 }
 
-export function saveProfile(p: Profile) {
-  try {
-    localStorage.setItem(profileKey, JSON.stringify(p));
-    return true;
-  } catch {
-    return false;
+function keepBest(
+  local: Record<string, number>,
+  stored: Record<string, number>,
+) {
+  for (const [id, value] of Object.entries(stored))
+    local[id] = Math.min(local[id] ?? Infinity, value);
+}
+
+/** One live profile per tab. The baseline tells us which choices were
+ * actually edited here, even after an unsuccessful write. */
+export class ProfileStore {
+  readonly profile = loadProfile() ?? readProfile(null, reducedMotion());
+  private baseline = structuredClone(this.profile);
+
+  refresh(reviewCup = false) {
+    const stored = loadProfile();
+    if (!stored) return null;
+    const p = this.profile;
+    const base = this.baseline;
+    // Import only the increments we haven't already counted. Any local
+    // awards still pending after a quota failure stay in the live profile.
+    for (const key of ["finishes", "wins", "drifts", "bubbles"] as const) {
+      const extra = Math.max(0, stored[key] - base[key]);
+      p[key] += extra;
+      base[key] += extra;
+    }
+    for (const key of ["records", "trials", "medals"] as const)
+      keepBest(p[key], stored[key]);
+    for (const level of difficulties)
+      keepBest(p.placings[level], stored.placings[level]);
+    // Never switch the active championship underneath a running race.
+    if (reviewCup && JSON.stringify(p.tour) === JSON.stringify(base.tour)) {
+      p.tour = stored.tour;
+      base.tour = structuredClone(stored.tour);
+    }
+    return stored;
+  }
+
+  save() {
+    const stored = this.refresh();
+    if (!stored) return "unavailable";
+    const p = this.profile;
+    const base = this.baseline;
+    const next = { ...p, options: { ...p.options } };
+    for (const key of Object.keys(p.options) as (keyof Options)[]) {
+      if (p.options[key] === base.options[key])
+        Object.assign(next.options, { [key]: stored.options[key] });
+    }
+    if (p.skin === base.skin) next.skin = stored.skin;
+    if (p.difficulty === base.difficulty) next.difficulty = stored.difficulty;
+    const prior = JSON.stringify(base.tour);
+    const local = JSON.stringify(p.tour);
+    const other = JSON.stringify(stored.tour);
+    const conflict = prior !== other && prior !== local && other !== local;
+    if (prior !== other) next.tour = stored.tour;
+    try {
+      localStorage.setItem(profileKey, JSON.stringify(next));
+    } catch {
+      return "unavailable";
+    }
+    this.baseline = structuredClone(p);
+    return conflict ? "cup-conflict" : "saved";
   }
 }
 

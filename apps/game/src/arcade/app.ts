@@ -15,8 +15,7 @@ import { Navigation } from "./navigation";
 import {
   award,
   cameras,
-  loadProfile,
-  saveProfile,
+  ProfileStore,
   startCup,
   standings,
   type Award,
@@ -56,7 +55,8 @@ const selector = (action: string, id?: number) =>
 const debug = new URLSearchParams(location.search).has("debug");
 
 class Arcade {
-  private readonly profile = loadProfile();
+  private readonly store = new ProfileStore();
+  private readonly profile = this.store.profile;
   private readonly audio = new AudioDirector(this.profile.options);
   private readonly canvas =
     document.querySelector<HTMLCanvasElement>("#world")!;
@@ -150,7 +150,11 @@ class Arcade {
   }
 
   private save() {
-    const saved = saveProfile(this.profile);
+    const result = this.store.save();
+    const saved = result !== "unavailable";
+    if (result === "cup-conflict") {
+      this.toast("Records saved. Cup standings from another tab kept.", true);
+    }
     if (!saved && this.hasStorage) {
       this.toast(
         "Can’t save. Progress lasts until you reload or close this tab.",
@@ -373,11 +377,17 @@ class Arcade {
     // during the final camera move. Award each set of points just once.
     if (!this.result) {
       race.settle();
+      // An earlier finish in a different tab may already own the ghost.
+      this.store.refresh();
       this.result = award(this.profile, race, this.tour);
       // Write the smaller profile first. A full disk must not let a new
       // ghost displace the replay for the last successfully saved record.
       const saved = this.save();
-      if (this.result.best && race.solo) {
+      if (
+        this.result.best &&
+        race.solo &&
+        race.player.finish === this.profile.trials[race.track.id]
+      ) {
         const tape = session.saveTape(saved);
         if (saved && tape === "session")
           this.toast(
@@ -464,11 +474,13 @@ class Arcade {
     switch (cmd) {
       case "race":
       case "timer":
+        this.store.refresh();
         this.mode = cmd;
         this.tour = null;
         this.show("tracks");
         break;
       case "trophy":
+        this.store.refresh(true);
         this.mode = cmd;
         this.cupIndex = p.tour?.cup ?? 0;
         this.show("cups");
@@ -509,6 +521,7 @@ class Arcade {
         this.show("cups");
         break;
       case "soap":
+        this.store.refresh();
         this.skin = p.skin;
         this.modal("garage");
         break;
