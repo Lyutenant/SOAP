@@ -44,6 +44,15 @@ importers:
       '@babylonjs/loaders':
         specifier: ^8.56.2
         version: 8.56.2(@babylonjs/core@8.56.2)(babylonjs-gltf2interface@8.56.2)
+      '@fontsource-variable/nunito-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/lilita-one':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/luckiest-guy':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@soap/physics':
         specifier: workspace:*
         version: link:../../packages/physics
@@ -289,6 +298,15 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource-variable/nunito-sans@5.3.1':
+    resolution: {integrity: sha512-5J/sDtwpJ9AnX70ztj6ZhzG+AI6rzjrLqBjGYp/A4qxrCbJiU93+J5I6piwvrD6q/lAc9x7aRUaLtJ4hlniDag==}
+
+  '@fontsource/lilita-one@5.3.1':
+    resolution: {integrity: sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA==}
+
+  '@fontsource/luckiest-guy@5.3.1':
+    resolution: {integrity: sha512-yUCmCgdYxFSCzfli/nADlD5KNxUcLYbfqCNsifIxofK2XAa2UqAZgXDsBxIDO+SPr9eUj0dOJEPSvx4eBJU0NA==}
 
   '@gltf-transform/core@4.4.1':
     resolution: {integrity: sha512-ygWWFOrj1HnfvBimHF1yHTY4abbeBjn3CvljijaWKoRLMRV/a8pWYQu9rfMFQhfpT5kYZTD5Mp+dizAXPbiTDQ==}
@@ -1267,6 +1285,12 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fontsource-variable/nunito-sans@5.3.1': {}
+
+  '@fontsource/lilita-one@5.3.1': {}
+
+  '@fontsource/luckiest-guy@5.3.1': {}
 
   '@gltf-transform/core@4.4.1':
     dependencies:

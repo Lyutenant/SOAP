@@ -1,4 +1,6 @@
-# Mobile Requirements
+# Mobile requirements for the track lab
+
+The current arcade targets desktop browsers. This page describes the existing portrait prototype at `?lab=1`. Mobile remote access is deferred. See [ADR 005](../decisions/ADR-005-desktop-arcade.md).
 
 ## Primary device
 

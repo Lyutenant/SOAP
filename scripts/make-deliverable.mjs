@@ -44,38 +44,47 @@ writeFileSync(
 
 Built from commit ${commit}${dirty} on ${new Date().toISOString()}.
 
-This folder is the complete game: a static site with relative asset URLs.
+This folder contains the desktop game and original track lab as a static site with relative asset URLs.
 No Node, pnpm, or build tools are needed on the server, and it works from
 any mount path (a dedicated port, or a subpath like /soap/ behind an
 existing reverse proxy).
 
+## Local play
+
+For offline desktop play, open the separate \`deliverable/Soap Racer.html\`
+file produced by \`pnpm deliver\`. It includes the six arcade circuits,
+audio and fonts. The track lab and external GLB packages are available
+on the served site only. Progress is saved per browser and origin.
+
+Hold W to start, steer with A and D, drift with Space, and use Shift
+to spend a boost. Open How to Play for mouse controls and more.
+
 ## One-shot setup (Debian/Ubuntu VPS with nginx, reached over Tailscale)
 
-1. Copy this folder to the VPS (from your dev machine):
+1. Copy this folder from the development machine to the VPS.
 
        scp -r ${name} <user>@<vps-tailscale-name>:~/
 
-2. On the VPS, run the setup script:
+2. Run the setup script on the VPS.
 
        cd ~/${name}
        sudo ./setup-vps.sh
        # if port 7700 is taken:  PORT=7701 sudo ./setup-vps.sh
 
-3. On your iPhone (on the tailnet), open the printed URL:
-   \`http://<vps-tailscale-name>:7700/\` in Safari, landscape.
-   Add \`?debug=1\` for the FPS overlay.
+3. In a desktop browser on the tailnet, open \`http://<vps-tailscale-name>:7700/\`.
+   Add \`?debug=1\` for the FPS overlay or \`?lab=1\` for the track lab.
 
 The script installs nginx if needed, copies the site to
 /var/www/soap-racer, and adds an nginx site on its own port that answers
-only tailnet source addresses (100.64.0.0/10; everything else gets 403).
+loopback and tailnet source addresses.
 Your existing port-80 nginx config is not touched. Re-running the script
 with a newer deliverable updates the site in place.
 
-## Alternative: behind your existing port-80 nginx at /soap/
+## Using an existing nginx server at /soap/
 
 The script also writes /etc/nginx/snippets/soap-racer.conf. To serve the
 game through your existing port-80 server block instead of (or as well
-as) the dedicated port, add one line inside that server { } block:
+as) the dedicated port, include this snippet in that server block.
 
     include snippets/soap-racer.conf;
 
@@ -84,15 +93,14 @@ then \`sudo nginx -t && sudo systemctl reload nginx\` and open
 
 ## Updating to a new build
 
-On the dev machine: \`pnpm deliver\`, then repeat steps 1-2 with the new
+Run \`pnpm deliver\` on the development machine and repeat steps 1–2 with the new
 folder. Old deliverable folders on the VPS can be deleted.
 
 ## Manual setup (any OS / no script)
 
-Copy this folder anywhere and serve it with any static file server (for
-a quick test: \`python3 -m http.server 7700\` in this folder). If using
-nginx manually, make sure \`application/wasm\` is in mime.types (nginx
->= 1.21 has it) and enable gzip — the main bundle is ~300 KB gzipped.
+Serve this folder using any static file server with JavaScript, WebP,
+WOFF2 and WebAssembly MIME types. Enable compression for the scripts and
+styles. The original track lab needs \`application/wasm\`.
 
 ## Removing
 
@@ -103,9 +111,8 @@ nginx manually, make sure \`application/wasm\` is in mime.types (nginx
 
 ## Security
 
-Per the project's security policy: keep this behind Tailscale during
-development; do not expose it publicly. The dedicated-port site allows
-only tailnet source addresses. If you use the /soap/ snippet instead,
+Keep this behind Tailscale during development. The dedicated-port site allows
+loopback and tailnet source addresses. If you use the /soap/ snippet instead,
 that inherits whatever exposure your port-80 server block has — keep
 that tailnet-only too.
 `,

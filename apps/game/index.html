@@ -4,362 +4,69 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <meta name="theme-color" content="#063f94" />
+    <meta
+      name="description"
+      content="Drift a bar of soap through six oversized household circuits in a bubbly 3D arcade racer."
+    />
+    <link rel="icon" type="image/svg+xml" href="./src/badge.svg" />
     <title>Soap Racer</title>
     <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        overflow: hidden;
-        background: #1a1d21;
-        overscroll-behavior: none;
-        user-select: none;
-        -webkit-user-select: none;
-        -webkit-touch-callout: none;
-        touch-action: none;
-      }
-      body {
-        height: 100dvh;
-      }
-      #game-canvas {
-        width: 100%;
-        height: 100%;
-        display: block;
-        touch-action: none;
-        outline: none;
-      }
-      #loading-screen {
+      #boot {
         position: fixed;
         inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #1a1d21;
-        color: #e8e6e3;
-        font-family: system-ui, sans-serif;
-        font-size: 1.25rem;
-        padding-top: env(safe-area-inset-top);
-        padding-bottom: env(safe-area-inset-bottom);
-      }
-      #loading-screen.hidden {
-        display: none;
-      }
-      #hud {
-        position: fixed;
-        top: calc(env(safe-area-inset-top) + 0.5rem);
-        left: calc(env(safe-area-inset-left) + 0.75rem);
-        color: #e8e6e3;
-        font-family: ui-monospace, monospace;
-        font-size: 0.9rem;
-        white-space: pre-line;
-        pointer-events: none;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-      }
-      /* Bottom-center: the only region no touch control occupies. */
-      #debug-overlay {
-        position: fixed;
-        bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
-        left: 50%;
-        transform: translateX(-50%);
-        color: #9fe8a0;
-        font-family: ui-monospace, monospace;
-        font-size: 0.8rem;
-        white-space: pre-line;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 1.25rem;
+        color: white;
+        background: radial-gradient(ellipse at top, #109ae4, #062660);
+        font:
+          700 18px system-ui,
+          sans-serif;
         text-align: center;
-        pointer-events: none;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
       }
-      #debug-overlay.hidden {
-        display: none;
+      #boot b {
+        font:
+          1000 italic clamp(34px, 6vw, 88px)/1 system-ui,
+          sans-serif;
+        letter-spacing: -0.06em;
+        text-shadow: 0 0.1em #002568;
       }
-
-      /* Touch controls: visible on coarse-pointer devices or when forced
-         (?touch=1, used by tests). */
-      #touch-controls {
-        display: none;
+      #boot em {
+        color: #ffda25;
       }
-      @media (pointer: coarse) {
-        #touch-controls {
-          display: block;
-        }
-      }
-      body.force-touch #touch-controls {
-        display: block;
-      }
-      .ctl {
-        position: fixed;
+      #boot i {
+        width: 2rem;
+        aspect-ratio: 1;
         border-radius: 50%;
-        border: 2px solid rgba(232, 230, 227, 0.4);
-        background: rgba(232, 230, 227, 0.12);
-        color: #e8e6e3;
-        font-family: system-ui, sans-serif;
-        font-size: 1.1rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        touch-action: none;
-        user-select: none;
-        -webkit-user-select: none;
+        border: 4px solid #b9fbff52;
+        border-top-color: white;
+        animation: turn 0.75s linear infinite;
       }
-      .ctl:active {
-        background: rgba(232, 230, 227, 0.28);
-      }
-      #ctl-respawn,
-      #ctl-restart {
-        width: 3rem;
-        height: 3rem;
-        font-size: 0.9rem;
-        top: calc(env(safe-area-inset-top) + 0.5rem);
-      }
-      #ctl-respawn {
-        right: calc(env(safe-area-inset-right) + 4.5rem);
-      }
-      #ctl-restart {
-        right: calc(env(safe-area-inset-right) + 1rem);
-      }
-
-      #ctl-menu {
-        width: 3rem;
-        height: 3rem;
-        font-size: 0.9rem;
-        top: calc(env(safe-area-inset-top) + 0.5rem);
-        right: calc(env(safe-area-inset-right) + 8rem);
-      }
-      body.menu-open #game-root {
-        display: none;
-      }
-
-      #game-root {
-        position: fixed;
-        inset: 0;
-      }
-
-      /* Landscape guidance: the game is designed portrait one-hand, and
-         iOS cannot lock orientation from a web page (MOBILE.md), so a
-         landscape phone gets a dimmed hint instead of a rotated canvas.
-         pointer-events: none — guidance, never a blocker; play resumes
-         the moment the phone rotates back. Desktop (fine pointer) never
-         sees it. */
-      #rotate-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 5;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        background: rgba(26, 29, 33, 0.88);
-        color: #e8e6e3;
-        font-family: system-ui, sans-serif;
-        font-size: 1.3rem;
-        text-align: center;
-        pointer-events: none;
-      }
-      @media (orientation: landscape) and (pointer: coarse) {
-        #rotate-overlay {
-          display: flex;
+      @keyframes turn {
+        to {
+          transform: rotate(1turn);
         }
       }
-      @media (orientation: landscape) {
-        body.force-touch #rotate-overlay {
-          display: flex;
+      @media (prefers-reduced-motion: reduce) {
+        #boot i {
+          animation: none;
         }
-      }
-
-      /* Analog pad — the touch control surface (one thumb drives
-         everything): one continuous 2D surface — thumb x from the
-         center seam = steer force, depth below the top band = brake
-         force. Visibly delineated: bordered panel, center seam, edge
-         arrows, and live fill bars driven by the --steer/--brake
-         custom properties PlayerInput sets on the pad. */
-      #analog-pad {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-        height: 20dvh;
-        touch-action: none;
-        user-select: none;
-        -webkit-user-select: none;
-        /* Dark scrim, deepening toward the hard-brake bottom: clearly
-           a control surface without washing out the track above it. */
-        background: linear-gradient(
-          to bottom,
-          rgba(26, 29, 33, 0.12),
-          rgba(26, 29, 33, 0.5)
-        );
-        border-top: 1px solid rgba(232, 230, 227, 0.45);
-        overflow: hidden;
-      }
-      #analog-pad > * {
-        pointer-events: none;
-      }
-      /* Brake depth: fills the pad bottom-up, red-tinted like grinding. */
-      #pad-brake-fill {
-        position: absolute;
-        inset: 0;
-        background: rgba(240, 168, 160, 0.22);
-        transform: scaleY(var(--brake, 0));
-        transform-origin: bottom;
-      }
-      /* Steer deflection: grows from the seam toward the thumb side. */
-      #pad-steer-fill {
-        position: absolute;
-        top: 0;
-        left: 50%;
-        width: 50%;
-        height: 0.3rem;
-        background: #9fe8a0;
-        transform: scaleX(var(--steer, 0));
-        transform-origin: left;
-      }
-      #pad-seam {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: 50%;
-        border-left: 2px dashed rgba(232, 230, 227, 0.4);
-      }
-      .pad-hint {
-        position: absolute;
-        top: 50%;
-        transform: translateY(-50%);
-        color: rgba(232, 230, 227, 0.45);
-        font-family: system-ui, sans-serif;
-        font-size: 1.4rem;
-      }
-      #pad-hint-left {
-        left: 0.75rem;
-      }
-      #pad-hint-right {
-        right: 0.75rem;
-      }
-      /* Thumb indicator: centered on the touch point by the negative
-         margins; PlayerInput moves it via transform. */
-      #pad-dot {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 2.5rem;
-        height: 2.5rem;
-        margin: -1.25rem 0 0 -1.25rem;
-        border-radius: 50%;
-        border: 2px solid rgba(232, 230, 227, 0.5);
-        background: rgba(232, 230, 227, 0.2);
-        pointer-events: none;
-        display: none;
-      }
-      #pad-dot.active {
-        display: block;
-      }
-      /* Box button sitting on top of the pad (owner feedback): out of
-         the pad's hit area entirely, so a boost tap never collides
-         with a steer or brake gesture. */
-      #ctl-boost {
-        width: 7rem;
-        height: 3rem;
-        border-radius: 0.75rem;
-        left: 50%;
-        margin-left: -3.5rem;
-        bottom: calc(20dvh + 0.75rem);
-      }
-      /* With the pad on screen the overlay moves above it. */
-      @media (pointer: coarse) {
-        #debug-overlay {
-          bottom: calc(20dvh + 4.25rem);
-        }
-      }
-      body.force-touch #debug-overlay {
-        bottom: calc(20dvh + 4.25rem);
-      }
-
-      /* Track select: a plain page, never rotated. */
-      #track-menu {
-        position: fixed;
-        inset: 0;
-        z-index: 10;
-        overflow-y: auto;
-        background: #1a1d21;
-        color: #e8e6e3;
-        font-family: system-ui, sans-serif;
-        padding: calc(env(safe-area-inset-top) + 1.5rem)
-          calc(env(safe-area-inset-right) + 1.5rem)
-          calc(env(safe-area-inset-bottom) + 1.5rem)
-          calc(env(safe-area-inset-left) + 1.5rem);
-      }
-      #track-menu.hidden {
-        display: none;
-      }
-      #track-menu h1 {
-        margin: 0;
-        font-size: 1.6rem;
-      }
-      .menu-tagline {
-        margin: 0.25rem 0 1.25rem;
-        color: rgba(232, 230, 227, 0.7);
-      }
-      .track-card {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-        padding: 1rem 1.25rem;
-        min-height: 44px;
-        border: 2px solid rgba(232, 230, 227, 0.4);
-        border-radius: 0.75rem;
-        background: rgba(232, 230, 227, 0.12);
-        color: inherit;
-        text-decoration: none;
-      }
-      .track-card:active {
-        background: rgba(232, 230, 227, 0.28);
-      }
-      .track-name {
-        font-size: 1.15rem;
-        font-weight: 600;
-      }
-      .track-author {
-        color: rgba(232, 230, 227, 0.7);
-      }
-      .track-best {
-        margin-left: auto;
-        font-family: ui-monospace, monospace;
-        color: #9fe8a0;
-      }
-      .menu-error {
-        color: #f0a8a0;
-        font-family: ui-monospace, monospace;
-        white-space: pre-line;
       }
     </style>
   </head>
-  <body>
-    <div id="game-root">
-      <canvas id="game-canvas"></canvas>
-      <div id="hud"></div>
-      <div id="debug-overlay" class="hidden"></div>
-      <div class="ctl" id="ctl-menu">TRK</div>
-      <div id="touch-controls">
-        <div class="ctl" id="ctl-respawn" data-control="respawn">R</div>
-        <div class="ctl" id="ctl-restart" data-control="restart">&#8635;</div>
-        <div id="analog-pad">
-          <div id="pad-brake-fill"></div>
-          <div id="pad-steer-fill"></div>
-          <div id="pad-seam"></div>
-          <div class="pad-hint" id="pad-hint-left">&#9664;</div>
-          <div class="pad-hint" id="pad-hint-right">&#9654;</div>
-        </div>
-        <div id="pad-dot"></div>
-        <div class="ctl" id="ctl-boost" data-control="throttle">GO</div>
-      </div>
-      <div id="rotate-overlay">
-        Rotate to portrait &#8635;<br />one thumb drives
-      </div>
-    </div>
-    <div id="track-menu" class="hidden"></div>
-    <div id="loading-screen">Soap Racer &mdash; loading&hellip;</div>
+  <body style="margin: 0; background: #08448d">
+    <canvas id="world" aria-label="Soap Racer"></canvas>
+    <main id="ui">
+      <section id="boot" role="status">
+        <b>SOAP <em>RACER</em></b>
+        <i aria-label="Loading"></i>
+        <noscript>Soap Racer needs JavaScript and WebGL to run.</noscript>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

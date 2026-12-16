@@ -1,5 +1,7 @@
 # Plan 010: Accept Model B + Portrait as the Product Direction
 
+> Historical mobile plan. [Plan 011](011-desktop-arcade.md) supersedes the default platform and controls. The original mobile runner remains available in the hosted track lab.
+
 ## Status (2026-08-15)
 
 Scope signed off by the owner (same day): delete Model A and the

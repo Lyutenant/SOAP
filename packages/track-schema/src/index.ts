@@ -23,3 +23,5 @@ export {
   isSafeAssetPath,
   validateTrackManifest,
 } from "./validate";
+export { parseCircuits } from "./circuit";
+export type { Room, Feature, Circuit } from "./circuit";

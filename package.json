@@ -15,11 +15,12 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:e2e": "pnpm --filter @soap/game test:e2e",
-    "validate:tracks": "vitest run packages/track-schema/src/tracksDir.test.ts",
+    "validate:tracks": "vitest run packages/track-schema/src/tracksDir.test.ts packages/track-schema/src/circuit.test.ts apps/game/src/arcade/race.test.ts",
     "generate:test-track": "node scripts/generate-test-track.mjs",
     "generate:bathroom-track": "node scripts/generate-bathroom-track.mjs",
     "generate:office-track": "node scripts/generate-office-track.mjs",
-    "deliver": "pnpm build && node scripts/make-deliverable.mjs"
+    "standalone": "pnpm --filter @soap/game standalone",
+    "deliver": "pnpm build && pnpm standalone && node scripts/make-deliverable.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
