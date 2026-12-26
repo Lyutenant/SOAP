@@ -25,7 +25,7 @@ The epiphany of this game comes from
 - Playwright
 - JSON Schema with Ajv for built-in circuits
 - Procedural 3D scenes
-- Static hosting on a DigitalOcean VPS
+- Static hosting on GitHub Pages, with an optional DigitalOcean VPS package
 - Desktop browsers with WebGL, keyboard and mouse
 - Single-file offline distribution
 
