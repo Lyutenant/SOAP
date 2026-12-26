@@ -231,6 +231,68 @@ describe("arcade competition", () => {
     expect(run()).toEqual(run());
   });
 });
+describe("rival balance", () => {
+  // Wide limits on scripted drivers. They catch a broken difficulty, while
+  // the exact feel is left to playtesting.
+  const finish = (
+    track: (typeof courses)[number],
+    difficulty: "Chill" | "Sport" | "Turbo",
+    seed: number,
+    steers: boolean,
+  ) => {
+    const race = new Race(track, 0, difficulty, false, undefined, seed);
+    const { bar } = race.player;
+    const input = racingInput(),
+      road = pose();
+    input.throttle = 1;
+    while (!race.player.finish && race.elapsed < 240) {
+      // An unhurried player: five corrections a second and no racing line.
+      if (steers && race.ticks % 12 === 0) {
+        const { bend } = race.loop.sample(bar.distance + bar.speed * 0.2, road);
+        const target =
+          bend * bar.speed * 0.37 - bar.offset * 0.17 - bar.slip * 0.044;
+        input.steer = Math.abs(target) > 0.4 ? Math.sign(target) : 0;
+        input.drift = Math.abs(bend) > 0.022;
+        input.boost = !bar.turbo && Math.abs(bend) < 0.02;
+      }
+      race.step(input);
+    }
+    expect(race.player.finish).toBeGreaterThan(0);
+    return race.position;
+  };
+  const sweep = (difficulty: "Chill" | "Sport" | "Turbo", steers: boolean) =>
+    courses.flatMap((track) =>
+      [1, 2, 3].map((seed) => finish(track, difficulty, seed, steers)),
+    );
+  const mean = (places: number[]) =>
+    places.reduce((a, b) => a + b, 0) / places.length;
+
+  it("never lets a player win Chill without steering", () => {
+    expect(Math.min(...sweep("Chill", false))).toBeGreaterThan(1);
+  });
+  it("keeps an unhurried driver in contention and orders the three classes", () => {
+    const chill = sweep("Chill", true),
+      sport = sweep("Sport", true),
+      turbo = sweep("Turbo", true);
+    expect(mean(chill)).toBeLessThan(mean(sport));
+    expect(mean(sport)).toBeLessThan(mean(turbo));
+    expect(mean(chill)).toBeLessThan(2.5);
+    expect(turbo.filter((place) => place < 6).length).toBeGreaterThan(
+      turbo.length / 2,
+    );
+  });
+  it("varies rivals by seed and repeats them exactly for the same seed", () => {
+    const run = (seed: number) => {
+      const race = new Race(courses[1]!, 0, "Sport", false, undefined, seed);
+      const input = racingInput();
+      input.throttle = 1;
+      for (let i = 0; i < 1800; i++) race.step(input);
+      return race.field.map((r) => r.bar.distance);
+    };
+    expect(run(7)).toEqual(run(7));
+    expect(run(7)).not.toEqual(run(8));
+  });
+});
 describe("profile, championship and ghost", () => {
   it("recovers known preferences without accepting unknown tracks or impossible unlocks", () => {
     const p = readProfile({

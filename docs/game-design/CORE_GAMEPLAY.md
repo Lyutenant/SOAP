@@ -6,9 +6,11 @@ All six three-lap circuits are closed loops. Each player starts 16 metres before
 
 ### Competition
 
-- **Quick Race** runs any circuit against five opponents. Choose Chill, Sport or Turbo before starting.
+- **Quick Race** runs any circuit against five opponents. Choose Chill, Sport or Turbo before starting. Which rival is strongest changes from race to race.
 - **Grand Prix** runs the three Splash Cup or three Turbo Cup tracks in order. Each round awards 12, 9, 7, 5, 3 and 1 points. The latest finish order breaks ties. The game saves the original soap, field order, difficulty, completed round count and points between rounds. Leaving midway discards the current run. Completing a cup writes its best placing.
 - **Time Trial** is a solo three-lap run. Bronze, silver and gold targets belong to each circuit. The stopwatch shows the personal best, next target and optional split against the best recording. The fastest lap is highlighted at the finish.
+
+Rivals race the player. Each class has a base pace. Rivals that fall behind the player try harder and rivals ahead ease off, reaching the full effect 30 metres from their own place in the pack. They only change how they use the throttle, drifts and pickups. Speed, grip and boosts follow the same rules as the player's. The adjustment ends when the player finishes. Grand Prix rounds always use the same rivals.
 
 The podium shows the first three finishers, the current points leaders in Grand Prix or the solo soap on a plinth matching its medal. Each rival difficulty tracks the best finishing place on every circuit and in each cup. Race times are compared across difficulty classes. Time Trial has its own records.
 
