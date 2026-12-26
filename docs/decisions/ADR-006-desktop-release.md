@@ -10,6 +10,8 @@ Keep the TypeScript desktop game, Babylon.js renderer, keyboard and mouse contro
 
 Track one playable file at `deliverable/Soap Racer.html`. Use the same path across releases to preserve bookmarks and local saves. Git tags identify releases. Source, licensed dependencies, tests and build tools remain available to reproduce the file. Keep site builds and QA output local.
 
+Publish the website to GitHub Pages from `main` after CI passes. The owner added this after v0.0.1. The VPS package remains available.
+
 ## Consequences
 
 A checkout or source archive includes a game that opens offline. CI compares a fresh build to the committed file before running browser tests. A change to the game or bundled assets requires regenerating the file. The desktop save keys, race physics and circuit data stay unchanged. The previous mobile game and its track packages can be recovered from history before this change.

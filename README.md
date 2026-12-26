@@ -2,7 +2,7 @@
 
 Race a bar of soap through a bathroom, kitchen, office, laundry room, playroom and neon arcade. Slide early, pop a lightning bubble and roll off the purple ramps. Watch out for the ducks.
 
-**[Get Soap Racer.html](deliverable/Soap%20Racer.html)**
+**[Play in your browser](https://lyutenant.github.io/SOAP/)** on a desktop with a keyboard and mouse, or **[get Soap Racer.html](deliverable/Soap%20Racer.html)** to play offline.
 
 1. On GitHub, open the file above and choose **Download raw file**. If you downloaded the repository ZIP, unzip it and open the `deliverable` folder.
 2. Double-click **Soap Racer.html** to play offline in a desktop browser with WebGL and hardware acceleration. All six circuits, fonts, music and sound effects are inside that one file.
@@ -70,6 +70,6 @@ pnpm test:e2e
 
 ## Hosting and releases
 
-`pnpm build` creates a static site in `apps/game/dist/`. For an optional VPS package, `pnpm deliver` also refreshes the offline game and writes a local `deliverable/soap-racer-<timestamp>-<commit>/` directory containing deployment instructions. Serve the website over HTTP. Third-party notices ship inside the HTML and in the site's `third-party.txt`.
+`pnpm build` creates a static site in `apps/game/dist/`. Every push to `main` publishes it to [GitHub Pages](https://lyutenant.github.io/SOAP/) once CI passes. To publish again by hand, run the CI workflow from the Actions tab. For an optional VPS package, `pnpm deliver` also refreshes the offline game and writes a local `deliverable/soap-racer-<timestamp>-<commit>/` directory containing deployment instructions. Serve the website over HTTP. Third-party notices ship inside the HTML and in the site's `third-party.txt`.
 
 Git tracks one file under `deliverable/`. Version tags identify earlier releases. Site exports, previews and test output stay local. For a new release, update the workspace package versions and the application version in `apps/game/index.html`, regenerate the game, run the checks and tag the tested commit.
