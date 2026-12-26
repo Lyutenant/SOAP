@@ -2,9 +2,11 @@
  * Packs the production build into deliverable/soap-racer-<stamp>/ — a
  * self-contained static site to copy onto the VPS. Run via: pnpm deliver
  */
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
+  readFileSync,
   mkdirSync,
   writeFileSync,
   readdirSync,
@@ -16,10 +18,14 @@ import { fileURLToPath } from "node:url";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(repoRoot, "apps", "game", "dist");
 
-const git = (cmd) =>
-  execSync(`git ${cmd}`, { cwd: repoRoot }).toString().trim();
-const commit = git("rev-parse --short HEAD");
-const dirty = git("status --porcelain") === "" ? "" : "-dirty";
+const { version } = JSON.parse(
+  readFileSync(join(repoRoot, "package.json"), "utf8"),
+);
+const git = (...args) =>
+  execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" }).trim();
+const repository = existsSync(join(repoRoot, ".git"));
+const commit = repository ? git("rev-parse", "--short", "HEAD") : "archive";
+const dirty = repository && git("status", "--porcelain") ? "-dirty" : "";
 const stamp = new Date()
   .toISOString()
   .replace(/[-:]/g, "")
@@ -42,9 +48,9 @@ writeFileSync(
   join(outDir, "README.md"),
   `# Soap Racer — VPS deployment
 
-Built from commit ${commit}${dirty} on ${new Date().toISOString()}.
+Version v${version} (${commit}${dirty}), built on ${new Date().toISOString()}.
 
-This folder contains the desktop game and original track lab as a static site with relative asset URLs.
+This folder contains the desktop game as a static site with relative asset URLs.
 No Node, pnpm, or build tools are needed on the server, and it works from
 any mount path (a dedicated port, or a subpath like /soap/ behind an
 existing reverse proxy).
@@ -53,8 +59,7 @@ existing reverse proxy).
 
 For offline desktop play, open the separate \`deliverable/Soap Racer.html\`
 file produced by \`pnpm deliver\`. It includes the six arcade circuits,
-audio and fonts. The track lab and external GLB packages are available
-on the served site only. Progress is saved per browser and origin.
+audio and fonts. Progress is saved per browser and origin.
 
 Hold W to start, steer with A and D, drift with Space, and use Shift
 to spend a boost. Open How to Play for mouse controls and more.
@@ -72,7 +77,7 @@ to spend a boost. Open How to Play for mouse controls and more.
        # if port 7700 is taken:  PORT=7701 sudo ./setup-vps.sh
 
 3. In a desktop browser on the tailnet, open \`http://<vps-tailscale-name>:7700/\`.
-   Add \`?debug=1\` for the FPS overlay or \`?lab=1\` for the track lab.
+   Add \`?debug=1\` for the FPS overlay.
 
 The script installs nginx if needed, copies the site to
 /var/www/soap-racer, and adds an nginx site on its own port that answers
@@ -98,9 +103,8 @@ folder. Old deliverable folders on the VPS can be deleted.
 
 ## Manual setup (any OS / no script)
 
-Serve this folder using any static file server with JavaScript, WebP,
-WOFF2 and WebAssembly MIME types. Enable compression for the scripts and
-styles. The original track lab needs \`application/wasm\`.
+Serve this folder with a static file server that recognizes JavaScript,
+WebP and WOFF2. Enable compression for the scripts and styles.
 
 ## Removing
 

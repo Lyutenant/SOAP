@@ -24,4 +24,4 @@ The chase camera looks into the next turn, smooths steering and eases back for a
 
 Chill opponents and auto-acceleration let a new player concentrate on steering. Time Trial removes the other five racers and measures each pass against the player's own fastest run. The time gap is measured at the same point on the course, even when both bars are on different laps.
 
-See [core gameplay](CORE_GAMEPLAY.md) and [handling](SOAP_HANDLING.md) for rules and the scope of the earlier track lab.
+See [core gameplay](CORE_GAMEPLAY.md) and [handling](SOAP_HANDLING.md) for controls, rewards and racing rules.

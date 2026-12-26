@@ -2,9 +2,9 @@
 
 ## Entry points
 
-`apps/game/src/main.ts` routes a normal visit to the desktop arcade. `?track=<id>` and `?lab=1` load the original track lab with its own markup, CSS and input system. The lab imports Havok and the GLB loader on demand. The two games share the Babylon.js engine library, physics package and schema validator. Only one runs in a page.
+`apps/game/src/main.ts` loads the desktop game from `arcade/app.ts` and handles startup failures. The query string can enable diagnostics. It cannot select an alternate game or load files.
 
-The website uses relative URLs and accepts subpath hosting. `pnpm standalone` builds the desktop entry separately, inlining the scripts, styles, art, fonts and third-party notices. It fails the build if assets or imports escape the file. The lab remains in the website because a local file cannot reliably fetch external track packages.
+The website uses relative URLs and accepts subpath hosting. `pnpm standalone` builds the desktop entry separately, inlining the scripts, styles, art, fonts and third-party notices. It fails the build if assets or imports escape the file. The offline build is tracked at `deliverable/Soap Racer.html`. CI checks the file against the source without overwriting it.
 
 ## Desktop lifecycle
 
@@ -18,14 +18,13 @@ The engine keeps rendering the moving title room, the active race and the podium
 
 ## Packages
 
-| Area                    | Responsibility                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `packages/physics`      | Fixed step, course coordinates, soap dynamics, two-body contact and the original consumable controller. No renderer or DOM. |
-| `packages/track-schema` | Bounded internal recipes and the separate public manifest contract. No Babylon.js dependency.                               |
-| `packages/shared`       | Small utilities used across packages.                                                                                       |
-| `apps/game/src/arcade`  | Competition rules, player and opponent input, state, UI, audio, replays and local storage.                                  |
-| `apps/game/src/art`     | Mesh construction, materials, lighting, camera, environment choreography and particles.                                     |
-| `apps/game/src/lab.ts`  | Original package menu and Havok runner.                                                                                     |
+| Area                    | Responsibility                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `packages/physics`      | Fixed step, course coordinates, soap dynamics and two-body contact. No renderer or DOM.    |
+| `packages/track-schema` | Validation of the six built-in circuit recipes. No Babylon.js dependency.                  |
+| `packages/shared`       | Small utilities used across packages.                                                      |
+| `apps/game/src/arcade`  | Competition rules, player and opponent input, state, UI, audio, replays and local storage. |
+| `apps/game/src/art`     | Mesh construction, materials, lighting, camera, environment choreography and particles.    |
 
 ## Persistence and errors
 
@@ -33,6 +32,6 @@ The versioned `soap-racer:arcade:v1` localStorage profile holds settings, best t
 
 Each tab refreshes records before awarding a finish and before writing its profile. The game takes the best times and places, adds unseen counter increments and writes only the preferences changed in that tab. Opening Grand Prix refreshes the saved standings. A conflicting cup result preserves the other tab's saved standings and warns the player. This protects against stale saves. Simultaneous writes in separate tabs are still subject to the lack of transactions in localStorage.
 
-At the flag the game writes the profile first, so a ghost cannot overwrite the previous saved replay if the new record fails to save. If either write fails, an alert explains what will be lost on reload. In-memory recordings use the same validation and six-minute cap as stored ghosts. Longer trials still count towards records. Circuit and package validation precede scene construction. A bad load reports the error and offers a way back. Missing WebGL or a failed application import produces a message instead of a blank canvas.
+At the flag the game writes the profile first, so a ghost cannot overwrite the previous saved replay if the new record fails to save. If either write fails, an alert explains what will be lost on reload. In-memory recordings use the same validation and six-minute cap as stored ghosts. Longer trials still count towards records. Circuit validation precedes scene construction. A bad load reports the error and offers a way back. Missing WebGL or a failed application import produces a message instead of a blank canvas.
 
-See [ADR 005](../decisions/ADR-005-desktop-arcade.md), [physics](PHYSICS.md), [track formats](TRACK_FORMAT.md) and [testing](TESTING.md).
+See [ADR 006](../decisions/ADR-006-desktop-release.md), [physics](PHYSICS.md), [circuit format](TRACK_FORMAT.md) and [testing](TESTING.md).

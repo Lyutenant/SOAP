@@ -6,7 +6,7 @@ Required reading:
 
 - `docs/game-design/SOAP_HANDLING.md`
 - `docs/technical/PHYSICS.md`
-- `docs/decisions/ADR-002-physics-engine.md`
+- `docs/decisions/ADR-006-desktop-release.md`
 
 Rules:
 

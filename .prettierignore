@@ -4,4 +4,3 @@ deliverable/
 pnpm-lock.yaml
 playwright-report/
 test-results/
-*.glb

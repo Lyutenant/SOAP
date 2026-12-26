@@ -1,10 +1,20 @@
-// A single self-contained file for desktop players. The external track lab
-// remains in the regular site build because packages require HTTP access.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// Build from source in memory so verification never replaces the file under test.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { build } from "vite";
 import { fileURLToPath } from "node:url";
 
 const output = new URL("../../../deliverable/", import.meta.url);
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+const root = JSON.parse(readFileSync("../../package.json", "utf8"));
+const template = readFileSync("index.html", "utf8");
+if (
+  version !== root.version ||
+  !template.includes(`<meta name="application-version" content="${version}"`)
+) {
+  throw Error(
+    "Align the root and game versions with the HTML version before packaging.",
+  );
+}
 const result = await build({
   base: "./",
   publicDir: false,
@@ -38,18 +48,28 @@ if (
   );
 }
 const badge = readFileSync("src/badge.svg").toString("base64");
-const html = readFileSync("index.html", "utf8")
+const entry = '<script type="module" src="/src/main.ts"></script>';
+if (!template.includes(entry))
+  throw Error("Missing entry point in standalone template.");
+const html = template
   .replace("./src/badge.svg", "data:image/svg+xml;base64," + badge)
   .replace("</head>", () => `<style>${css[0].source}</style></head>`)
   .replace(
-    '<script type="module" src="/src/main.ts"></script>',
+    entry,
     () =>
       `<script type="text/plain" id="third-party">${notices.source}</script>
      <script type="module">${js[0].code.replace(/<\/script/gi, "<\\/script")}</script>`,
   );
-if (html.includes('src="/src/main.ts"'))
-  throw Error("Missing entry point in standalone template.");
-mkdirSync(output, { recursive: true });
 const target = new URL("Soap Racer.html", output);
-writeFileSync(target, html);
-console.log("Ready to play", fileURLToPath(target));
+if (process.argv.includes("--check")) {
+  if (!existsSync(target) || !readFileSync(target).equals(Buffer.from(html))) {
+    throw Error(
+      "The offline game is missing or stale. Run pnpm standalone and commit deliverable/Soap Racer.html.",
+    );
+  }
+  console.log(`Soap Racer v${version} matches the source.`);
+} else {
+  mkdirSync(output, { recursive: true });
+  writeFileSync(target, html);
+  console.log(`Ready to play Soap Racer v${version}`, fileURLToPath(target));
+}

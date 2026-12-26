@@ -1,5 +1,4 @@
 import { Ajv2020 } from "ajv/dist/2020";
-import type { Vec3Tuple } from "./manifest";
 
 export type Room =
   "bath" | "kitchen" | "office" | "laundry" | "toys" | "arcade";
@@ -14,7 +13,7 @@ export interface Circuit {
   /** Full race times, in seconds, for gold, silver and bronze. */
   targets: [number, number, number];
   /** Control points in X, Z, elevation order. The final point connects to the first. */
-  points: Vec3Tuple[];
+  points: [number, number, number][];
   /** Distance in thousandths of one lap, lateral position in half widths. */
   features: [Feature, number, number][];
 }
@@ -88,8 +87,7 @@ const schema = new Ajv2020().compile<Circuit[]>({
   },
 });
 
-/** Built-in circuits have no asset paths, URLs or code. These compact recipes
- * are separate from the public, versioned .soaptrack interchange format. */
+/** Circuit recipes contain data only. No asset paths, URLs or executable code. */
 export function parseCircuits(input: unknown): Circuit[] {
   if (!schema(input)) {
     const issue = schema.errors![0]!;

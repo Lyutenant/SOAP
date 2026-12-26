@@ -18,13 +18,7 @@ export default defineConfig({
       },
     },
   ],
-  // Track packages live at the repo root and are served/deployed
-  // alongside the site, e.g. <mount>/test-flat/track.json.
-  publicDir: "../../tracks",
-  // The Havok WASM module must not be pre-bundled or its .wasm asset URL breaks in dev.
-  optimizeDeps: {
-    exclude: ["@babylonjs/havok"],
-  },
+  publicDir: false,
   server: {
     host: "127.0.0.1",
   },

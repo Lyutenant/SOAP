@@ -1,40 +1,7 @@
-# Security
+# Game data and hosting
 
-## Threat model
+The game reads the bundled circuit JSON, keyboard and pointer inputs, a diagnostic query flag and browser storage. Circuit definitions contain data only. Validate them with `parseCircuits` before scene construction. Reject unexpected fields, unknown features and unsafe geometry. The game has no external track upload or download endpoint.
 
-User-created track packages are untrusted input.
+Treat saved profiles and ghosts as untrusted data. Accept known choices and track IDs only. Check replay lengths, timestamps and position bounds before playback. Never interpret stored values as markup or code.
 
-## Requirements
-
-- never execute code from track packages;
-- validate JSON before use;
-- validate all asset paths;
-- reject path traversal;
-- reject unsupported archive entries;
-- cap decompressed size;
-- cap file count;
-- cap texture dimensions;
-- cap geometry complexity;
-- reject unrestricted external URLs;
-- handle malformed GLB files safely;
-- fail closed.
-
-## Hosting
-
-During development:
-
-- host behind Tailscale;
-- do not rely on Tailscale as the only application-security control;
-- keep dependencies patched;
-- avoid exposing development servers publicly.
-
-## Future uploads
-
-A future upload service must include:
-
-- authentication;
-- content limits;
-- malware scanning where appropriate;
-- isolated processing;
-- rate limits;
-- audit logging.
+The offline HTML includes scripts, assets and notices. Verify it against the source before distribution. Keep development servers bound to loopback. Deploy only the built site to a static host and review the access policy before exposing it to a network.
