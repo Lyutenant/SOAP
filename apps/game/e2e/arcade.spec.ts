@@ -104,7 +104,13 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   await enter(page);
   const other = await context.newPage();
   // Use a same-origin document to publish the newer save without a second GPU load.
-  await other.goto("/index.json");
+  await other.route("**/save-writer", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Save writer</title>",
+    }),
+  );
+  await other.goto("/save-writer");
   await other.evaluate(() =>
     localStorage.setItem(
       "soap-racer:arcade:v1",
@@ -261,6 +267,21 @@ test("a time trial can start with just the pointer, without rivals", async ({
     track: "neon-nights",
     lap: 1,
   });
+});
+
+test("old bookmarks open the desktop menu without fetching an external track", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/\.(glb|wasm)$|\/(index|track)\.json$/.test(path)) requests.push(path);
+  });
+  await page.goto("/?lab=1&track=test-flat");
+  await expect(command(page, "race")).toBeVisible({ timeout: 20_000 });
+  await command(page, "race").click();
+  await expect(page.locator(".course")).toHaveCount(6);
+  expect(requests).toEqual([]);
 });
 
 test("the single-file edition loads six cards and starts a race without the network", async ({

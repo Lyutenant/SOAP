@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -21,5 +24,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Verify the single checked-in game
+        run: |
+          test "$(git ls-files -- deliverable/)" = "deliverable/Soap Racer.html"
+          pnpm standalone:check
       - run: pnpm --filter @soap/game exec playwright install --with-deps chromium
       - run: pnpm test:e2e

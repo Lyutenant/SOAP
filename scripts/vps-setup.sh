@@ -62,7 +62,7 @@ server {
     deny all;
 
     gzip on;
-    gzip_types application/javascript application/json application/wasm;
+    gzip_types application/javascript application/json text/css;
 
     # Hashed bundles are immutable; everything else revalidates.
     location /assets/ {

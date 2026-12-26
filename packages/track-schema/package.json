@@ -1,6 +1,6 @@
 {
   "name": "@soap/track-schema",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,8 +14,5 @@
   },
   "dependencies": {
     "ajv": "^8.20.0"
-  },
-  "devDependencies": {
-    "@gltf-transform/core": "^4.4.1"
   }
 }

@@ -13,7 +13,7 @@ Focus on:
 - architecture boundaries;
 - missing tests;
 - physics-frame-rate dependence;
-- mobile implications;
+- desktop input and offline play;
 - performance regressions;
 - unsafe track handling;
 - undocumented behavior;

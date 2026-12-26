@@ -29,8 +29,6 @@ export function notices() {
   }
   return [
     license("@babylonjs/core", ["NOTICE.md", "license.md"]),
-    license("@babylonjs/loaders", ["license.md"]),
-    license("@babylonjs/havok", ["LICENSE"]),
     license("@fontsource/luckiest-guy", ["LICENSE"]),
     license("@fontsource/lilita-one", ["LICENSE"]),
     license("@fontsource-variable/nunito-sans", ["LICENSE"]),

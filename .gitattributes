@@ -1,0 +1,2 @@
+# Keep the generated offline bundle byte-identical across checkouts.
+"deliverable/Soap Racer.html" -text -diff linguist-generated=true

@@ -2,7 +2,7 @@
 
 ## Project
 
-Soap Racer (SOAP) is a mobile-first browser racing game in which the player controls a slippery bar of soap through oversized everyday environments such as bathrooms, offices, kitchens, and living rooms.
+Soap Racer (SOAP) is a desktop browser racing game in which the player controls a slippery bar of soap through oversized everyday environments such as bathrooms, offices, kitchens and playrooms.
 
 The epiphany of this game comes from
 
@@ -15,29 +15,30 @@ The epiphany of this game comes from
 - Codex is the primary review agent.
 - Human approval is required for product-scope changes, architecture changes, format changes, and dependency changes.
 
-## Initial technology direction
+## Technology direction under ADR 006
 
 - TypeScript
 - Babylon.js
-- Havok Physics for Babylon.js
+- Fixed-step sliding physics in `packages/physics`
 - Vite
 - Vitest
 - Playwright
-- JSON Schema
-- glTF/GLB assets
+- JSON Schema with Ajv for built-in circuits
+- Procedural 3D scenes
 - Static hosting on a DigitalOcean VPS
-- Primary target: iPhone Safari in landscape orientation
+- Desktop browsers with WebGL, keyboard and mouse
+- Single-file offline distribution
 
 Do not replace these choices without an accepted ADR.
 
 ## Non-negotiable principles
 
 - Gameplay takes priority over physical realism.
-- Mobile-first performance and controls are mandatory.
+- Preserve keyboard and mouse controls and desktop performance.
 - Rendering geometry and collision geometry must remain separate.
 - The soap is not modeled as a wheeled car.
-- Track packages are declarative and may not contain executable scripts.
-- Track files must be validated before loading.
+- Circuit recipes are declarative and may not contain executable scripts.
+- Circuit data must be validated before loading.
 - User-generated content must not be trusted.
 - Prefer deterministic, testable systems.
 - Avoid allocations inside fixed-step physics loops.
@@ -61,20 +62,18 @@ Read only the subsystem documents relevant to the task after that.
 
 ## Source-of-truth map
 
-| Subject                         | Source of truth                     |
-| ------------------------------- | ----------------------------------- |
-| Product scope                   | `docs/PRODUCT.md`                   |
-| Core gameplay                   | `docs/game-design/CORE_GAMEPLAY.md` |
-| Soap handling intent            | `docs/game-design/SOAP_HANDLING.md` |
-| Runtime architecture            | `docs/technical/ARCHITECTURE.md`    |
-| Physics implementation rules    | `docs/technical/PHYSICS.md`         |
-| Mobile requirements             | `docs/technical/MOBILE.md`          |
-| Performance budgets             | `docs/technical/PERFORMANCE.md`     |
-| Track format                    | `schemas/soaptrack.schema.json`     |
-| Track-format explanation        | `docs/technical/TRACK_FORMAT.md`    |
-| AI map generation               | `docs/ai/AI_MAP_GENERATION.md`      |
-| Architectural rationale         | `docs/decisions/`                   |
-| Current implementation sequence | `docs/plans/active/`                |
+| Subject                         | Source of truth                        |
+| ------------------------------- | -------------------------------------- |
+| Product scope                   | `docs/PRODUCT.md`                      |
+| Core gameplay                   | `docs/game-design/CORE_GAMEPLAY.md`    |
+| Soap handling intent            | `docs/game-design/SOAP_HANDLING.md`    |
+| Runtime architecture            | `docs/technical/ARCHITECTURE.md`       |
+| Physics implementation rules    | `docs/technical/PHYSICS.md`            |
+| Performance budgets             | `docs/technical/PERFORMANCE.md`        |
+| Track format                    | `packages/track-schema/src/circuit.ts` |
+| Track-format explanation        | `docs/technical/TRACK_FORMAT.md`       |
+| Architectural rationale         | `docs/decisions/`                      |
+| Current implementation sequence | `docs/plans/active/`                   |
 
 ## Conflict precedence
 
@@ -121,7 +120,7 @@ A change is complete only when:
 
 - the requested behavior works;
 - relevant tests pass;
-- mobile implications were considered;
+- desktop input and offline play were checked;
 - performance implications were considered;
 - track/schema compatibility remains valid;
 - documentation is current;
@@ -140,13 +139,11 @@ pnpm typecheck
 pnpm test
 pnpm test:e2e
 pnpm validate:tracks
-pnpm generate:test-track      # regenerate tracks/test-flat GLBs
-pnpm generate:bathroom-track  # regenerate tracks/bathroom-01 GLBs
-pnpm generate:office-track    # regenerate tracks/office-01 GLBs
-pnpm deliver                  # pack a deployable static site into deliverable/
+pnpm build
+pnpm standalone       # regenerate the tracked offline game
+pnpm standalone:check # verify that it matches the source
+pnpm deliver          # build both the game and a local site package
 ```
 
-Deployment: `pnpm deliver` writes a self-contained folder to
-`deliverable/soap-racer-<timestamp>-<commit>/` (gitignored). That folder's
-own `README.md` and `setup-vps.sh` are the deployment instructions; see
-also "Deploying" in the repo `README.md`.
+Commit `deliverable/Soap Racer.html` with changes to the bundled game.
+Keep timestamped site packages local. See [Hosting and releases](README.md#hosting-and-releases) for deployment instructions.

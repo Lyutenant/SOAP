@@ -6,7 +6,7 @@ A rally driver describes a slippery corner. A bar of soap takes it literally. Th
 
 ## Current release
 
-The owner changed the primary target to a **desktop browser with keyboard and mouse** for this revamp. The preferred look is colorful, stylized 3D. The game should start quickly, communicate through movement and sound, and offer a clean restart after a bad run. A static site and a self-contained offline HTML file offer the same arcade experience.
+Soap Racer runs in a **desktop browser with keyboard and mouse**. The rooms and racers use colorful, stylized 3D. The game should start quickly, communicate through movement and sound, and offer a clean restart after a bad run. A static site and a self-contained offline HTML file offer the same arcade experience.
 
 - Six complete three-lap circuits across two championships.
 - Quick Race against five computer opponents in Chill, Sport and Turbo classes.
@@ -23,4 +23,4 @@ Within seconds, a player can start a race and see where to go. On a first run th
 
 This is a local single-player game. Online accounts, multiplayer, track uploads, remote phone control and app-store distribution are outside this release. Progress stays on the device. The game needs a hardware-accelerated WebGL browser. No server application is required.
 
-The original mobile prototype continues as a [track lab](technical/MOBILE.md) in the hosted build. Its Havok controller, package validation and touch controls stay available for experiments. See [ADR 005](decisions/ADR-005-desktop-arcade.md) for the separation between the two modes.
+See [ADR 006](decisions/ADR-006-desktop-release.md) for the desktop release and offline distribution model.

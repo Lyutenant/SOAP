@@ -1,21 +1,14 @@
-# Soap Racer
+# Soap Racer · v0.0.1
 
 Race a bar of soap through a bathroom, kitchen, office, laundry room, playroom and neon arcade. Slide early, pop a lightning bubble and roll off the purple ramps. Watch out for the ducks.
 
+**[Get Soap Racer.html](deliverable/Soap%20Racer.html)**
+
+1. On GitHub, open the file above and choose **Download raw file**. If you downloaded the repository ZIP, unzip it and open the `deliverable` folder.
+2. Double-click **Soap Racer.html** to play offline in a desktop browser with WebGL and hardware acceleration. All six circuits, fonts, music and sound effects are inside that one file.
+3. Press **Enter** twice for Quick Race on Bubble Bay. Hold **W** to start. Sound begins with your first key or click.
+
 ![Soap Racer main menu with Bubblegum and the rubber duck](docs/images/soap-racer.jpg)
-
-## Play on a computer
-
-Open **`deliverable/Soap Racer.html`** in a desktop browser with WebGL and hardware acceleration. The single file includes all six circuits, fonts, music and sound effects. It runs offline.
-
-To build that file from source, use Node 22.12 or newer and the pnpm version declared in `package.json`.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm standalone
-```
-
-For development, run `pnpm dev` and visit [the local game](http://127.0.0.1:5173/). The default server listens on the local computer. Sound starts with your first key or click.
 
 ## How to race
 
@@ -53,27 +46,30 @@ Best times, ghosts, unlocks, settings and cup progress stay in the current brows
 
 If you have the game open in two tabs, changing settings in an older tab preserves newer records. Both tabs share one cup save. If they advance different standings, the first saved standings take priority. Return to Grand Prix from the main menu to see the saved cup.
 
+## Development
+
+Use Node 22.12 or newer and the pnpm version declared in `package.json`. From the repository root, run `pnpm install --frozen-lockfile` and `pnpm dev`. Visit [the local game](http://127.0.0.1:5173/). Append `?debug=1` to see the frame rate and rendering statistics.
+
+The application, controls, audio and game rules live in `apps/game/src/arcade/`. The 3D scenes live in `apps/game/src/art/`. The physics and circuit validation packages are independent of the renderer. See [product goals](docs/PRODUCT.md), [handling](docs/game-design/SOAP_HANDLING.md), [architecture](docs/technical/ARCHITECTURE.md) and [the release decision](docs/decisions/ADR-006-desktop-release.md).
+
 ## Build and test
 
+Run `pnpm standalone` after changes to the game or its bundled assets. Commit the regenerated [offline game](deliverable/Soap%20Racer.html) alongside the source. `pnpm standalone:check` compares the file against a fresh build in memory. The browser tests use the checked-in file directly.
+
 ```sh
-pnpm build
 pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
 pnpm validate:tracks
+pnpm build
+pnpm standalone:check
 pnpm --filter @soap/game exec playwright install chromium
 pnpm test:e2e
-pnpm deliver
 ```
 
-`pnpm deliver` creates the offline HTML and a separate static website in `deliverable/soap-racer-<timestamp>-<commit>/`. Open the HTML directly or serve the website over HTTP. Its README covers the optional private VPS setup. Packaging does not deploy anything. Third-party notices ship inside the HTML and in the site's `third-party.txt`.
+## Hosting and releases
 
-## Track lab
+`pnpm build` creates a static site in `apps/game/dist/`. For an optional VPS package, `pnpm deliver` also refreshes the offline game and writes a local `deliverable/soap-racer-<timestamp>-<commit>/` directory containing deployment instructions. Serve the website over HTTP. Third-party notices ship inside the HTML and in the site's `third-party.txt`.
 
-The [original track menu](http://127.0.0.1:5173/?lab=1) and `?track=<id>` links still load the Babylon.js and Havok prototype on the hosted build. The lab uses its own controls, consumable soap, portrait touch layout and validated GLB packages. Add `?debug=1` to the arcade URL or `&debug=1` to a lab URL to see diagnostics.
-
-- `pnpm generate:test-track`, `pnpm generate:bathroom-track` and `pnpm generate:office-track` regenerate the lab assets.
-- `apps/game/src/arcade/` contains the desktop game, circuit data, audio and screens. `apps/game/src/art/` builds the stylized 3D scenes.
-- `packages/physics/` holds the deterministic controllers. `packages/track-schema/` validates the two data formats.
-- See [product goals](docs/PRODUCT.md), [handling](docs/game-design/SOAP_HANDLING.md), [architecture](docs/technical/ARCHITECTURE.md) and [the desktop decision](docs/decisions/ADR-005-desktop-arcade.md).
+Git tracks one file under `deliverable/`. Version tags identify earlier releases. Site exports, previews and test output stay local. For a new release, update the workspace package versions and the application version in `apps/game/index.html`, regenerate the game, run the checks and tag the tested commit.

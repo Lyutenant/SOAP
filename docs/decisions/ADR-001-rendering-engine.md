@@ -6,7 +6,7 @@ Accepted for initial implementation.
 
 ## Context
 
-The project needs browser-based 3D rendering, mobile support, glTF loading, camera systems, materials, and practical integration with a physics engine.
+The project needs browser-based 3D rendering, camera systems and materials. [ADR 006](ADR-006-desktop-release.md) keeps the Babylon.js renderer for the desktop game.
 
 ## Decision
 

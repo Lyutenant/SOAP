@@ -2,7 +2,7 @@
 
 ## Desktop arcade
 
-The original three-lap circuits are closed loops. Each player starts 16 metres before the line. The clock starts at green and runs through the last crossing. The first lap includes that initial run-up. The bar glides when the player releases the throttle. Recovery returns it to the centre at reduced speed and preserves distance, collected items and elapsed time.
+All six three-lap circuits are closed loops. Each player starts 16 metres before the line. The clock starts at green and runs through the last crossing. The first lap includes that initial run-up. The bar glides when the player releases the throttle. Recovery returns it to the centre at reduced speed and preserves distance, collected items and elapsed time.
 
 ### Competition
 
@@ -43,7 +43,3 @@ C cycles Chase, Wide and Soap Cam. The preferred view persists across races. The
 | Peach Fizz            | Win a race                                         |
 | Polar Pop             | Set records on three different time trial circuits |
 | Midnight              | Win both cups                                      |
-
-## Track lab
-
-The original point-to-point prototype remains available on the hosted build via `?lab=1`. There, a consumable soap cruises automatically, left and right braking steer, and the boost uses a collected charge. Missing a checkpoint blocks progress. Failure volumes, stalls and soap wear can return the player to the latest safe respawn point. See [mobile controls](../technical/MOBILE.md) for that build.
