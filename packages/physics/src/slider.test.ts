@@ -2,19 +2,24 @@ import { describe, expect, it } from "vitest";
 import { Loop, pose, turnDelta, wrap } from "./loop";
 import { Slider, racingInput, bump, FULL_CHARGE, MINI_CHARGE } from "./slider";
 
-const loop = new Loop(
-  [
-    [0, 0, 0],
-    [0, 70, 0],
-    [0, 140, 0],
-    [40, 180, 5],
-    [80, 140, 4],
-    [80, 0, 0],
-    [40, -70, 3],
-    [0, -70, 0],
-  ],
+const points: [number, number, number][] = [
+  [0, 0, 0],
+  [0, 70, 0],
+  [0, 140, 0],
+  [40, 180, 5],
+  [80, 140, 4],
+  [80, 0, 0],
+  [40, -70, 3],
+  [0, -70, 0],
+];
+const loop = new Loop(points, 19);
+// The same circuit with every right-hand bend turned into a left.
+const mirrored = new Loop(
+  points.map(([x, z, y]) => [-x, z, y]),
   19,
 );
+const STRAIGHT = 20;
+const BEND = 190;
 const input = { ...racingInput(), throttle: 1 };
 
 describe("circuit coordinates", () => {
@@ -52,6 +57,7 @@ describe("arcade soap", () => {
   it("requires charge and a release before awarding drift boost", () => {
     const b = new Slider();
     b.speed = 30;
+    b.distance = BEND;
     const slide = { ...input, drift: true, steer: 1 };
     for (let j = 0; j < 26; j++) b.step(loop, slide);
     expect(b.charge).toBeGreaterThanOrEqual(MINI_CHARGE);
@@ -62,6 +68,23 @@ describe("arcade soap", () => {
     expect(b.charge).toBe(0);
     b.step(loop, input);
     expect(b.released).toBe(0);
+  });
+  it("charges only when steering into a real bend, equally on both sides", () => {
+    const charge = (track: Loop, distance: number, steer: number) => {
+      const b = new Slider();
+      b.speed = 30;
+      b.distance = distance;
+      for (let j = 0; j < 26; j++)
+        b.step(track, { ...input, drift: true, steer });
+      expect(b.drifting).toBe(true);
+      return b.charge;
+    };
+    expect(charge(loop, STRAIGHT, 1)).toBe(0);
+    expect(charge(loop, STRAIGHT, -1)).toBe(0);
+    expect(charge(loop, BEND, -1)).toBe(0);
+    const right = charge(loop, BEND, 1);
+    expect(right).toBeGreaterThan(MINI_CHARGE);
+    expect(charge(mirrored, BEND, -1)).toBeCloseTo(right);
   });
   it("braking cancels a charged slide and stabilizes the bar", () => {
     const b = new Slider();

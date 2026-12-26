@@ -95,21 +95,40 @@ export class Competitor {
   }
 }
 
+// How hard rivals try. They press on when behind the player and ease off
+// when ahead, but only through throttle, drifting and pickups.
+const rivals: Record<
+  Difficulty,
+  { pace: number; chase: number; ease: number }
+> = {
+  Chill: { pace: 0.45, chase: 0.25, ease: 0.2 },
+  Sport: { pace: 0.6, chase: 0.35, ease: 0.25 },
+  Turbo: { pace: 0.8, chase: 0.2, ease: 0.35 },
+};
+const CHASE_RANGE = 30;
+const RIVAL_SPACING = 8;
+
 const preview = pose();
 const near = pose();
 // Opponents have the same grip, boost economy and collision hulls as the
 // player. They see the next hazard and take different lines through a bend.
 function drive(r: Competitor, world: Race, elapsed: number) {
-  const { loop, features, difficulty } = world;
+  const { loop, features, difficulty, player, seed } = world;
   const bar = r.bar;
   const id = r.grid;
-  const pace =
-    difficulty === "Chill" ? 0.24 : difficulty === "Sport" ? 0.535 : 0.946;
-  const skill = pace - (id - 1) * 0.039;
+  const { pace, chase, ease } = rivals[difficulty];
+  // The seed rotates which grid slot is strongest. Each strength holds its
+  // own place around the player so the pack spreads out along the road.
+  const strength = (id - 1 + seed) % (FIELD_SIZE - 1);
+  const gap = player.finish
+    ? 0
+    : player.bar.distance - bar.distance - (strength - 2) * RIVAL_SPACING;
+  const pull = clamp(gap / CHASE_RANGE, -1, 1) * (gap > 0 ? chase : ease);
+  const skill = clamp(pace - strength * 0.03 + pull, 0, 1);
   const now = loop.sample(bar.distance, near);
   const look = loop.sample(bar.distance + bar.speed * 0.31, preview);
   const bend = 0.42 * now.bend + 0.58 * look.bend;
-  const base = Math.sin(id * 57 + elapsed * (0.7 + id * 0.017));
+  const base = Math.sin(id * 57 + seed + elapsed * (0.7 + id * 0.017));
   let lane =
     base * (1.35 + 0.3 * id) +
     clamp(bend * 62, -2.7, 2.7) +
@@ -156,7 +175,7 @@ function drive(r: Competitor, world: Race, elapsed: number) {
     bar.boosts > 0 &&
     elapsed > id * 1.2 &&
     Math.abs(turn) < 0.28 &&
-    Math.sin(elapsed * 2.15 + id) > 0.51;
+    Math.sin(elapsed * 2.15 + id + seed) > 0.51;
 }
 
 export class Race {
@@ -176,6 +195,8 @@ export class Race {
     readonly difficulty: Difficulty,
     readonly solo = false,
     grid?: number[],
+    /** A whole number. The same seed always gives the same rivals. */
+    readonly seed = 0,
   ) {
     this.loop = new Loop(track.points, track.width);
     this.finishLine = this.loop.length * track.laps;

@@ -21,6 +21,10 @@ export interface Handling {
 export const CLASSIC: Handling = { speed: 30, grip: 1, burst: 1 };
 export const MINI_CHARGE = 0.42;
 export const FULL_CHARGE = 1.04;
+/** Road turn, in rad/s, where a drift starts to charge and where it peaks. */
+export const CORNER_START = 0.4;
+export const CORNER_FULL = 0.9;
+export const CORNER_GAIN = 1.6;
 export const BOOST_CAP = 3;
 export const BAR_RADIUS = 1.02;
 export const AIR_TIME = 0.94;
@@ -157,9 +161,15 @@ export class Slider {
     if (this.drifting && turn > 0.23) {
       if (this.driftSign * this.steer < 0) this.charge *= 0.83;
       this.driftSign = Math.sign(this.steer);
+      // Only steering into a real bend builds charge. Weaving down a
+      // straight with drift held earns nothing.
+      const into = this.driftSign * p.bend * speed;
+      const corner =
+        CORNER_GAIN *
+        clamp((into - CORNER_START) / (CORNER_FULL - CORNER_START), 0, 1);
       this.charge = Math.min(
         FULL_CHARGE,
-        this.charge + DT * (0.48 + 0.8 * turn),
+        this.charge + DT * (0.48 + 0.8 * turn) * corner,
       );
     } else if (!air) {
       if (this.charge >= MINI_CHARGE && !input.brake && !slow) {

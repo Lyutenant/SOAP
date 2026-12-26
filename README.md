@@ -27,7 +27,7 @@ Use the arrow keys and Enter in the menus, or click a choice. Start with **Quick
 | Look back               | Hold Q                | —                                               |
 | Mute / full screen      | M / F                 | Title screen buttons                            |
 
-- **Build speed** by releasing a blue or gold drift. Gold gives the longer burst. Hold drift on a purple ramp to roll and earn a landing boost.
+- **Build speed** by releasing a blue or gold drift. Charge builds while you steer into a bend. Gold gives the longer burst. Hold drift on a purple ramp to roll and earn a landing boost.
 - **Collect lightning bubbles** to carry up to three boosts. Blue arrows speed you up. Red rings mark obstacles and berry-colored spills slow you down.
 - **Switch soaps** in the Garage. Drag the 3D bar to turn it. Bubblegum is balanced and Fresh Mint grips tighter. Finish races, hit collection goals and win cups to unlock six more.
 - **Press C** to cycle between Chase, Wide and Soap Cam. The last view puts the camera right above the sunglasses. Try auto-acceleration, reduced motion or a lower rendering resolution in Settings.

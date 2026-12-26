@@ -18,6 +18,10 @@ const phase = (page: Page, expected: string) =>
     expected,
     { timeout: 20_000 },
   );
+// Drift charges only in a real bend. Both courses used here open gently
+// and then turn right.
+const firstBend = (page: Page) =>
+  page.waitForFunction(() => (window.__ARCADE__?.().distance ?? 0) > 78);
 
 test("desktop entry, keyboard selection, garage and persistent settings", async ({
   page,
@@ -173,6 +177,7 @@ test("quick race handles keyboard and mouse, pauses on blur and leaves without a
   await page.keyboard.down("q");
   await expect(page.locator(".instruction")).toHaveText("Rear view");
   await page.keyboard.up("q");
+  await firstBend(page);
   await page.keyboard.down("d");
   await page.keyboard.down("Space");
   await page.waitForFunction(() => (window.__ARCADE__?.().drift ?? 0) > 0.05);
@@ -253,13 +258,19 @@ test("a time trial can start with just the pointer, without rivals", async ({
   await page.mouse.down();
   await phase(page, "racing");
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 21);
+  await firstBend(page);
   await page.mouse.move(603, 350);
   await page.mouse.down({ button: "right" });
   await page.waitForFunction(() => (window.__ARCADE__?.().drift ?? 0) > 0.04);
   await page.mouse.up({ button: "right" });
+  // The opening curve can carry the bar through a bubble on the way here.
+  const charges = (await state(page)).boost!;
   await page.mouse.down({ button: "middle" });
   await page.mouse.up({ button: "middle" });
-  await page.waitForFunction(() => window.__ARCADE__?.().boost === 0);
+  await page.waitForFunction(
+    (before) => window.__ARCADE__!().boost! < before,
+    charges,
+  );
   await page.mouse.up();
   await expect(page.locator(".trial-target")).toContainText("Bronze");
   expect(await state(page)).toMatchObject({

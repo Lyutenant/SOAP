@@ -336,6 +336,9 @@ class Arcade {
         t?.skin ?? p.skin,
         t?.difficulty ?? p.difficulty,
         this.mode === "timer",
+        undefined,
+        // Cups keep the same rivals every time. Quick races vary.
+        this.mode === "race" ? Math.floor(Math.random() * 1000) : 0,
       );
       const label = t
         ? `${cups[t.cup]!.name} · Round ${t.round + 1}`
