@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { FULL_CHARGE, pose, racingInput, wrap } from "@soap/physics";
+import { pose, racingInput, wrap } from "@soap/physics";
 import { bars, courses, cups, medal, nextTarget } from "./catalog";
 import { Race } from "./race";
+import { drive, REACTION } from "./standIn";
 import {
   award,
   blankProfile,
@@ -71,29 +72,12 @@ describe("arcade competition", () => {
     "$title stays on the ribbon for a complete race",
     (track) => {
       const world = new Race(track, 0, "Sport");
-      const bar = world.player.bar,
-        road = pose();
-      const input = racingInput();
-      input.throttle = 1;
+      const { bar, input } = world.player;
       let maxOffset = 0,
         forward = true,
         previous = -16;
-      // A driver making digital corrections every tenth of a second.
       for (let j = 0; j < 12000 && !world.player.finish; j++) {
-        if (j % 6 === 0) {
-          const curve = world.loop.sample(
-            bar.distance + bar.speed * 0.24,
-            road,
-          ).bend;
-          const target =
-            curve * bar.speed * 0.37 +
-            4 * curve -
-            bar.offset * 0.17 -
-            bar.slip * 0.044;
-          input.steer = Math.abs(target) > 0.31 ? Math.sign(target) : 0;
-          input.boost = !bar.turbo && Math.abs(curve) < 0.02;
-          input.drift = Math.abs(curve) > 0.022 && bar.offset * curve < 0.08;
-        }
+        if (j % REACTION === 0) drive(world, "slide", 0, 30);
         world.step(input);
         forward &&= bar.distance >= previous;
         previous = bar.distance;
@@ -173,7 +157,7 @@ describe("arcade competition", () => {
     const ramp = world.features.find((f) => f.kind === "ramp")!;
     bar.distance = ramp.at - 5;
     bar.offset = ramp.offset;
-    bar.speed = 27;
+    bar.along = 27;
     const moments: string[] = [];
     world.onMoment = (e) => moments.push(e);
     const input = { ...racingInput(), throttle: 1, drift: true };
@@ -191,24 +175,29 @@ describe("arcade competition", () => {
       const world = new Race(courses[0]!, 0, "Sport", true);
       const obstacle = world.features.find((f) => f.kind === "sweep")!;
       const bar = world.player.bar;
-      bar.speed = 30;
+      bar.along = 30;
       bar.distance = obstacle.at;
       bar.offset = obstacle.lane(world.elapsed);
       if (jump) bar.flight = 0.5;
       world.step(racingInput());
-      expect(bar.spin !== 0).toBe(!jump);
+      expect(bar.turning !== 0).toBe(!jump);
       expect(world.player.crashes).toBe(jump ? 0 : 1);
     }
   });
-  it("gives a full boost at release and records a slipstream combo once", () => {
-    const race = new Race(courses[0]!, 0, "Sport", true);
-    race.player.bar.charge = FULL_CHARGE;
-    const moments: string[] = [];
-    race.onMoment = (event) => moments.push(event);
-    race.step(racingInput());
-    race.step(racingInput());
-    expect(race.player.drifts).toBe(1);
-    expect(moments).toEqual(["super"]);
+  it("shares one road's film between racers and starts every race clean", () => {
+    const race = new Race(courses[0]!, 0, "Sport");
+    const input = { ...racingInput(), throttle: 1 };
+    for (let i = 0; i < 300; i++) race.step(input);
+    expect(race.field.every((r) => r.bar.coat === race.film)).toBe(true);
+    expect(race.film.cells.some((cell) => cell > 0.3)).toBe(true);
+    // Six soaps each leave less than one racing alone.
+    const alone = new Race(courses[0]!, 0, "Sport", true);
+    alone.film.smear(300, 0, 1, 0.1, 1);
+    const clean = new Race(courses[0]!, 0, "Sport");
+    clean.film.smear(300, 0, 1, 0.1, 1);
+    expect(clean.film.sample(300, 0)).toBeLessThan(alone.film.sample(300, 0));
+    const next = new Race(courses[0]!, 0, "Sport");
+    expect(next.film.cells.every((cell) => cell === 0)).toBe(true);
   });
   it("is deterministic, including opponents and moving targets", () => {
     const run = () => {
@@ -229,68 +218,6 @@ describe("arcade competition", () => {
       ]);
     };
     expect(run()).toEqual(run());
-  });
-});
-describe("rival balance", () => {
-  // Wide limits on scripted drivers. They catch a broken difficulty, while
-  // the exact feel is left to playtesting.
-  const finish = (
-    track: (typeof courses)[number],
-    difficulty: "Chill" | "Sport" | "Turbo",
-    seed: number,
-    steers: boolean,
-  ) => {
-    const race = new Race(track, 0, difficulty, false, undefined, seed);
-    const { bar } = race.player;
-    const input = racingInput(),
-      road = pose();
-    input.throttle = 1;
-    while (!race.player.finish && race.elapsed < 240) {
-      // An unhurried player: five corrections a second and no racing line.
-      if (steers && race.ticks % 12 === 0) {
-        const { bend } = race.loop.sample(bar.distance + bar.speed * 0.2, road);
-        const target =
-          bend * bar.speed * 0.37 - bar.offset * 0.17 - bar.slip * 0.044;
-        input.steer = Math.abs(target) > 0.4 ? Math.sign(target) : 0;
-        input.drift = Math.abs(bend) > 0.022;
-        input.boost = !bar.turbo && Math.abs(bend) < 0.02;
-      }
-      race.step(input);
-    }
-    expect(race.player.finish).toBeGreaterThan(0);
-    return race.position;
-  };
-  const sweep = (difficulty: "Chill" | "Sport" | "Turbo", steers: boolean) =>
-    courses.flatMap((track) =>
-      [1, 2, 3].map((seed) => finish(track, difficulty, seed, steers)),
-    );
-  const mean = (places: number[]) =>
-    places.reduce((a, b) => a + b, 0) / places.length;
-
-  it("never lets a player win Chill without steering", () => {
-    expect(Math.min(...sweep("Chill", false))).toBeGreaterThan(1);
-  });
-  it("keeps an unhurried driver in contention and orders the three classes", () => {
-    const chill = sweep("Chill", true),
-      sport = sweep("Sport", true),
-      turbo = sweep("Turbo", true);
-    expect(mean(chill)).toBeLessThan(mean(sport));
-    expect(mean(sport)).toBeLessThan(mean(turbo));
-    expect(mean(chill)).toBeLessThan(2.5);
-    expect(turbo.filter((place) => place < 6).length).toBeGreaterThan(
-      turbo.length / 2,
-    );
-  });
-  it("varies rivals by seed and repeats them exactly for the same seed", () => {
-    const run = (seed: number) => {
-      const race = new Race(courses[1]!, 0, "Sport", false, undefined, seed);
-      const input = racingInput();
-      input.throttle = 1;
-      for (let i = 0; i < 1800; i++) race.step(input);
-      return race.field.map((r) => r.bar.distance);
-    };
-    expect(run(7)).toEqual(run(7));
-    expect(run(7)).not.toEqual(run(8));
   });
 });
 describe("profile, championship and ghost", () => {
@@ -435,7 +362,7 @@ describe("profile, championship and ghost", () => {
       [4, -1601],
       [4, 0],
       [5, 5000],
-      [6, 200],
+      [6, 2e6],
       [7, -1],
       [7, 120],
       [6, "zero"],

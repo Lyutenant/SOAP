@@ -323,8 +323,9 @@ export function suds(
   );
 }
 
-/** A rounded, stamped bar. Origin at the center, face toward local -Z. */
-export function soapModel(livery: Livery, detail: boolean) {
+/** A rounded, stamped bar. Origin at the center. It has no front, because
+ * on the road either end can lead. */
+export function barModel(livery: Livery, detail: boolean) {
   const s = new Sculpt();
   const quality = detail ? 10 : 3;
   s.box([0, 0, 0], [2.72, 1.16, 1.9], livery.body, 0.405, LACQUER, quality);
@@ -345,6 +346,16 @@ export function soapModel(livery: Livery, detail: boolean) {
     () => stamp(s, livery),
     0.62,
   );
+  suds(s, 0.7, 0.61, 0.34, 0.14, detail);
+  suds(s, 0.94, 0.52, 0.5, 0.097, detail);
+  s.ball([0.497, 0.64, 0.59], 0.083, 0xfaffff, FOAM, detail ? 26 : 12);
+  return s;
+}
+
+/** The same bar in character, for the menus and the podium. Its face is
+ * toward local -Z. */
+export function soapModel(livery: Livery, detail: boolean) {
+  const s = barModel(livery, detail);
   grin(s, detail);
   glasses(s, livery, detail);
   for (const sign of [-1, 1]) {
@@ -391,9 +402,5 @@ export function soapModel(livery: Livery, detail: boolean) {
   for (const x of [-0.28, 0, 0.28]) {
     s.egg([x, -0.03, 0.953], [0.077, 0.077, 0.019], livery.stripe, 0.48, 12);
   }
-  // Foam swept back from the right temple.
-  suds(s, 0.7, 0.61, 0.34, 0.14, detail);
-  suds(s, 0.94, 0.52, 0.5, 0.097, detail);
-  s.ball([0.497, 0.64, 0.59], 0.083, 0xfaffff, FOAM, detail ? 26 : 12);
   return s;
 }

@@ -1,6 +1,5 @@
-import { FULL_CHARGE, MINI_CHARGE } from "@soap/physics";
 import { score, harmony, type Part, type Score } from "./score";
-import type { Slider } from "@soap/physics";
+import type { Soap } from "@soap/physics";
 import type { Moment } from "./race";
 import type { Options } from "./profile";
 
@@ -31,7 +30,6 @@ export class AudioDirector {
   private context?: AudioContext;
   private buses?: Buses;
   private song: Part = "menu";
-  private charged = 0;
   private finalLap = false;
   private next = 0;
   private beat = 0;
@@ -97,7 +95,6 @@ export class AudioDirector {
   play(song: Part) {
     this.paused = false;
     this.song = song;
-    this.charged = 0;
     this.finalLap = false;
     this.beat = 0;
     this.next = (this.context?.currentTime ?? 0) + 0.19;
@@ -293,30 +290,17 @@ export class AudioDirector {
     this.tone(out, t + step * 3, "sine", f, step * 4, 0.019);
   }
 
-  motion(bar?: Slider, finalLap = false) {
+  motion(bar?: Soap, finalLap = false) {
     if (!this.buses || !this.context) return;
     const now = this.context.currentTime;
     this.finalLap = finalLap;
     const drive = bar && !this.paused && !bar.flight ? bar.speed / 45 : 0;
     this.buses.pan.pan.setTargetAtTime((bar?.steer ?? 0) * 0.52, now, 0.081);
-    const level = !bar
-      ? 0
-      : bar.charge >= FULL_CHARGE
-        ? 2
-        : bar.charge >= MINI_CHARGE
-          ? 1
-          : 0;
-    if (level > this.charged && !this.options.muted)
-      this.tone(
-        this.buses.fx,
-        now,
-        "sine",
-        level === 2 ? 1480 : 976,
-        0.184,
-        0.123,
-      );
-    this.charged = level;
-    const spray = bar?.drifting ? 0.073 : bar?.turbo ? 0.052 : 0;
+    // The wider the bar slides, the louder it scrubs, with Space or without.
+    const spray = Math.max(
+      bar ? bar.broadside * 0.073 : 0,
+      bar?.turbo ? 0.052 : 0,
+    );
     this.buses.wind.gain.setTargetAtTime(
       drive * (0.047 + spray * 0.74),
       now,
@@ -455,10 +439,8 @@ export class AudioDirector {
         break;
       case "turbo":
       case "pad":
-      case "drift":
-      case "super":
         this.hiss(out, t, 570, 0.69, 0.343, 5.35);
-        pop(113, event === "super" ? 524 : 336, 0.45, 0, 0.19, "triangle");
+        pop(113, 336, 0.45, 0, 0.19, "triangle");
         pop(461, 1142, 0.36, 0.055, 0.1);
         break;
       case "lap":

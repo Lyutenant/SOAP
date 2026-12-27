@@ -257,40 +257,6 @@
 .event.oops {
   color: #ff8478;
 }
-.drift-meter {
-  position: absolute;
-  bottom: 13.3%;
-  left: 50%;
-  translate: -50% 0;
-  transform: skewX(-12deg);
-  border-radius: 1rem;
-  background: #05194ce0;
-  border: 0.11rem solid white;
-  text-align: center;
-  font: 400 0.94rem/1 var(--display);
-  text-transform: uppercase;
-  padding: 0.21rem;
-  box-shadow: 0 0.13rem #000d40;
-  width: 11.06rem;
-  overflow: hidden;
-}
-.drift-meter b {
-  position: absolute;
-  inset: 0;
-  background: #689bcc;
-  transform-origin: 0;
-  transform: scaleX(var(--charge));
-}
-.drift-meter span {
-  position: relative;
-  text-shadow: 0.055rem 0.12rem #071d61;
-}
-.drift-meter.blue b {
-  background: #06cded;
-}
-.drift-meter.gold b {
-  background: #ffb00e;
-}
 .instruction:not(:empty) {
   position: absolute;
   bottom: 4%;

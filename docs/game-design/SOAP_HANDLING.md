@@ -1,13 +1,30 @@
 # Soap Handling Design
 
-## Desktop racing
+A bar of soap has momentum and no front. Steering turns the bar, not its path. The path bends only when an edge bites, and the player's skill is choosing how far sideways to go and when to catch it.
 
-Every bar slides. The course supplies the forward tangent, while the player aims the nose across it. A bend carries momentum towards the outside. Releasing the steering key settles the nose before all sideways motion stops. This lets a short tap make a small correction and a sustained input change lanes.
+## How the bar slides
 
-- Holding W reaches full throttle. Letting go coasts at 59% of cruising speed. Braking adds grip and lowers the target to 5 m/s.
-- Pressing Space while steering loosens grip above 11 m/s. Blue charge starts at 0.42 and gold at 1.04. Charge builds only while steering into a real bend, and faster with a sharper bend, more speed or tighter steering. Straights, gentle curves and steering away from the bend add nothing. Release for a burst, or brake to cancel. Reversing the drift reduces stored charge.
-- Each soap starts with one lightning charge and can carry three. Tapping Shift spends one. A held key cannot consume a whole stock. A tap of Shift or the middle mouse button is remembered between steps, even if it follows the release of a held boost.
-- A purple board lifts the soap before takeoff. Press or hold drift during the first 0.49 seconds of the 0.94 second jump for a roll. Landing gives one extra burst unless the player brakes.
-- Bumping another bar pushes both sideways. A rail, an obstacle and a sticky patch each cost speed differently. The soap stays in play and retains its lap progress.
+- **End-on is fast, sideways is slow.** With an end leading, the bar runs at full speed. Turned across its path, its edge grips, bends the path and scrubs off speed. The wider it goes, the harder it digs in. Turning sideways is the brake. There is no brake key.
+- **Either end can lead.** After a half turn the bar carries on the other way round, as fast as before.
+- **It swings past straight.** A weak pull brings the nearest end back into line, so the bar overshoots until the player catches it. A tap makes a small correction. A held key keeps the bar at an angle.
+- **Space throws it.** Holding Space while steering removes that pull, so the bar swings round quickly. Its edge then also hooks the path round the bend. Holding Space without steering lets the bar keep whatever angle it has. A throw counts towards Wild Berry once the bar is 45° across its path.
+- **W pushes the bar along its length**, towards the end that is further down the road. Letting go glides, and further on a soapy road.
 
-The eight tuning sets in `apps/game/src/arcade/catalog.ts` change cruising speed, lateral grip and burst duration. See [the physics specification](../technical/PHYSICS.md) for how this maps to the simulation.
+## Soap on the road
+
+Every bar leaves film where it slides, and more when it's sideways. Film raises top speed by up to about a fifth and takes away up to 55% of an edge's grip. It stays until the flag, so each lap is faster and harder to hold than the last. Everyone shares the same road, and every race starts clean.
+
+In a full field each soap leaves 40% as much as in Time Trial. At full strength, the road under the player was already about half coated on lap two and left little to grip.
+
+## Boosts, ramps and contact
+
+- Each soap starts with one boost and can carry three. Tapping Shift spends one. A held key can't use up the whole stock. A tap of Shift or the mouse wheel is remembered between steps, even if it follows the release of a held boost. Boosts push down the road, whichever way the bar points.
+- A purple ramp lifts the soap before takeoff. Press or hold Space during the first 0.49 seconds of the 0.94 second jump for a roll. Landing it gives one more boost. In the air the bar follows the bend.
+- A rail takes more speed the harder the bar runs into it. The bar slaps flat against the rail and barely bounces, so one hit doesn't send it across to the other side.
+- A duck or another obstacle takes more than half the speed and spins the bar. A spill holds it near 50 km/h for 0.69 seconds. Bumping another bar pushes both sideways. Lap progress is never lost.
+
+## On the road and off it
+
+In a race the soaps are plain bars in their own color, with the emblem on top. Sunglasses, a face and stripes would give the bar a front that it doesn't have. They appear on the title screen, in the garage and on the podium.
+
+The eight tuning sets in `apps/game/src/arcade/catalog.ts` change cruising speed, edge grip and how long boosts last. See [the physics specification](../technical/PHYSICS.md) for how this maps to the simulation and [ADR 007](../decisions/ADR-007-soap-handling.md) for why it replaced the first release's drift boosts.

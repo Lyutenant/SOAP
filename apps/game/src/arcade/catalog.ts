@@ -33,6 +33,12 @@ export interface Progress {
   drifts: number;
   medals: Record<string, number>;
   trials: Record<string, number>;
+  /** Circuits with a trial in v0.0.1. Their times no longer count, but they
+   * still count towards Polar Pop. */
+  pastTrials: string[];
+}
+export function triedCircuits({ trials, pastTrials }: Progress) {
+  return new Set([...Object.keys(trials), ...pastTrials]).size;
 }
 interface Bar {
   name: string;
@@ -82,7 +88,7 @@ export const bars: Bar[] = [
     name: "Wild Berry",
     livery: style("berries", 0xb576ff, 0x93fffb, 0x341852, 0x791b6e),
     handling: { speed: 30.3, grip: 0.79, burst: 1.29 },
-    goal: "Release 10 drift boosts",
+    goal: "Throw your soap 10 times",
     unlocked: (p) => p.drifts >= 10,
   },
   {
@@ -97,7 +103,7 @@ export const bars: Bar[] = [
     livery: style("snow", 0xecffff, 0x1280e8, 0x22497c, 0x007bce),
     handling: { speed: 31, grip: 0.93, burst: 1.05 },
     goal: "Set 3 time trial records",
-    unlocked: (p) => Object.keys(p.trials).length >= 3,
+    unlocked: (p) => triedCircuits(p) >= 3,
   },
   {
     name: "Midnight",

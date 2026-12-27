@@ -71,7 +71,6 @@ export class Driver {
     this.input.steer =
       left || right ? Number(right) - Number(left) : this.mouse ? this.x : 0;
     this.input.throttle = throttle ? 1 : 0;
-    this.input.brake = k.has("ArrowDown") || k.has("KeyS");
     this.input.drift = k.has("Space") || !!(this.buttons & 2);
     // Send a pulse per press. If the next tap arrived in the same frame
     // as the release, first let the controller see the button lifted.

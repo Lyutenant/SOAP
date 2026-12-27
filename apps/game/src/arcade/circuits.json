@@ -5,7 +5,7 @@
     "room": "bath",
     "width": 19,
     "laps": 3,
-    "targets": [45, 53, 64],
+    "targets": [54, 58, 65],
     "points": [
       [0, 0, 0],
       [0, 61, 0],
@@ -47,7 +47,7 @@
     "room": "kitchen",
     "width": 18,
     "laps": 3,
-    "targets": [72, 82, 92],
+    "targets": [80, 87, 95],
     "points": [
       [0, 0, 0],
       [0, 66, 0],
@@ -97,7 +97,7 @@
     "room": "office",
     "width": 17,
     "laps": 3,
-    "targets": [72, 84, 96],
+    "targets": [84, 92, 101],
     "points": [
       [0, 0, 0],
       [0, 70, 0],
@@ -148,7 +148,7 @@
     "room": "laundry",
     "width": 17,
     "laps": 3,
-    "targets": [86, 96, 106],
+    "targets": [93, 103, 112],
     "points": [
       [0, 0, 2],
       [0, 64, 2],
@@ -203,7 +203,7 @@
     "room": "toys",
     "width": 16.5,
     "laps": 3,
-    "targets": [74, 86, 99],
+    "targets": [88, 98, 107],
     "points": [
       [0, 0, 0],
       [0, 57, 2],
@@ -257,7 +257,7 @@
     "room": "arcade",
     "width": 16,
     "laps": 3,
-    "targets": [90, 101, 112],
+    "targets": [107, 115, 120],
     "points": [
       [0, 0, 1],
       [0, 60, 1],

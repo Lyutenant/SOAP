@@ -3,7 +3,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
-import { pose, MINI_CHARGE, FULL_CHARGE } from "@soap/physics";
+import { pose } from "@soap/physics";
 import type { Race, Moment } from "../arcade/race";
 import { FOAM, GLOW } from "./finish";
 import { Sculpt, seedRandom } from "./sculpt";
@@ -151,7 +151,8 @@ export class Spray {
           this.pos,
           b.offset,
         );
-        const angle = p.yaw + b.yaw;
+        // The wake trails the path, not whichever end is behind.
+        const angle = p.yaw + b.travel;
         const sin = Math.sin(angle),
           cos = Math.cos(angle);
         for (
@@ -162,16 +163,7 @@ export class Spray {
           const dir = j % 2 === 0 ? -1 : 1;
           const lateral = dir * (0.89 + this.rand() * 0.19);
           const up = this.rand() * (player ? 2.9 : 2.2) + 0.34;
-          const drift = b.charge >= MINI_CHARGE;
-          const color = turbo
-            ? j < 2
-              ? 0x39eaff
-              : 0xfcfb78
-            : drift
-              ? b.charge >= FULL_CHARGE
-                ? 0xff9d19
-                : 0x00ccff
-              : white;
+          const color = !turbo ? white : j < 2 ? 0x39eaff : 0xfcfb78;
           this.add(
             p.x + lateral * cos - sin * 0.67,
             p.y + 0.16,
