@@ -18,8 +18,7 @@ const phase = (page: Page, expected: string) =>
     expected,
     { timeout: 20_000 },
   );
-// Drift charges only in a real bend. Both courses used here open gently
-// and then turn right.
+// Both courses used here open gently and then turn right.
 const firstBend = (page: Page) =>
   page.waitForFunction(() => (window.__ARCADE__?.().distance ?? 0) > 78);
 
@@ -117,7 +116,7 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   await other.goto("/save-writer");
   await other.evaluate(() =>
     localStorage.setItem(
-      "soap-racer:arcade:v1",
+      "soap-racer:arcade:v2",
       JSON.stringify({
         finishes: 1,
         trials: { "bubble-bay": 58.2 },
@@ -130,7 +129,7 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   // a later user action there. Storage propagation crosses processes.
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem("soap-racer:arcade:v1")),
+      page.evaluate(() => localStorage.getItem("soap-racer:arcade:v2")),
     )
     .toContain("58.2");
   await other.close();
@@ -138,7 +137,7 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
   expect(
     await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("soap-racer:arcade:v1")!),
+      JSON.parse(localStorage.getItem("soap-racer:arcade:v2")!),
     ),
   ).toMatchObject({
     finishes: 1,
@@ -180,7 +179,7 @@ test("quick race handles keyboard and mouse, pauses on blur and leaves without a
   await firstBend(page);
   await page.keyboard.down("d");
   await page.keyboard.down("Space");
-  await page.waitForFunction(() => (window.__ARCADE__?.().drift ?? 0) > 0.05);
+  await page.waitForFunction(() => window.__ARCADE__?.().drifts === 1);
   await page.keyboard.up("d");
   await page.keyboard.up("Space");
   await page.keyboard.up("w");
@@ -210,7 +209,7 @@ test("quick race handles keyboard and mouse, pauses on blur and leaves without a
   await command(page, "home").click();
   await expect(page.locator(".modes")).toBeVisible();
   expect(
-    await page.evaluate(() => localStorage.getItem("soap-racer:arcade:v1")),
+    await page.evaluate(() => localStorage.getItem("soap-racer:arcade:v2")),
   ).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -228,7 +227,7 @@ test("resume a saved cup in its original class and protect it when changing cups
   };
   const p = { tour, difficulty: "Chill" };
   await page.addInitScript(
-    (p) => localStorage.setItem("soap-racer:arcade:v1", JSON.stringify(p)),
+    (p) => localStorage.setItem("soap-racer:arcade:v2", JSON.stringify(p)),
     p,
   );
   await enter(page);
@@ -259,9 +258,9 @@ test("a time trial can start with just the pointer, without rivals", async ({
   await phase(page, "racing");
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 21);
   await firstBend(page);
-  await page.mouse.move(603, 350);
+  await page.mouse.move(1000, 350);
   await page.mouse.down({ button: "right" });
-  await page.waitForFunction(() => (window.__ARCADE__?.().drift ?? 0) > 0.04);
+  await page.waitForFunction(() => window.__ARCADE__?.().drifts === 1);
   await page.mouse.up({ button: "right" });
   // The opening curve can carry the bar through a bubble on the way here.
   const charges = (await state(page)).boost!;
@@ -375,12 +374,12 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   expect((await state(page)).scale).toBeLessThan(1);
   const saved = () =>
     page.evaluate(() =>
-      JSON.parse(localStorage.getItem("soap-racer:arcade:v1")!),
+      JSON.parse(localStorage.getItem("soap-racer:arcade:v2")!),
     );
   const flag = await saved();
   expect(flag.finishes).toBe(1);
   const tape = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("soap-racer:ghost:v1:bubble-bay")!),
+    JSON.parse(localStorage.getItem("soap-racer:ghost:v2:bubble-bay")!),
   );
   expect(tape.time).toBe(flag.trials["bubble-bay"]);
   expect(tape.frames.length).toBeGreaterThan(1000);

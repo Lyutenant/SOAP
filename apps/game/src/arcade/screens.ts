@@ -11,6 +11,7 @@ import {
   timeText,
   place,
   points,
+  triedCircuits,
   type Mode,
 } from "./catalog";
 import { icon, type Icon } from "./icons";
@@ -102,7 +103,7 @@ export function garage(p: Profile, i: number) {
     p.bubbles,
     p.drifts,
     0,
-    Object.keys(p.trials).length,
+    triedCircuits(p),
     cups.filter((c) => p.medals[c.name] === 1).length,
   ][i]!;
   const total = [0, 0, 0, 15, 10, 0, 3, 2][i]!;
@@ -142,8 +143,7 @@ export function help() {
       <div class="bindings">
         ${row(["W", "↑"], "Accelerate")}
         ${row(["A", "D", "←", "→"], "Steer")}
-        ${row(["S", "↓"], "Brake")}
-        ${row(["Space"], "Drift while steering")}
+        ${row(["Space"], "Throw the bar sideways")}
         ${row(["Shift"], "Spend a boost")}
         ${row(["R"], "Return to center")}
         ${row(["C"], "Switch camera")}
@@ -151,9 +151,9 @@ export function help() {
         ${row(["Esc"], "Pause")}
       </div>
       <div class="lessons">
-        <article>${icon("race")}<div><h3>Slide into turns</h3><p>Hold W for full speed. Steer early and ease off before the exit. On ramps, hold Space to roll and boost on landing.</p></div></article>
-        <article>${icon("bolt")}<div><h3>Build a burst</h3><p>Hold Space through a turn. Release on blue for a boost or on gold for a bigger one. Collect lightning bubbles to boost with Shift.</p></div></article>
-        <article>${icon("keys")}<div><h3>Prefer a mouse?</h3><p>Hold the left button to accelerate and steer toward the pointer. Hold the right button to drift. Click the wheel to boost.</p></div></article>
+        <article>${icon("race")}<div><h3>Slide into turns</h3><p>A bar of soap has no front and no brakes. End-on it runs fast. Sideways it slows down and digs in. Every lap leaves more soap on the road, which makes it faster and more slippery.</p></div></article>
+        <article>${icon("bolt")}<div><h3>Throw and boost</h3><p>Hold Space in a turn to throw the bar round it. Collect lightning bubbles to boost with Shift. On ramps, hold Space to roll and boost on landing.</p></div></article>
+        <article>${icon("keys")}<div><h3>Prefer a mouse?</h3><p>Hold the left button to accelerate and steer toward the pointer. Hold the right button to throw the bar. Click the wheel to boost.</p></div></article>
       </div>
     </div>
     ${action("back", "Got it", "check", true)}
@@ -278,7 +278,7 @@ export function results(race: Race, award: Award, tour: Tour | null) {
         ${trial ? (prize ? `<div class="trial-medal ${prize}">${icon("trophy")}${prize}</div>` : icon("timer")) : `<div class="big-place">${place(done ? standings(tour).indexOf(0) + 1 : race.position)}</div>`}
         <strong>${timeText(race.player.finish)}</strong>
         <span>${award.best ? "Personal best" : `Best ${timeText(award.previous)}`}</span>
-        <div class="stat-line">${icon("bolt")}${count(race.player.pickups, "bubble")} · ${count(race.player.drifts, "drift")} · ${count(race.player.tricks, "roll")}</div>
+        <div class="stat-line">${icon("bolt")}${count(race.player.pickups, "bubble")} · ${count(race.player.drifts, "throw")} · ${count(race.player.tricks, "roll")}</div>
       </div>
       <div class="ranking"><h3>${tour ? "Cup standings" : trial ? "Lap times" : "Finish order"}</h3><ol>${list}</ol>${targets}</div>
     </div>

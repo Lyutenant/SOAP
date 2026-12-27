@@ -9,12 +9,13 @@ import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { AIR_TIME, pose, turnDelta, wrap } from "@soap/physics";
-import type { Loop, Slider } from "@soap/physics";
+import type { Loop, Soap } from "@soap/physics";
 import type { Race } from "../arcade/race";
 import { bars, themes } from "../arcade/catalog";
+import { Coat } from "./coat";
 import { candy, GLOW, shadowMaterial } from "./finish";
 import { Sculpt, rgb } from "./sculpt";
-import { soapModel } from "./racer";
+import { barModel } from "./racer";
 import { buildRoad, onRoad, startingGate } from "./road";
 import { dressRoom } from "./room";
 import { gateLogo } from "./sign";
@@ -28,7 +29,6 @@ class Avatar {
   private lastOffset = 0;
   private lastHeight = 0;
   private lastYaw = 0;
-  private slipAngle = 0;
   distance = 0;
   offset = 0;
   elevation = 0;
@@ -39,14 +39,14 @@ class Avatar {
     index: number,
     player: boolean,
   ) {
-    this.model = soapModel(bars[index]!.livery, player).mesh(
+    this.model = barModel(bars[index]!.livery, player).mesh(
       scene,
       material,
       "soap",
     );
     this.shadow = shadow(scene, shade, 1.88, 2.08);
   }
-  remember(bar: Slider) {
+  remember(bar: Soap) {
     this.lastDistance = bar.distance;
     this.lastOffset = bar.offset;
     this.lastHeight = bar.altitude;
@@ -54,10 +54,9 @@ class Avatar {
   }
   move(
     loop: Loop,
-    bar: Slider,
+    bar: Soap,
     time: number,
     visible: boolean,
-    dt: number,
     calm: boolean,
     alpha = 1,
     coast = 0,
@@ -79,7 +78,10 @@ class Avatar {
     // of the roll and level the soap without advancing race physics.
     const flight = Math.max(0, bar.flight - coast);
     this.elevation *= bar.flight ? flight / bar.flight : slow;
-    const yaw = (this.lastYaw + (bar.yaw - this.lastYaw) * alpha) * slow;
+    // Either end can lead, so settle whichever is nearer the road ahead.
+    const turned = this.lastYaw + (bar.yaw - this.lastYaw) * alpha;
+    const level = Math.PI * Math.round(turned / Math.PI);
+    const yaw = level + (turned - level) * slow;
     const q = loop.sample(this.distance, this.point, this.offset);
     const pitch = -Math.atan(q.slope);
     const air = this.elevation;
@@ -90,19 +92,19 @@ class Avatar {
     const trick = !calm && bar.trickStart ? 1 - flight / bar.trickStart : 0;
     const roll =
       trick * trick * (3 - 2 * trick) * Math.PI * 2 * bar.trickDirection;
-    const spin =
-      bar.spin && !coast
-        ? Math.sign(bar.spin) * Math.PI * 2 * (Math.abs(bar.spin) / 0.57)
-        : 0;
-    const drift = bar.drifting && !coast ? bar.steer * 0.391 : 0;
-    this.slipAngle += (drift - this.slipAngle) * (1 - Math.exp(-15 * dt));
-    const lean = -bar.steer * 0.154 * slow + q.bend * 1.02;
+    // Tip away from the slide, about the bar's own long axis.
+    const lean =
+      Math.sin(bar.yaw - bar.travel) * Math.min(1, bar.speed / 25) * 0.2 * slow;
+    // The road's slope and the launch tilt stay put while the bar turns.
+    const tilt = launch - pitch;
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
     const stretch = bar.turbo > 0 ? Math.min(1, bar.turbo * 3) : 0;
     obj.position.set(q.x, q.y + 0.564 + air + 0.032 * Math.sin(time * 8), q.z);
     obj.rotation.set(
-      -pitch + launch,
-      q.yaw + Math.PI + yaw + (calm ? 0 : spin) + this.slipAngle,
-      -lean + roll,
+      tilt * cos,
+      q.yaw + Math.PI + yaw,
+      tilt * sin + lean + roll,
     );
     obj.scaling.set(
       0.84 - stretch * 0.041,
@@ -110,11 +112,8 @@ class Avatar {
       1.237 + 0.101 * stretch,
     );
     this.shadow.position.set(q.x, q.y + 0.079 + bar.ramp, q.z);
-    this.shadow.rotation.set(
-      pitch - (bar.ramp ? 0.17 : 0),
-      q.yaw + yaw * 0.68,
-      0,
-    );
+    const ground = pitch - (bar.ramp ? 0.17 : 0);
+    this.shadow.rotation.set(ground * cos, q.yaw + yaw, ground * sin);
     this.shadow.scaling.setAll(1 - air * 0.089);
   }
 }
@@ -147,6 +146,7 @@ export class Speedway {
   private avatars: Avatar[] = [];
   private pickups: Pickups;
   private attractions: Attractions;
+  private coat: Coat;
   private signals;
   private dolly = 1;
   private ghost?: Avatar;
@@ -201,6 +201,7 @@ export class Speedway {
     this.signals = lights(scene, race.loop, env);
     s.mesh(scene, env, "circuit").freezeWorldMatrix();
     gateLogo(scene, race.loop);
+    this.coat = new Coat(scene, race.loop, race.film, theme.haze, lighting.fog);
     this.spray = new Spray(scene, env, race);
     if (replay) {
       this.ghost = new Avatar(
@@ -262,7 +263,6 @@ export class Speedway {
         r.bar,
         time,
         (!r.finish || i === 0) && gap < 131,
-        dt,
         calm,
         alpha,
         this.endTime,
@@ -276,34 +276,39 @@ export class Speedway {
         this.replay.read(Math.max(0, race.ticks - 1 + alpha)) &&
         Math.hypot(ghost.distance - bar.distance, ghost.offset - bar.offset) >
           2.1;
-      this.ghost.move(loop, ghost, time, visible, dt, calm);
+      this.ghost.move(loop, ghost, time, visible, calm);
     }
     this.attractions.update(time, calm);
     const riding = view === "Soap cam" && !rear && !finish;
     this.pickups.update(time, rear || finish, calm, riding);
     this.spray.update(dt, calm);
+    this.coat.update();
     const focus = this.avatars[0]!,
       p = focus.point;
     if (count === 0 || calm) this.dolly = 0;
     else
       this.dolly +=
         ((count === 4 ? 1 : 0) - this.dolly) * (1 - Math.exp(-2.8 * dt));
-    const reach = (wide ? 10.55 : 7.91) + this.dolly * 1.85;
-    // In wide view the lens would otherwise pass through the low starting
+    const reach = (wide ? 10.55 : 8.6) + this.dolly * 1.85;
+    // The lens would otherwise pass through the low starting
     // lights. Ease under the gantry, then recover the wider framing.
     const gate = Math.abs(
       wrap(focus.distance - reach + loop.length * 0.5, loop.length) -
         loop.length * 0.5,
     );
     const clearance = Math.max(0, Math.min(1, (gate - 6) / 22));
-    const height = (wide ? 4.81 + clearance * 1.54 : 4.57) + this.dolly * 0.66;
+    const height =
+      (wide ? 4.81 + clearance * 1.54 : 4.57 + clearance * 0.73) +
+      this.dolly * 0.66;
     loop.sample(focus.distance - reach, this.behind);
-    loop.sample(focus.distance + 9.42, this.look);
-    const anticipated = p.yaw + turnDelta(p.yaw, this.look.yaw) * 0.34;
-    const desired = anticipated + bar.yaw * 0.18;
+    loop.sample(focus.distance + 11, this.look);
+    // Follow where the bar is going. It turns underneath the camera.
+    const anticipated = p.yaw + turnDelta(p.yaw, this.look.yaw) * 0.42;
+    const desired =
+      anticipated + Math.max(-0.7, Math.min(0.7, bar.travel)) * 0.45;
     if (!Number.isFinite(this.cameraYaw)) this.cameraYaw = desired;
     this.cameraYaw +=
-      turnDelta(this.cameraYaw, desired) * (1 - Math.exp(-10 * dt));
+      turnDelta(this.cameraYaw, desired) * (1 - Math.exp(-7.5 * dt));
     this.following += (focus.offset - this.following) * (1 - Math.exp(-8 * dt));
     const offset = this.following * 0.41 + focus.offset * 0.12;
     const dx = Math.cos(p.yaw) * (focus.offset - offset);

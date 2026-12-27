@@ -55,7 +55,12 @@ try {
           : [shots[i]];
         for (const [j, pos] of list.entries()) {
           const at = Math.round(pos >= 1 ? pos : race.loop.length * pos);
-          race.player.bar.distance = at;
+          // Mid-slide, with the film it left behind it.
+          const { bar } = race.player;
+          bar.distance = at;
+          bar.yaw = i % 2 ? -0.6 : 0.6;
+          for (let back = 1; back < 24; back += 0.25)
+            race.film.smear(at - back, 0, 1.05, 0.25, 0.7);
           view.render(1, 1.46);
           view.render(1, 1.46);
           const x = sheet ? (j % 4) * 360 : 0,

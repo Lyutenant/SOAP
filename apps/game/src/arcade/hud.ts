@@ -1,10 +1,4 @@
-import {
-  AIR_TIME,
-  TRICK_WINDOW,
-  pose,
-  MINI_CHARGE,
-  FULL_CHARGE,
-} from "@soap/physics";
+import { AIR_TIME, TRICK_WINDOW, pose } from "@soap/physics";
 import type { Replay } from "./replay";
 import type { Driver } from "./controls";
 import type { Race, Moment } from "./race";
@@ -56,8 +50,6 @@ const messages: Partial<Record<Moment, string>> = {
   pickup: "+1 Boost",
   jump: "Air time!",
   trick: "Roll boost!",
-  drift: "Drift boost!",
-  super: "Super drift!",
   turbo: "Boost!",
   reset: "Back on track!",
   finish: "Finish!",
@@ -74,7 +66,6 @@ export class HUD {
   private speed;
   private pins;
   private boosts;
-  private drift;
   private countdown;
   private message;
   private hint;
@@ -115,7 +106,6 @@ export class HUD {
         <div class="power">${icon("bolt").repeat(3)}</div>
         <div class="boost-prompt"><kbd>Shift</kbd> Boost</div>
       </div>
-      <div class="drift-meter"><b></b><span>Drift</span></div>
       <div class="event" aria-live="polite"></div>
       <div class="instruction"></div>
       <div class="pointer"><i></i></div>
@@ -123,7 +113,7 @@ export class HUD {
       <div class="grid-intro">
         <div class="grid-description"><span class="eyebrow">${label}</span><h2>${race.track.title}</h2></div>
         <button data-action="launch" class="action primary launch">Hold W to start ${icon("fast")}</button>
-        <div class="first-tips"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Boost</span></div>
+        <div class="first-tips"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Throw</span><span><kbd>Shift</kbd> Boost</span></div>
       </div>`;
     const get = (name: string) => root.querySelector<HTMLElement>("." + name)!;
     this.countdown = get("countdown");
@@ -135,7 +125,6 @@ export class HUD {
     this.speed = get("speed");
     this.pins = root.querySelectorAll<SVGCircleElement>(".pin");
     this.boosts = root.querySelectorAll<SVGElement>(".power .bolt");
-    this.drift = get("drift-meter");
     this.message = get("event");
     this.mouse = get("pointer");
     this.hint = get("instruction");
@@ -234,12 +223,6 @@ export class HUD {
       dot.setAttribute("cx", String(q.x));
       dot.setAttribute("cy", String(-q.z));
     });
-    this.drift.hidden = !me.drifting;
-    if (me.drifting) {
-      this.drift.style.setProperty("--charge", String(me.charge / FULL_CHARGE));
-      this.drift.classList.toggle("blue", me.charge >= MINI_CHARGE);
-      this.drift.classList.toggle("gold", me.charge >= FULL_CHARGE);
-    }
     this.message.hidden = this.lastCount !== "" || this.messageEnd <= seconds;
     if (this.messageQueued && !this.message.hidden) {
       this.animate(this.message);
@@ -254,14 +237,13 @@ export class HUD {
         hint = "Hold W to accelerate";
       else if (seconds < 6.3)
         hint = driver.mouse
-          ? "Hold right click to drift"
-          : "Hold Space as you turn to drift";
+          ? "Hold right click to throw it sideways"
+          : "Hold Space as you turn to throw it sideways";
       else if (me.boosts > 0)
         hint = driver.mouse
           ? "Click the wheel to boost"
           : "Tap Shift to spend a boost";
     }
-    if (me.drifting && me.charge >= MINI_CHARGE) hint = "Release to boost!";
     if (me.flight)
       hint =
         options.hints && me.flight > AIR_TIME - TRICK_WINDOW && !me.trickStart

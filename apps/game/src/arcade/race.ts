@@ -1,18 +1,17 @@
 import {
-  Slider,
+  Film,
+  Soap,
   Loop,
-  pose,
   bump,
   racingInput,
   BOOST_CAP,
   RAMP_HEIGHT,
-  wrap,
   PHYSICS_STEP_SECONDS as DT,
 } from "@soap/physics";
 import type { RacingInput } from "@soap/physics";
-import { clamp } from "@soap/shared";
 import type { Circuit, Feature } from "@soap/track-schema";
 import { bars, type Difficulty } from "./catalog";
+import { driveRival } from "./rivals";
 
 export type Moment =
   | "bump"
@@ -24,8 +23,6 @@ export type Moment =
   | "trick"
   | "sticky"
   | "turbo"
-  | "drift"
-  | "super"
   | "lap"
   | "finish"
   | "reset";
@@ -72,13 +69,14 @@ export class Obstacle {
 }
 
 export class Competitor {
-  readonly bar: Slider;
+  readonly bar: Soap;
   readonly input = racingInput();
   readonly taken: Int16Array;
   readonly lapTimes: number[] = [];
   lapStart = 0;
   finish = 0;
   pickups = 0;
+  /** Throws with Space. Saved profiles call them drifts. */
   drifts = 0;
   tricks = 0;
   crashes = 0;
@@ -87,99 +85,23 @@ export class Competitor {
     readonly skin: number,
     readonly grid: number,
     featureCount: number,
+    film: Film,
   ) {
-    this.bar = new Slider(bars[skin]!.handling);
+    this.bar = new Soap(bars[skin]!.handling, film);
     this.bar.distance = start + Math.ceil(grid / 2) * 4.25;
     this.bar.offset = grid === 0 ? 0 : grid % 2 === 1 ? -3.56 : 3.56;
     this.taken = new Int16Array(featureCount).fill(-1);
   }
 }
 
-// How hard rivals try. They press on when behind the player and ease off
-// when ahead, but only through throttle, drifting and pickups.
-const rivals: Record<
-  Difficulty,
-  { pace: number; chase: number; ease: number }
-> = {
-  Chill: { pace: 0.45, chase: 0.25, ease: 0.2 },
-  Sport: { pace: 0.6, chase: 0.35, ease: 0.25 },
-  Turbo: { pace: 0.8, chase: 0.2, ease: 0.35 },
-};
-const CHASE_RANGE = 30;
-const RIVAL_SPACING = 8;
-
-const preview = pose();
-const near = pose();
-// Opponents have the same grip, boost economy and collision hulls as the
-// player. They see the next hazard and take different lines through a bend.
-function drive(r: Competitor, world: Race, elapsed: number) {
-  const { loop, features, difficulty, player, seed } = world;
-  const bar = r.bar;
-  const id = r.grid;
-  const { pace, chase, ease } = rivals[difficulty];
-  // The seed rotates which grid slot is strongest. Each strength holds its
-  // own place around the player so the pack spreads out along the road.
-  const strength = (id - 1 + seed) % (FIELD_SIZE - 1);
-  const gap = player.finish
-    ? 0
-    : player.bar.distance - bar.distance - (strength - 2) * RIVAL_SPACING;
-  const pull = clamp(gap / CHASE_RANGE, -1, 1) * (gap > 0 ? chase : ease);
-  const skill = clamp(pace - strength * 0.03 + pull, 0, 1);
-  const now = loop.sample(bar.distance, near);
-  const look = loop.sample(bar.distance + bar.speed * 0.31, preview);
-  const bend = 0.42 * now.bend + 0.58 * look.bend;
-  const base = Math.sin(id * 57 + seed + elapsed * (0.7 + id * 0.017));
-  let lane =
-    base * (1.35 + 0.3 * id) +
-    clamp(bend * 62, -2.7, 2.7) +
-    (id === 1 ? -0.7 : 0.25);
-  let nearest = 26;
-  const position = wrap(bar.distance, loop.length);
-  for (let i = 0; i < features.length; i++) {
-    const f = features[i]!;
-    const ahead = wrap(f.at - position, loop.length);
-    if (ahead > nearest || ahead < 0.45) continue;
-    const distance = f.lane(elapsed + ahead / Math.max(bar.speed, 8));
-    const diff = lane - distance;
-    if (f.kind === "block" || f.kind === "sweep" || f.kind === "sticky") {
-      if (Math.abs(diff) < f.halfWidth + 1.5) {
-        const side =
-          Math.abs(distance) > 1.9 ? -Math.sign(distance) : diff > 0 ? 1 : -1;
-        lane = distance + side * (f.halfWidth + 1.9);
-        nearest = ahead;
-      }
-    } else if (Math.abs(diff) < 3.9 && skill > 0.44) {
-      lane = distance;
-      nearest = ahead;
-    }
-  }
-  lane = clamp(lane, 1.95 - loop.width * 0.5, loop.width * 0.5 - 1.95);
-  const turn = bend * bar.speed;
-  const correction = (lane - bar.offset - bar.slip * 0.27) * 0.183;
-  const reaction = base * (1 - skill) * 0.37;
-  const steering = clamp(correction + turn * 0.465 + reaction, -1, 1);
-  r.input.steer = steering;
-  r.input.drift =
-    bar.flight > 0
-      ? skill > 0.44
-      : skill > 0.81 &&
-        Math.abs(turn) > 0.52 &&
-        Math.sign(steering) === Math.sign(turn);
-  r.input.throttle = clamp(
-    skill + base * 0.067 - Math.max(0, Math.abs(turn) - 0.65) * 0.18,
-    0,
-    1,
-  );
-  r.input.boost =
-    bar.turbo <= 0 &&
-    bar.boosts > 0 &&
-    elapsed > id * 1.2 &&
-    Math.abs(turn) < 0.28 &&
-    Math.sin(elapsed * 2.15 + id + seed) > 0.51;
-}
+/** Share of the usual film each soap leaves in a full field. Six at full
+ * strength coat the road within a lap, and then nothing grips. */
+const FIELD_FILM = 0.4;
 
 export class Race {
   readonly loop: Loop;
+  /** Soap left on the road by the whole field. Every race starts clean. */
+  readonly film: Film;
   readonly features: Obstacle[];
   readonly field: Competitor[] = [];
   readonly player: Competitor;
@@ -199,17 +121,20 @@ export class Race {
     readonly seed = 0,
   ) {
     this.loop = new Loop(track.points, track.width);
+    this.film = new Film(this.loop.length, track.width, solo ? 1 : FIELD_FILM);
     this.finishLine = this.loop.length * track.laps;
     this.features = track.features.map(
       ([kind, place, lane]) => new Obstacle(kind, place, lane, this.loop),
     );
     for (const f of this.features) f.offset = f.lane(0);
-    this.player = new Competitor(skin, 0, this.features.length);
+    this.player = new Competitor(skin, 0, this.features.length, this.film);
     this.field.push(this.player);
     if (!solo) {
       for (let i = 1; i < FIELD_SIZE; i++) {
         const style = grid?.[i] ?? (skin + 3 * i) % bars.length;
-        this.field.push(new Competitor(style, i, this.features.length));
+        this.field.push(
+          new Competitor(style, i, this.features.length, this.film),
+        );
       }
     }
     this.order.push(...this.field);
@@ -265,7 +190,7 @@ export class Race {
         if (r === this.player) this.onMoment("pickup");
       } else if (bar.flight > 0) continue;
       else if (f.kind === "pad") {
-        bar.accelerate(0.84, 8);
+        bar.accelerate(0.84, 4);
         if (r === this.player) this.onMoment("pad");
       } else if (f.kind === "ramp") {
         if (gap > 1.5) {
@@ -275,9 +200,7 @@ export class Race {
         bar.jump();
         if (r === this.player) this.onMoment("jump");
       } else if (f.kind === "sticky") {
-        bar.sticky = 0.69;
-        bar.turbo = 0;
-        bar.charge = 0;
+        bar.spill();
         if (r === this.player) this.onMoment("sticky");
       } else if (!bar.impact) {
         bar.hit(side >= 0 ? 1 : -1);
@@ -331,22 +254,15 @@ export class Race {
       const bar = r.bar;
       const air = bar.flight > 0;
       const before = bar.distance;
-      if (r !== this.player) drive(r, this, elapsed);
+      if (r !== this.player) driveRival(r, this, elapsed);
       bar.step(this.loop, r === this.player ? input : r.input);
-      if (bar.released === 1 || bar.released === 2) r.drifts++;
+      if (bar.thrown) r.drifts++;
       if (bar.wallHit) r.crashes++;
       if (bar.landedTrick) r.tricks++;
       if (r === this.player) {
         if (bar.wallHit) this.onMoment("bump");
         else if (bar.landedTrick) this.onMoment("trick");
-        else if (bar.released)
-          this.onMoment(
-            bar.released === 3
-              ? "turbo"
-              : bar.released === 2
-                ? "super"
-                : "drift",
-          );
+        else if (bar.boosted) this.onMoment("turbo");
         else if (air && !bar.flight) this.onMoment("land");
       }
       this.interact(r);

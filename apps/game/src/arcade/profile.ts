@@ -49,6 +49,7 @@ export function blankProfile(): Profile {
     drifts: 0,
     bubbles: 0,
     trials: {},
+    pastTrials: [],
     medals: {},
     records: {},
     placings: { Chill: {}, Sport: {}, Turbo: {} },
@@ -68,7 +69,9 @@ export function blankProfile(): Profile {
     },
   };
 }
-const profileKey = "soap-racer:arcade:v1";
+const profileKey = "soap-racer:arcade:v2";
+/** Saves from v0.0.1, before the soap handling. Read, but never written. */
+const oldProfileKey = "soap-racer:arcade:v1";
 const nat = (x: unknown, max = 1e7): x is number =>
   typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= max;
 function object(x: unknown): x is Record<string, unknown> {
@@ -119,6 +122,11 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
           p[key][id] = time;
       }
   }
+  const { pastTrials } = raw;
+  if (Array.isArray(pastTrials))
+    p.pastTrials = courses
+      .map((c) => c.id)
+      .filter((id) => pastTrials.includes(id));
   if (object(raw.placings)) {
     const events = [...courses.map((c) => c.id), ...cups.map((c) => c.name)];
     for (const difficulty of difficulties) {
@@ -162,15 +170,27 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
 
 const reducedMotion = () =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+/** Times from before the soap handling can't be compared with new ones, so
+ * they go. Everything the player earned or chose stays. */
+function carryOver(old: Profile): Profile {
+  return {
+    ...old,
+    pastTrials: Object.keys(old.trials),
+    trials: {},
+    records: {},
+  };
+}
 function loadProfile() {
-  let raw: string | null;
+  let raw: string | null, old: string | null;
   try {
     raw = localStorage.getItem(profileKey);
+    old = raw === null ? localStorage.getItem(oldProfileKey) : null;
   } catch {
     return null;
   }
   try {
-    return readProfile(JSON.parse(raw ?? "null"), reducedMotion());
+    const p = readProfile(JSON.parse(raw ?? old ?? "null"), reducedMotion());
+    return old === null ? p : carryOver(p);
   } catch {
     return readProfile(null, reducedMotion());
   }

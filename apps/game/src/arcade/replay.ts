@@ -1,7 +1,7 @@
 import {
   AIR_TIME,
   RAMP_HEIGHT,
-  Slider,
+  Soap,
   PHYSICS_STEP_SECONDS as DT,
 } from "@soap/physics";
 import type { Race } from "./race";
@@ -12,16 +12,20 @@ const stride = 4;
 const sampleRate = 6;
 const interval = DT * sampleRate;
 const maxFrames = 3601;
+// The bar spins freely and its angle isn't wrapped. This allows 1,500 turns.
+const maxYaw = 1e6;
 // At most one bounded best recording per built-in circuit. Use the same
 // validation path for session-only and persistent replays.
 const sessionTapes = new Map<string, { time: number; raw: string }>();
 function key(id: string) {
-  return "soap-racer:ghost:v1:" + id;
+  // Ghosts from v0.0.1 stay under v1, where that version still finds them.
+  return "soap-racer:ghost:v2:" + id;
 }
 
 export class Tape {
   private data = new Int32Array(maxFrames * stride);
   private size = 0;
+  private furthest = -Infinity;
   constructor(private race: Race) {}
 
   capture() {
@@ -33,9 +37,13 @@ export class Tape {
       this.size === this.data.length
     )
       return;
-    this.data[this.size++] = Math.round(
-      (finish ? this.race.finishLine : bar.distance) * 100,
+    // A bar knocked backwards waits for itself, so splits can be looked up
+    // by distance.
+    this.furthest = Math.max(
+      this.furthest,
+      finish ? this.race.finishLine : bar.distance,
     );
+    this.data[this.size++] = Math.round(this.furthest * 100);
     this.data[this.size++] = Math.round(bar.offset * 100);
     this.data[this.size++] = Math.round(bar.yaw * 100);
     this.data[this.size++] = Math.round(bar.flight * 100);
@@ -64,7 +72,7 @@ export class Tape {
 }
 
 export class Replay {
-  readonly bar = new Slider();
+  readonly bar = new Soap();
   private last: number;
 
   constructor(
@@ -157,7 +165,7 @@ export function validFrames(frames: unknown, time: number): frames is number[] {
       !Number.isInteger(yaw) ||
       !Number.isInteger(flight) ||
       Math.abs(offset) > 1500 ||
-      Math.abs(yaw) > 130 ||
+      Math.abs(yaw) > maxYaw ||
       flight < 0 ||
       flight > 95
     )

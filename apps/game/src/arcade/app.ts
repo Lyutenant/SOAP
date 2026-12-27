@@ -119,7 +119,8 @@ class Arcade {
       distance: player?.distance,
       offset: player?.offset,
       speed: player?.speed,
-      drift: player?.charge,
+      broadside: player?.broadside,
+      drifts: race?.player.drifts,
       boost: player?.boosts,
       lap: race?.lap,
       rank: race?.position,
@@ -827,7 +828,8 @@ declare global {
       distance?: number;
       offset?: number;
       speed?: number;
-      drift?: number;
+      broadside?: number;
+      drifts?: number;
       boost?: number;
       lap?: number;
       rank?: number;

@@ -2,17 +2,19 @@ export { PHYSICS_STEP_HZ, PHYSICS_STEP_SECONDS } from "./fixedStep";
 
 export { Loop, pose, wrap, turnDelta } from "./loop";
 export type { Pose } from "./loop";
+export { Film } from "./film";
 export {
-  Slider,
+  Soap,
   racingInput,
   CLASSIC,
   bump,
-  MINI_CHARGE,
-  FULL_CHARGE,
+  STEER,
+  KEEL,
+  SETTLE,
   BOOST_CAP,
-  BAR_RADIUS,
+  HALF_WIDTH,
   AIR_TIME,
   TRICK_WINDOW,
   RAMP_HEIGHT,
-} from "./slider";
-export type { Handling, RacingInput } from "./slider";
+} from "./soap";
+export type { Handling, RacingInput } from "./soap";

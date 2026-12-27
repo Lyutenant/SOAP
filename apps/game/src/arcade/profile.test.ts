@@ -1,24 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { courses, cups } from "./catalog";
-import { ProfileStore, award, startCup } from "./profile";
+import { bars, courses, cups, triedCircuits } from "./catalog";
+import { ProfileStore, award, readProfile, startCup } from "./profile";
 import { Race } from "./race";
+import { loadReplay, Tape } from "./replay";
+
+const disk = new Map<string, string>();
+let full = false;
+
+beforeEach(() => {
+  disk.clear();
+  full = false;
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => disk.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (full) throw Error("Quota exceeded");
+      disk.set(key, value);
+    },
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("shared browser profile", () => {
-  let full = false;
-
-  beforeEach(() => {
-    let data: string | null = null;
-    full = false;
-    vi.stubGlobal("localStorage", {
-      getItem: () => data,
-      setItem: (_: string, value: string) => {
-        if (full) throw Error("Quota exceeded");
-        data = value;
-      },
-    });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
   it("saves only the settings changed here and imports the latest unlocks", () => {
     const left = new ProfileStore();
     const right = new ProfileStore();
@@ -112,5 +114,157 @@ describe("shared browser profile", () => {
     menu.profile.options.camera = "Wide";
     menu.save();
     expect(new ProfileStore().profile.tour).toBeNull();
+  });
+});
+
+describe("a save from v0.0.1", () => {
+  const v1 = "soap-racer:arcade:v1";
+  const v2 = "soap-racer:arcade:v2";
+  // Everything unlocked, with Polar Pop equipped and a cup half finished.
+  const earned = {
+    finishes: 41,
+    wins: 9,
+    drifts: 212,
+    bubbles: 118,
+    medals: { "Splash Cup": 1, "Turbo Cup": 1 },
+    placings: {
+      Chill: { "bubble-bay": 1, "Splash Cup": 1 },
+      Sport: { "desk-derby": 2, "Turbo Cup": 1 },
+      Turbo: { "neon-nights": 4 },
+    },
+    tour: {
+      cup: 1,
+      round: 2,
+      skin: 6,
+      difficulty: "Turbo",
+      scores: [21, 21, 14, 8, 8, 2],
+      order: [1, 0, 2, 4, 3, 5],
+    },
+    skin: 6,
+    difficulty: "Turbo",
+    options: {
+      muted: true,
+      effects: 0.3,
+      music: 0.1,
+      calm: true,
+      camera: "Soap cam",
+      cruise: true,
+      ghost: false,
+      hints: false,
+      quality: "Low",
+    },
+  };
+  const times = {
+    trials: { "bubble-bay": 44.2, "citrus-sprint": 71.5, "desk-derby": 80 },
+    records: { "bubble-bay": 47.9, "neon-nights": 95.25 },
+  };
+  const old = JSON.stringify({ ...earned, ...times });
+
+  it("keeps every unlock, placing, cup and setting, and drops the times", () => {
+    disk.set(v1, old);
+    const { profile } = new ProfileStore();
+    expect(profile).toEqual({
+      ...earned,
+      trials: {},
+      records: {},
+      pastTrials: ["bubble-bay", "citrus-sprint", "desk-derby"],
+    });
+    expect(bars.every((bar) => bar.unlocked(profile))).toBe(true);
+  });
+
+  it("is read once and never changed", () => {
+    disk.set(v1, old);
+    const store = new ProfileStore();
+    expect(disk.has(v2)).toBe(false);
+    const race = new Race(courses[0]!, 6, "Sport", true);
+    race.player.finish = 58;
+    // Slower than the old time, which no longer counts.
+    expect(award(store.profile, race, null)).toMatchObject({
+      best: true,
+      previous: Infinity,
+      unlocks: [],
+    });
+    expect(store.save()).toBe("saved");
+    expect(disk.get(v1)).toBe(old);
+
+    // From here on only the new save counts.
+    disk.set(v1, JSON.stringify({ finishes: 900, wins: 900 }));
+    const { profile } = new ProfileStore();
+    expect(profile).toMatchObject({
+      finishes: 42,
+      wins: 9,
+      skin: 6,
+      trials: { "bubble-bay": 58 },
+      records: {},
+    });
+    expect(bars.every((bar) => bar.unlocked(profile))).toBe(true);
+  });
+
+  it("survives a full disk and two tabs without counting anything twice", () => {
+    disk.set(v1, old);
+    const a = new ProfileStore();
+    const b = new ProfileStore();
+    a.profile.finishes++;
+    full = true;
+    expect(a.save()).toBe("unavailable");
+    full = false;
+    b.profile.finishes++;
+    expect(b.save()).toBe("saved");
+    expect(a.save()).toBe("saved");
+    expect(new ProfileStore().profile).toMatchObject({
+      finishes: 43,
+      wins: 9,
+      drifts: 212,
+      bubbles: 118,
+    });
+  });
+
+  it("counts circuits tried before and after towards Polar Pop once each", () => {
+    disk.set(
+      v1,
+      JSON.stringify({ trials: { "bubble-bay": 50, "desk-derby": 80 } }),
+    );
+    const store = new ProfileStore();
+    const polarPop = bars[6]!;
+    const finish = (track: (typeof courses)[number]) => {
+      const race = new Race(track, 0, "Sport", true);
+      race.player.finish = 99;
+      return award(store.profile, race, null).unlocks.map((bar) => bar.name);
+    };
+    expect(triedCircuits(store.profile)).toBe(2);
+    expect(finish(courses[0]!)).not.toContain(polarPop.name);
+    expect(polarPop.unlocked(store.profile)).toBe(false);
+    expect(finish(courses[5]!)).toContain(polarPop.name);
+    store.save();
+    expect(polarPop.unlocked(new ProfileStore().profile)).toBe(true);
+  });
+
+  it("leaves old ghosts in place without playing them", () => {
+    const race = new Race(courses[0]!, 0, "Sport", true);
+    race.player.input.throttle = 1;
+    const tape = new Tape(race);
+    tape.capture();
+    while (!race.player.finish) {
+      race.step(race.player.input);
+      tape.capture();
+    }
+    const { finish } = race.player;
+    tape.save(true);
+    const ghost = disk.get("soap-racer:ghost:v2:bubble-bay")!;
+    expect(loadReplay("bubble-bay", finish)).not.toBeNull();
+    disk.clear();
+    disk.set("soap-racer:ghost:v1:bubble-bay", ghost);
+    expect(loadReplay("bubble-bay", finish)).toBeNull();
+    expect(disk.get("soap-racer:ghost:v1:bubble-bay")).toBe(ghost);
+  });
+
+  it("accepts only known circuits as tried, and copes with a broken save", () => {
+    expect(
+      readProfile({ pastTrials: ["nowhere", 3, "desk-derby", "desk-derby"] })
+        .pastTrials,
+    ).toEqual(["desk-derby"]);
+    expect(readProfile({ pastTrials: "bubble-bay" }).pastTrials).toEqual([]);
+    disk.set(v1, "{not json");
+    expect(new ProfileStore().profile.finishes).toBe(0);
   });
 });
