@@ -5,8 +5,9 @@ import { Race } from "./race";
 import { drive } from "./standIn";
 
 // Wide limits on scripted drivers. They catch a broken difficulty, while the
-// exact feel is left to playtesting.
-describe("rivals", () => {
+// exact feel is left to playtesting. They run dozens of whole races, which takes
+// longer than Vitest's usual 5 s on a slow machine.
+describe("rivals", { timeout: 30_000 }, () => {
   const place = (
     track: (typeof courses)[number],
     difficulty: Difficulty,
