@@ -1,8 +1,19 @@
 export { PHYSICS_STEP_HZ, PHYSICS_STEP_SECONDS } from "./fixedStep";
 
-export { Loop, pose, wrap, turnDelta } from "./loop";
-export type { Pose } from "./loop";
-export { Film } from "./film";
+export { pose, wrap } from "./road";
+export type { Pose, Road } from "./road";
+export { Path, frame } from "./path";
+export type { ControlPoint, Frame, Stretch, Vector } from "./path";
+export {
+  Ride,
+  JET_SPEED,
+  JET_TOP,
+  JET_EDGE,
+  LEAP_SPEED,
+  PASTE_REACH,
+  STREAM_LENGTH,
+} from "./ride";
+export { Marks, MARK_STEPS } from "./marks";
 export {
   Soap,
   racingInput,

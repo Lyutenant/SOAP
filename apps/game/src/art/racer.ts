@@ -1,22 +1,28 @@
-import { FOAM, GLOW, LACQUER } from "./finish";
+import { GLOW, LATHER, METAL, SOAP } from "./kit/surface";
 import { Sculpt, tint, TAU } from "./sculpt";
 import type { Paint, Point } from "./sculpt";
 
 export interface Livery {
+  /** What's stamped into the top. */
   emblem:
     "bolt" | "mint" | "sun" | "waves" | "berries" | "heart" | "snow" | "moon";
   body: number;
+  /** The stamp's shade, as it's pressed in rather than painted. */
   stripe: number;
+  /** Of the sunglasses. */
   frames: number;
   lens: number;
 }
 export const PINK: Livery = {
   emblem: "bolt",
-  body: 0xff598b,
-  stripe: 0xfff5cc,
+  body: 0xe26d88,
+  stripe: 0xc95874,
   frames: 0x101733,
-  lens: 0x0c2b63,
+  lens: 0x5b6f8f,
 };
+/** The plastic that glasses are made of. */
+const ACETATE = 0.14;
+const LENS = METAL + 0.04;
 
 function oval(
   s: Sculpt,
@@ -35,7 +41,7 @@ function oval(
   s.tube(path, r, paint, 0.54, 7);
 }
 
-export function lightning(s: Sculpt, paint: Paint) {
+function lightning(s: Sculpt, paint: Paint) {
   s.quad(
     [-0.05, 0.56, 0],
     [0.36, 0.56, 0],
@@ -197,210 +203,102 @@ function stamp(s: Sculpt, style: Livery) {
   }
 }
 
-function grin(s: Sculpt, detail: boolean) {
-  const segments = detail ? 28 : 10;
-  for (let i = 0; i <= segments; i++) {
-    const k = s.size;
-    const u = i / segments;
-    const t = u * 2 - 1;
-    const y = -0.114 + 0.039 * t - 0.026 * (1 - t * t);
-    const low = y - 0.174 * Math.sqrt(1 - t * t) * (1 - 0.38 * t * t);
-    const x = t * 0.31;
-    s.vertex([x, y, -0.952], [0, 0, -1], 0x371639, 0.04);
-    s.vertex([x, low, -0.953], [0, 0, -1], 0x68163f, 0.04);
-    s.vertex([x, y - 0.054 * (1 - t * t), -0.957], [0, 0, -1], 0xfffcf5, GLOW);
-    s.vertex([x, y, -0.957], [0, 0, -1], 0xffffff, GLOW);
-    s.vertex([x, low, -0.956], [0, 0, -1], 0xff395b, GLOW);
-    s.vertex(
-      [x, low + 0.082 * Math.max(0, 1 - (t - 0.06) ** 2 * 3.5), -0.956],
-      [0, 0, -1],
-      0xff6683,
-      GLOW,
-    );
-    if (i) {
-      for (const j of [0, 2, 4]) s.join(k + j - 6, k + j - 5, k + j + 1, k + j);
-    }
-  }
-}
-
-function glasses(s: Sculpt, livery: Livery, detail: boolean) {
-  const quality = detail ? 6 : 2;
-  const frame = livery.frames;
+/** Sunglasses, in front of a face that a bar doesn't have. */
+function glasses(s: Sculpt, { frames, lens }: Livery) {
+  const steps = 6;
   s.group([0, 0.203, -0.964], [0, 0, 0.025], () => {
-    s.box([0, 0.075, 0], [0.38, 0.112, 0.12], frame, 0.054, 0.64, quality);
-    s.box([0, 0.205, 0], [2.23, 0.105, 0.125], frame, 0.043, 0.57, quality);
-    for (const sign of [-1, 1]) {
+    s.box([0, 0.075, 0], [0.38, 0.112, 0.12], frames, 0.054, ACETATE, steps);
+    s.box([0, 0.205, 0], [2.23, 0.105, 0.125], frames, 0.043, ACETATE, steps);
+    for (const side of [-1, 1]) {
       s.group(
-        [sign * 0.542, 0.016, 0],
-        [0, -sign * 0.065, sign * 0.065],
+        [side * 0.542, 0.016, 0],
+        [0, -side * 0.065, side * 0.065],
         () => {
-          s.box([0, 0, 0], [0.962, 0.557, 0.171], frame, 0.084, 0.58, quality);
-          // Rounded inset lenses, with a reflected skyline and two softbox streaks.
-          for (let i = 0; i <= 32; i++) {
-            const a = (i / 32) * TAU,
+          const rim: Point = [0.962, 0.557, 0.171];
+          s.box([0, 0, 0], rim, frames, 0.084, ACETATE, steps);
+          // Rounded lenses that bulge a little, so they mirror the room.
+          for (let i = 0; i <= 48; i++) {
+            const a = (i / 48) * TAU,
               c = Math.cos(a),
               h = Math.sin(a);
             const x =
                 0.404 * Math.sign(c) * Math.abs(c) ** 0.54 * (1 + 0.06 * h),
               y = 0.2 * Math.sign(h) * Math.abs(h) ** 0.52;
             const k = s.size;
-            const color = tint(livery.lens, 1 + 0.52 * h);
-            s.vertex([x, y, -0.089], [x, y, -1], color, 0.34);
-            s.vertex([0, 0, -0.104], [0, 0, -1], livery.lens, 0.36);
+            s.vertex([x, y, -0.089], [x * 0.7, y * 0.7, -1], lens, LENS);
+            s.vertex([0, 0, -0.104], [0, 0, -1], lens, LENS);
             if (i) s.join(k - 2, k - 1, k + 1, k);
           }
-          if (detail) {
-            const glint = (start: number, w: number, paint: Paint) => {
-              s.quad(
-                [start, 0.191, -0.107],
-                [start + w, 0.191, -0.107],
-                [start + w - 0.225, -0.121, -0.107],
-                [start - 0.225, -0.121, -0.107],
-                [0, 0, -1],
-                paint,
-                GLOW,
-              );
-            };
-            glint(-0.091, 0.12, 0x2c64a9);
-            glint(0.066, 0.042, 0x79ccfc);
-            s.ball([sign * 0.393, 0.23, -0.084], 0.027, 0xeafaff, 0.55);
-          }
+          s.ball([side * 0.393, 0.23, -0.084], 0.027, 0xd8dadc, METAL + 0.2);
         },
       );
       s.tube(
         [
-          [sign * 1.06, 0.21, 0.02],
-          [sign * 1.22, 0.2, 0.092],
-          [sign * 1.34, 0.152, 0.257],
-          [sign * 1.4, 0.111, 0.73],
-          [sign * 1.365, 0.064, 1.17],
+          [side * 1.06, 0.21, 0.02],
+          [side * 1.22, 0.2, 0.092],
+          [side * 1.34, 0.152, 0.257],
+          [side * 1.4, 0.111, 0.73],
+          [side * 1.365, 0.064, 1.17],
         ],
         0.055,
-        frame,
-        0.51,
-        detail ? 12 : 6,
-      );
-      s.group(
-        [sign * 1.435, 0.135, 0.628],
-        [0, (-sign * Math.PI) / 2, 0],
-        () => lightning(s, 0xffdf60),
-        0.18,
+        frames,
+        ACETATE,
+        12,
       );
     }
   });
 }
 
-export function suds(
-  s: Sculpt,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  detail = false,
-) {
-  const n = detail ? 24 : 10;
-  s.ball([x, y, z], r, 0xf9ffff, FOAM, n);
+function suds(s: Sculpt, x: number, y: number, z: number, r: number) {
+  const n = 24;
+  s.ball([x, y, z], r, 0xf9ffff, LATHER, n);
   s.ball(
     [x - r * 0.88, y - r * 0.15, z - r * 0.2],
     r * 0.56,
     0xe1f8ff,
-    FOAM,
+    LATHER,
     n,
   );
   s.ball(
     [x + r * 0.72, y - r * 0.28, z - r * 0.37],
     r * 0.66,
     0xe9fdff,
-    FOAM,
+    LATHER,
     n,
   );
   s.ball(
     [x + r * 0.52, y + r * 0.61, z + r * 0.09],
     r * 0.51,
     0xffffff,
-    FOAM,
+    LATHER,
     n,
   );
 }
 
 /** A rounded, stamped bar. Origin at the center. It has no front, because
  * on the road either end can lead. */
-export function barModel(livery: Livery, detail: boolean) {
+export function barModel(livery: Livery) {
   const s = new Sculpt();
-  const quality = detail ? 10 : 3;
-  s.box([0, 0, 0], [2.72, 1.16, 1.9], livery.body, 0.405, LACQUER, quality);
+  s.box([0, 0, 0], [2.72, 1.16, 1.9], livery.body, 0.405, SOAP, 10);
   // The raised bevel around the stamped top catches light even from behind.
-  oval(s, 0.58, 0.838, 0.466, tint(livery.body, 0.87), 0.025, detail ? 64 : 28);
-  oval(
-    s,
-    0.592,
-    0.847,
-    0.473,
-    tint(livery.body, 1.14),
-    0.017,
-    detail ? 64 : 28,
-  );
+  oval(s, 0.58, 0.838, 0.466, tint(livery.body, 0.87), 0.025, 64);
+  oval(s, 0.592, 0.847, 0.473, tint(livery.body, 1.14), 0.017, 64);
   s.group(
     [0, 0.587, 0],
     [Math.PI / 2, Math.PI, 0],
     () => stamp(s, livery),
     0.62,
   );
-  suds(s, 0.7, 0.61, 0.34, 0.14, detail);
-  suds(s, 0.94, 0.52, 0.5, 0.097, detail);
-  s.ball([0.497, 0.64, 0.59], 0.083, 0xfaffff, FOAM, detail ? 26 : 12);
+  suds(s, 0.7, 0.61, 0.34, 0.14);
+  suds(s, 0.94, 0.52, 0.5, 0.097);
+  s.ball([0.497, 0.64, 0.59], 0.083, 0xfaffff, LATHER, 26);
   return s;
 }
 
-/** The same bar in character, for the menus and the podium. Its face is
- * toward local -Z. */
-export function soapModel(livery: Livery, detail: boolean) {
-  const s = barModel(livery, detail);
-  grin(s, detail);
-  glasses(s, livery, detail);
-  for (const sign of [-1, 1]) {
-    // A dimple and a soft blush on either cheek.
-    s.egg(
-      [sign * 0.54, -0.24, -0.944],
-      [0.13, 0.055, 0.013],
-      tint(livery.body, 0.83),
-      0.31,
-      detail ? 24 : 10,
-    );
-    if (detail)
-      s.egg(
-        [sign * 0.49, -0.226, -0.957],
-        [0.046, 0.014, 0.005],
-        0xffd5df,
-        0.64,
-      );
-  }
-  // Racing stripes wrap over the rounded shoulder and down the rear face.
-  const twin =
-    livery.emblem === "waves" ||
-    livery.emblem === "sun" ||
-    livery.emblem === "moon";
-  for (const x of twin ? [-0.948, -0.813, 0.813, 0.948] : [-0.91, 0.91]) {
-    const w = twin ? 0.039 : 0.059;
-    for (let i = 0; i <= 9; i++) {
-      const t = ((Math.max(0, i - 1) / 8) * Math.PI) / 2;
-      const y = 0.175 + Math.cos(t) * 0.409,
-        z = i === 0 ? -0.508 : 0.545 + Math.sin(t) * 0.409;
-      const k = s.size;
-      for (const dx of [-w, w])
-        s.vertex(
-          [x + dx, y, z],
-          [0, Math.cos(t), Math.sin(t)],
-          livery.stripe,
-          0.57,
-        );
-      if (i) s.join(k - 2, k - 1, k + 1, k);
-    }
-    s.box([x, 0, 0.951], [w * 2, 0.355, 0.011], livery.stripe, 0, 0.41);
-  }
-  // The three rear studs catch the light in the chase camera.
-  for (const x of [-0.28, 0, 0.28]) {
-    s.egg([x, -0.03, 0.953], [0.077, 0.077, 0.019], livery.stripe, 0.48, 12);
-  }
+/** The same bar in its sunglasses, for the menus and the podium. They face local
+ * -Z. */
+export function soapModel(livery: Livery) {
+  const s = barModel(livery);
+  glasses(s, livery);
   return s;
 }

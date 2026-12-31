@@ -39,7 +39,7 @@ function wordmark() {
     ${icon("sparkle")}${icon("sparkle")}${icon("sparkle")}
   </h1>`;
 }
-export const homeActions = [
+const homeActions = [
   ["race", "Quick Race"],
   ["trophy", "Grand Prix"],
   ["timer", "Time Trial"],
@@ -81,44 +81,19 @@ export function title() {
 function splash() {
   const bubbles = [
     [1, 49, 4.5],
-    [42, 14, 2],
     [47, 10, 4.5],
-    [86, 8, 3.5],
     [95, 23, 6],
     [48, 61, 2.8],
-    [94, 74, 4.7],
-    [89, 83, 2],
-    [55, 82, 5],
-    [63, 89, 1.9],
     [38, 78, 2.4],
     [32, 89, 7.7],
-    [4, 84, 2],
     [81, 20, 1.7],
-    [92, 69, 1.6],
     [54, 18, 1.1],
-    [48, 74, 1.4],
-    [70, 79, 2],
-    [98, 58, 1.9],
     [16, 7, 2.7],
-  ];
-  const sparks = [
-    [60, 27, 2.65],
-    [82, 28, 2.2],
-    [86, 30, 1],
-    [48, 55, 1.6],
-    [91, 65, 3.1],
-    [90, 68, 1],
-    [57, 76, 1.6],
-    [45, 26, 1.4],
-    [69, 95, 1.5],
-    [44, 85, 2.2],
+    [71, 12, 2.4],
   ];
   const style = ([x, y, r]: number[], i: number) =>
     `style="left:${x}%;top:${y}%;width:${r}vmin;animation-delay:-${i * 0.84}s"`;
-  return (
-    bubbles.map((b, i) => `<i class="bubble" ${style(b, i)}></i>`).join("") +
-    sparks
-      .map((b, i) => `<i class="shine" ${style(b, i)}>${icon("sparkle")}</i>`)
-      .join("")
-  );
+  return bubbles
+    .map((b, i) => `<i class="bubble" ${style(b, i)}></i>`)
+    .join("");
 }

@@ -1,7 +1,6 @@
 import { clamp } from "@soap/shared";
-import type { Film } from "./film";
 import { PHYSICS_STEP_SECONDS as DT } from "./fixedStep";
-import { pose, type Loop } from "./loop";
+import { pose, type Road } from "./road";
 
 export interface RacingInput {
   steer: number;
@@ -23,21 +22,18 @@ export const CLASSIC: Handling = { speed: 30, grip: 1, burst: 1 };
 
 export const BOOST_CAP = 3;
 export const AIR_TIME = 0.94;
-export const RAMP_HEIGHT = 0.93;
+export const RAMP_HEIGHT = 1.7;
 export const TRICK_WINDOW = 0.49;
 export const HALF_LENGTH = 1.25;
 export const HALF_WIDTH = 0.85;
 /** Contact between two bars, whichever way they face. */
 const BAR_RADIUS = 1.02;
 
-/** Cruising speed on a clean road, and what a full coat of film adds. */
+/** Cruising speed. */
 const CRUISE = 34;
-const FILM_SPEED = 7;
 const PUSH = 1.3;
 /** Extra top speed while a boost lasts. */
 const BOOST_SPEED = 8;
-/** Share of an edge's grip that film leaves. */
-const FILM_GRIP = 0.45;
 /** Extra grip when fully broadside, because the long edge digs in. */
 const DIG = 0.8;
 /** Share of each bend that the road carries for the player. In the air it
@@ -47,7 +43,6 @@ const CAMBER = 0.2;
 /** Turning while Space is held, when no keel pulls the bar into line. */
 const SWING_STEER = 27;
 const SWING_SETTLE = 5;
-const FILM_KEEL = 0.65;
 /** Share of speed a rail takes for each m/s the bar runs into it. */
 const RAIL_COST = 0.045;
 /** Share of the speed into a rail that comes back off it. */
@@ -56,12 +51,6 @@ const RAIL_BOUNCE = 0.15;
  * hit leaves it pointing across the road, where W drives it into the other
  * rail and back. */
 const RAIL_FLAT = 4;
-/** Film left by one pass, end-on and broadside. */
-const TRAIL = 0.35;
-const SCRUB_TRAIL = 0.9;
-/** Top speed in a spill, and how hard it pulls the bar down to it. */
-const SPILL_SPEED = 14;
-const SPILL_DRAG = 3.8;
 
 /** Most sideways acceleration an edge can give, and the sideways speed at
  * which it starts to bite. A higher bite slides wider. */
@@ -95,13 +84,15 @@ export class Soap {
   yaw = 0;
   /** How fast the bar is turning, in rad/s. */
   turning = 0;
-  /** Film under the leading edge, 0 to 1. */
-  film = 0;
   boosts = 1;
   turbo = 0;
   flight = 0;
+  /** Over a gap in the road. The bar flies straight on and lands by itself. */
+  gap = false;
   /** Height along the sloping take-off board, supplied by the course. */
   ramp = 0;
+  /** Where a roll began: the flight left off a ramp, or the distance over a
+   * gap. */
   trickStart = 0;
   trickDirection = 1;
   sticky = 0;
@@ -113,14 +104,12 @@ export class Soap {
   boosted = false;
   thrown = false;
   private counted = false;
+  private stuckTop = 0;
+  private stuckDrag = 0;
   private boostHeld = false;
   private here = pose();
 
-  constructor(
-    readonly handling: Handling = CLASSIC,
-    /** The road's film, shared by every bar on it. */
-    readonly coat?: Film,
-  ) {}
+  constructor(readonly handling: Handling = CLASSIC) {}
 
   get speed() {
     return Math.hypot(this.along, this.slip);
@@ -142,7 +131,7 @@ export class Soap {
     this.along = Math.min(this.speed, 11);
     this.slip = this.offset = this.yaw = this.turning = this.steer = 0;
     this.turbo = this.flight = this.ramp = this.trickStart = this.sticky = 0;
-    this.drifting = false;
+    this.drifting = this.gap = false;
     this.impact = 0.42;
   }
 
@@ -159,17 +148,22 @@ export class Soap {
     this.sticky = 0;
   }
 
-  hit(direction: number) {
-    this.along *= 0.45;
-    this.slip = direction * 8;
-    this.turning = direction * 11;
+  /** `keep` is the share of its speed that the bar keeps, and `knock` how hard
+   * it's thrown aside. */
+  hit(direction: number, keep: number, knock: number) {
+    this.along *= keep;
+    this.slip = direction * 8 * knock;
+    this.turning = direction * 11 * knock;
     this.turbo = 0;
     this.impact = 0.68;
   }
 
-  spill() {
+  /** `top` is the speed that a spill slows the bar down to, and `drag` how hard. */
+  spill(top: number, drag: number) {
     this.sticky = 0.69;
     this.turbo = 0;
+    this.stuckTop = top;
+    this.stuckDrag = drag;
   }
 
   private fly(input: Readonly<RacingInput>) {
@@ -182,15 +176,17 @@ export class Soap {
       this.trickDirection = Math.sign(input.steer || this.slip || 1);
     }
     this.flight = Math.max(0, this.flight - DT);
-    if (!this.flight && this.trickStart) {
-      this.trickStart = 0;
-      this.landedTrick = true;
-      this.accelerate(0.86, 3.5);
-    }
+    if (!this.flight && this.trickStart) this.landRoll();
   }
 
-  step(loop: Loop, input: Readonly<RacingInput>) {
-    const bend = loop.sample(this.distance, this.here).bend;
+  landRoll() {
+    this.trickStart = 0;
+    this.landedTrick = true;
+    this.accelerate(0.86, 3.5);
+  }
+
+  step(road: Road, input: Readonly<RacingInput>) {
+    const bend = road.sample(this.distance, this.here).bend;
     this.wallHit = this.landedTrick = this.boosted = this.thrown = false;
     this.impact = Math.max(0, this.impact - DT);
     this.turbo = Math.max(0, this.turbo - DT);
@@ -204,23 +200,13 @@ export class Soap {
     this.boostHeld = input.boost;
     this.steer += (input.steer - this.steer) * Math.min(1, 14 * DT);
 
-    const air = this.flight > 0;
+    const air = this.flight > 0 || this.gap;
     const speed = this.speed;
     const travel = this.travel;
-    // Read the road ahead of the bar and coat the road behind it, so it
-    // never slides on the film it is laying down.
-    const film = (this.film =
-      this.coat?.sample(
-        this.distance + Math.cos(travel) * 2,
-        this.offset + Math.sin(travel) * 2,
-      ) ?? 0);
 
     const across = this.yaw - travel;
     const swing = (this.drifting = input.drift && !air);
-    const keel =
-      swing || air
-        ? 0
-        : KEEL * (1 - film * (1 - FILM_KEEL)) * Math.min(1, speed / 9);
+    const keel = swing || air ? 0 : KEEL * Math.min(1, speed / 9);
     this.turning +=
       (this.steer * (swing ? SWING_STEER : STEER) -
         keel * Math.sin(2 * across) -
@@ -233,11 +219,7 @@ export class Soap {
     const dig = 1 + (DIG * Math.abs(sideways)) / Math.max(1, speed);
     const edge = air
       ? 0
-      : (-EDGE *
-          this.handling.grip *
-          dig *
-          (1 - film * (1 - FILM_GRIP)) *
-          sideways) /
+      : (-EDGE * this.handling.grip * dig * sideways) /
         Math.hypot(sideways, BITE);
     // Fade out as the path turns away from the road, or a bounce off a rail
     // could send the bar back the way it came.
@@ -257,9 +239,8 @@ export class Soap {
     const throttle = air ? 0 : input.throttle;
     const slowed = this.sticky > 0;
     const top = slowed
-      ? SPILL_SPEED
+      ? this.stuckTop
       : (CRUISE * this.handling.speed) / CLASSIC.speed +
-        FILM_SPEED * film +
         (this.turbo > 0 ? BOOST_SPEED : 0);
     const back = Math.max(0, -this.along);
     const ahead = this.along + back * 4 + 6;
@@ -278,10 +259,10 @@ export class Soap {
     const drag = air
       ? 0
       : slowed
-        ? Math.max(0, speed - top) * SPILL_DRAG
+        ? Math.max(0, speed - top) * this.stuckDrag
         : throttle
           ? Math.max(0, speed - top) * 0.6
-          : speed * (0.3 - 0.18 * film);
+          : speed * 0.3;
     const slow = speed > 0.01 ? drag / speed : 0;
 
     const pace = this.along / (1 - clamp(this.offset * bend, -0.6, 0.6));
@@ -307,19 +288,11 @@ export class Soap {
     this.offset += this.slip * DT;
     this.distance += pace * DT;
 
-    this.touchRail(loop.width);
+    if (!this.gap) this.touchRail(road.width);
 
-    const wide = this.broadside;
     if (!swing) this.counted = false;
-    else if (!this.counted && wide > THROWN) this.counted = this.thrown = true;
-    if (air) return;
-    this.coat?.smear(
-      this.distance - Math.cos(travel) * 1.2,
-      this.offset - Math.sin(travel) * 1.2,
-      HALF_WIDTH + (HALF_LENGTH - HALF_WIDTH) * wide,
-      this.speed * DT,
-      TRAIL + (SCRUB_TRAIL - TRAIL) * wide,
-    );
+    else if (!this.counted && this.broadside > THROWN)
+      this.counted = this.thrown = true;
   }
 
   private touchRail(width: number) {

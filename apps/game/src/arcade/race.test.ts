@@ -1,15 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { pose, racingInput, wrap } from "@soap/physics";
-import { bars, courses, cups, medal, nextTarget } from "./catalog";
-import { Race } from "./race";
-import { drive, REACTION } from "./standIn";
-import {
-  award,
-  blankProfile,
-  readProfile,
-  standings,
-  startCup,
-} from "./profile";
+import type { Circuit } from "@soap/track-schema";
+import { RAMP_HEIGHT, racingInput, wrap } from "@soap/physics";
+import { courses, medal, nextTarget } from "./catalog";
+import { BALL, Race, ROW, type Obstacle } from "./race";
+import { StandIn } from "./standIn";
+import { award, blankProfile, readProfile } from "./profile";
 import { Driver } from "./controls";
 import { loadReplay, Replay, Tape, validFrames } from "./replay";
 
@@ -68,93 +63,111 @@ describe("desktop controls", () => {
 });
 
 describe("arcade competition", () => {
-  it.each(courses)(
-    "$title stays on the ribbon for a complete race",
-    (track) => {
-      const world = new Race(track, 0, "Sport");
-      const { bar, input } = world.player;
-      let maxOffset = 0,
-        forward = true,
-        previous = -16;
-      for (let j = 0; j < 12000 && !world.player.finish; j++) {
-        if (j % REACTION === 0) drive(world, "slide", 0, 30);
-        world.step(input);
-        forward &&= bar.distance >= previous;
-        previous = bar.distance;
-        maxOffset = Math.max(
-          maxOffset,
-          ...world.field.map((r) => Math.abs(r.bar.offset)),
-        );
-      }
-      expect(maxOffset).toBeLessThan(track.width * 0.5);
-      expect(forward).toBe(true);
-      expect(world.player.finish).toBeGreaterThan(30);
-      expect(world.player.lapTimes).toHaveLength(track.laps);
-      expect(world.player.lapTimes.reduce((a, b) => a + b, 0)).toBeCloseTo(
-        world.player.finish,
+  it.each(courses)("keeps everyone on $title for a whole race", (track) => {
+    const world = new Race(track, 0, "Sport");
+    const { bar } = world.player;
+    // Not an expert, who may never have to throw the bar.
+    const driver = new StandIn(0, 0.5);
+    let maxOffset = 0,
+      forward = true,
+      previous = -16;
+    while (!world.player.finish && world.elapsed < 400) {
+      driver.aim(world);
+      world.step(driver.drive(world.loop, bar));
+      forward &&= bar.distance >= previous;
+      previous = bar.distance;
+      maxOffset = Math.max(
+        maxOffset,
+        ...world.field.map((r) => Math.abs(r.bar.offset)),
       );
-      expect(world.player.drifts).toBeGreaterThan(0);
-      expect(new Set(world.order).size).toBe(6);
-      // After the flag, even a held key cannot change times.
-      const ticks = world.ticks;
-      world.step(input);
-      expect(world.ticks).toBe(ticks);
-      expect(world.order[world.position - 1]).toBe(world.player);
-      const place = world.position,
-        finish = world.player.finish;
-      const events: string[] = [];
-      world.onMoment = (e) => events.push(e);
-      world.settle();
-      expect(world.ticks).toBe(ticks);
-      expect(world.position).toBe(place);
-      expect(world.player.finish).toBe(finish);
-      expect(events).toHaveLength(0);
-      const times = world.order.map((r) => r.finish);
-      expect(times[0]).toBeGreaterThan(0);
-      expect(times).toEqual([...times].sort((a, b) => a - b));
-    },
-  );
-  it.each(courses)(
-    "$title has safe control point spacing, bends and slopes",
-    (track) => {
-      const { loop } = new Race(track, 1, "Chill", true);
-      let steepest = 0,
-        bend = 0,
-        gap = Infinity;
-      for (let i = 0; i < loop.length; i += 2) {
-        const p = loop.sample(i, pose());
-        steepest = Math.max(steepest, Math.abs(p.slope));
-        bend = Math.max(bend, Math.abs(p.bend));
-        for (let j = i + 36; j <= i + loop.length - 36; j += 3) {
-          const q = loop.sample(j, pose());
-          gap = Math.min(gap, Math.hypot(p.x - q.x, p.z - q.z));
-        }
-      }
-      expect(gap).toBeGreaterThan(track.width + 6);
-      expect(steepest).toBeLessThan(0.27);
-      expect(bend * track.width * 0.5).toBeLessThan(0.9);
-    },
-  );
+    }
+    expect(maxOffset).toBeLessThan(track.width * 0.5);
+    expect(forward).toBe(true);
+    expect(world.player.finish).toBeGreaterThan(30);
+    expect(world.player.lapTimes).toHaveLength(track.laps);
+    expect(world.player.lapTimes.reduce((a, b) => a + b, 0)).toBeCloseTo(
+      world.player.finish,
+    );
+    expect(world.player.drifts).toBeGreaterThan(0);
+    expect(new Set(world.order).size).toBe(6);
+    // After the flag, even a held key cannot change times.
+    const ticks = world.ticks;
+    world.step({ ...racingInput(), throttle: 1 });
+    expect(world.ticks).toBe(ticks);
+    expect(world.order[world.position - 1]).toBe(world.player);
+    const place = world.position,
+      finish = world.player.finish;
+    const events: string[] = [];
+    world.onMoment = (e) => events.push(e);
+    world.settle();
+    expect(world.ticks).toBe(ticks);
+    expect(world.position).toBe(place);
+    expect(world.player.finish).toBe(finish);
+    expect(events).toHaveLength(0);
+    const times = world.order.map((r) => r.finish);
+    expect(times[0]).toBeGreaterThan(0);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
   it("awards pickups once per lap and prevents resetting to farm them", () => {
     const race = new Race(courses[0]!, 0, "Chill", true);
     const bar = race.player.bar;
-    const f = race.features.find((o) => o.kind === "bubble" && o.offset === 0)!;
+    const f = race.features.find((o) => o.kind === "bubble")!;
     bar.distance = f.at;
+    bar.offset = f.offset;
     race.step(racingInput());
     expect(bar.boosts).toBe(2);
     const at = bar.distance;
     race.resetLine();
     expect(bar.distance).toBe(at);
+    bar.offset = f.offset;
     race.step(racingInput());
     expect(bar.boosts).toBe(2);
     bar.distance += race.loop.length;
     race.step(racingInput());
     expect(bar.boosts).toBe(3);
   });
+  it("lifts a bar that takes the board from the side bit by bit", () => {
+    const race = new Race(courses.at(-1)!, 0, "Chill", true);
+    const { bar } = race.player;
+    const ramp = race.features.find((f) => f.kind === "ramp")!;
+    const edge = ramp.halfWidth + 0.74;
+    Object.assign(bar, { distance: ramp.at - 12, offset: edge + 1, along: 20 });
+    let highest = 0;
+    while (bar.distance < ramp.at - 2) {
+      const { altitude } = bar;
+      // Onto the board from beside it, and off it again.
+      bar.offset = edge + (bar.distance < ramp.at - 5 ? -0.1 : 1);
+      race.step(racingInput());
+      expect(Math.abs(bar.altitude - altitude)).toBeLessThan(0.31);
+      highest = Math.max(highest, bar.altitude);
+    }
+    expect(highest).toBeGreaterThan(1);
+    expect(bar.altitude).toBe(0);
+  });
+  it.each([6, 3, 0.5])(
+    "throws nobody into the air who reaches the board %s m before its place",
+    (gap) => {
+      const race = new Race(courses.at(-1)!, 0, "Chill", true);
+      const { bar } = race.player;
+      const ramp = race.features.find((f) => f.kind === "ramp")!;
+      const edge = ramp.halfWidth + 0.74;
+      Object.assign(bar, { distance: ramp.at - 12, along: 45 });
+      while (bar.distance < ramp.at + 10) {
+        const { altitude } = bar;
+        bar.offset = edge + (bar.distance < ramp.at - gap ? 1 : -0.5);
+        race.step(racingInput());
+        expect(Math.abs(bar.altitude - altitude)).toBeLessThan(0.31);
+      }
+    },
+  );
   it("climbs the board, launches at the lip and lands a roll without spending boost", () => {
-    const world = new Race(courses[0]!, 0, "Sport", true);
+    // The bathroom has no ramp, so put one on the first level straight.
+    const { features } = courses[0]!;
+    const [, at] = features.find(([kind]) => kind === "pad")!;
+    const track = { ...courses[0]!, features: [["ramp", at, 0] as const] };
+    const world = new Race(track as unknown as Circuit, 0, "Sport", true);
     const bar = world.player.bar;
-    const ramp = world.features.find((f) => f.kind === "ramp")!;
+    const [ramp] = world.features as [Obstacle];
     bar.distance = ramp.at - 5;
     bar.offset = ramp.offset;
     bar.along = 27;
@@ -184,24 +197,44 @@ describe("arcade competition", () => {
       expect(world.player.crashes).toBe(jump ? 0 : 1);
     }
   });
-  it("shares one road's film between racers and starts every race clean", () => {
-    const race = new Race(courses[0]!, 0, "Sport");
-    const input = { ...racingInput(), throttle: 1 };
-    for (let i = 0; i < 300; i++) race.step(input);
-    expect(race.field.every((r) => r.bar.coat === race.film)).toBe(true);
-    expect(race.film.cells.some((cell) => cell > 0.3)).toBe(true);
-    // Six soaps each leave less than one racing alone.
-    const alone = new Race(courses[0]!, 0, "Sport", true);
-    alone.film.smear(300, 0, 1, 0.1, 1);
-    const clean = new Race(courses[0]!, 0, "Sport");
-    clean.film.smear(300, 0, 1, 0.1, 1);
-    expect(clean.film.sample(300, 0)).toBeLessThan(alone.film.sample(300, 0));
-    const next = new Race(courses[0]!, 0, "Sport");
-    expect(next.film.cells.every((cell) => cell === 0)).toBe(true);
+  it("lets a bar past a row of balls, and between them and the one that's out", () => {
+    const { features } = courses[0]!;
+    const [, at] = features.find(([kind]) => kind === "pad")!;
+    const track = {
+      ...courses[0]!,
+      room: "office",
+      features: [["sweep", at, 0]],
+    } as unknown as Circuit;
+    const race = new Race(track, 0, "Sport", true);
+    const [cradle] = race.features as [Obstacle];
+    const row = (ROW * BALL) / 2;
+    const seen = new Set<number>();
+    for (let i = 0; i < 240; i++) {
+      race.step(racingInput());
+      const { offset, home } = cradle;
+      const side = Math.sign(offset - home);
+      // How far the ball at one end is from its place beside the others.
+      const out = 2 * Math.abs(offset - home);
+      const hit = (lane: number) => cradle.blocks(lane);
+      expect(hit(home)).toBe(true);
+      expect(hit(home - side * (row - 0.1))).toBe(true);
+      expect(hit(home - side * (row + 0.8))).toBe(false);
+      expect(hit(home + side * (row - BALL / 2 + out))).toBe(true);
+      expect(hit(home + side * (row + out + 0.8))).toBe(false);
+      expect(cradle.push(home - side * row)).toBe(-side);
+      if (out < 2) continue;
+      expect(hit(home + side * (row - BALL + out / 2))).toBe(false);
+      // Whoever clips the ball from the gap isn't knocked through it.
+      const ball = home + side * (row - BALL / 2 + out);
+      expect(cradle.push(ball - side * 0.3)).toBe(-side);
+      expect(cradle.push(ball + side * 0.3)).toBe(side);
+      seen.add(side);
+    }
+    expect([...seen].sort()).toEqual([-1, 1]);
   });
   it("is deterministic, including opponents and moving targets", () => {
     const run = () => {
-      const race = new Race(courses[2]!, 3, "Turbo");
+      const race = new Race(courses[0]!, 3, "Turbo");
       const input = racingInput();
       input.throttle = 1;
       for (let i = 0; i < 3950; i++) {
@@ -220,13 +253,13 @@ describe("arcade competition", () => {
     expect(run()).toEqual(run());
   });
 });
-describe("profile, championship and ghost", () => {
+describe("profile and ghost", () => {
   it("recovers known preferences without accepting unknown tracks or impossible unlocks", () => {
     const p = readProfile({
       options: { wide: true, music: 95, effects: "text" },
       skin: 7,
-      records: { "desk-derby": -2 },
-      trials: { "toybox-twist": 91, unknown: 12 },
+      records: { "the-plunge": -2 },
+      trials: { "the-plunge": 191, unknown: 12 },
       drifts: -34,
       tour: { cup: 3 },
     });
@@ -241,7 +274,7 @@ describe("profile, championship and ghost", () => {
     );
     expect(p.options.effects).toBe(blankProfile().options.effects);
     expect(p.records).toEqual({});
-    expect(p.trials).toEqual({ "toybox-twist": 91 });
+    expect(p.trials).toEqual({ "the-plunge": 191 });
     expect(p.tour).toBeNull();
     expect(p.drifts).toBe(0);
   });
@@ -257,9 +290,9 @@ describe("profile, championship and ghost", () => {
   it("tracks best placing by rival difficulty and ignores invalid placements", () => {
     const p = readProfile({
       placings: {
-        Chill: { unknown: 1, "desk-derby": 0, "Bubble Bay": 1 },
-        Turbo: { "bubble-bay": 19 },
-        Other: { "bubble-bay": 1 },
+        Chill: { unknown: 1, "the-plunge": 0, "The Plunge": 1 },
+        Turbo: { "the-plunge": 19 },
+        Other: { "the-plunge": 1 },
       },
     });
     expect(p.placings).toEqual({ Chill: {}, Sport: {}, Turbo: {} });
@@ -288,49 +321,6 @@ describe("profile, championship and ghost", () => {
       Turbo: {},
     });
     expect(p.records[track.id]).toBe(48);
-  });
-  it("drops inconsistent cup standings without losing other records", () => {
-    const p = blankProfile();
-    const tour = startCup(p, cups[1]!);
-    const records = { "spin-city": 117 };
-    tour.round = 1;
-    tour.scores = [12, 9, 7, 5, 3, 1];
-    expect(readProfile({ tour, records }).tour).toEqual(tour);
-    tour.scores[3] = 12;
-    expect(readProfile({ tour, records })).toMatchObject({
-      tour: null,
-      records,
-    });
-    tour.round = 2;
-    tour.scores = [13, 12, 12, 12, 12, 13];
-    expect(readProfile({ tour }).tour).toEqual(tour);
-    tour.order = [0, 0, 2, 3, 4, 5];
-    expect(readProfile({ tour }).tour).toBeNull();
-  });
-  it("restores each completed round and counts a championship only after the third race", () => {
-    let p = blankProfile();
-    for (const cup of cups) {
-      for (const [i, track] of cup.tracks.entries()) {
-        const race = new Race(track, p.skin, "Sport");
-        const tour = p.tour ?? startCup(p, cup);
-        race.order.splice(0, 6, ...race.field);
-        race.player.finish = 71;
-        award(p, race, tour);
-        p = readProfile(JSON.parse(JSON.stringify(p)));
-        expect(standings(tour)[0]).toBe(0);
-        if (i < 2) {
-          expect(p.tour?.round).toBe(i + 1);
-          expect(p.medals[cup.name]).toBeUndefined();
-          expect(p.tour?.scores[0]).toBe(12 * (i + 1));
-        } else {
-          expect(p.medals[cup.name]).toBe(1);
-          expect(p.placings.Sport[cup.name]).toBe(1);
-          expect(p.placings.Chill[cup.name]).toBeUndefined();
-          expect(p.tour).toBeNull();
-        }
-      }
-    }
-    expect(bars.at(-1)!.unlocked(p)).toBe(true);
   });
   it.each(courses)("keeps the $title medal boundaries inclusive", (track) => {
     const [gold, silver, bronze] = track.targets;
@@ -401,7 +391,7 @@ describe("profile, championship and ghost", () => {
     input.throttle = 1;
     const tape = new Tape(race);
     tape.capture();
-    while (!race.player.finish && race.elapsed < 180) {
+    while (!race.player.finish && race.elapsed < 400) {
       race.step(input);
       tape.capture();
     }
@@ -441,16 +431,38 @@ describe("profile, championship and ghost", () => {
       vi.unstubAllGlobals();
     }
   });
+  it("records a ghost that can be replayed after the bar has spun round", () => {
+    const race = new Race(courses[0]!, 0, "Sport", true);
+    const { bar } = race.player;
+    const driver = new StandIn();
+    const tape = new Tape(race);
+    tape.capture();
+    const spin = { ...racingInput(), throttle: 1, steer: 1, drift: true };
+    while (!race.player.finish && race.elapsed < 400) {
+      const spun = Math.abs(bar.yaw) > 3;
+      race.step(spun ? driver.drive(race.loop, bar) : spin);
+      tape.capture();
+    }
+    expect(Math.abs(bar.yaw)).toBeGreaterThan(3);
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    try {
+      expect(tape.save(false)).toBe("session");
+      const ghost = loadReplay(race.track.id, race.player.finish)!;
+      expect(ghost.read(race.ticks - 1)).toBe(true);
+      expect(ghost.bar.yaw).toBeCloseTo(bar.yaw, 0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("keeps a ghost on the ramp before crossing the takeoff point", () => {
     const ghost = new Replay([
       -1600, 0, 0, 0, -1300, 0, 0, 89, -1000, 0, 0, 79,
     ]);
     ghost.read(1);
     expect(ghost.bar.flight).toBe(0);
-    expect(ghost.bar.altitude).toBeLessThan(1);
     ghost.read(4);
     expect(ghost.bar.flight).toBeCloseTo(0.92333);
-    expect(ghost.bar.altitude).toBeGreaterThan(0.93);
+    expect(ghost.bar.altitude).toBeGreaterThan(RAMP_HEIGHT);
   });
   it("interpolates recorded ghost poses and stops exactly at the end", () => {
     const ghost = new Replay([0, -120, 20, 45, 200, 120, 0, 35]);

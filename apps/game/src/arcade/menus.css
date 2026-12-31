@@ -16,8 +16,7 @@
   backdrop-filter: blur(0.48rem);
   isolation: isolate;
 }
-.shade::before,
-.garage::before {
+.shade::before {
   content: "";
   inset: 0;
   z-index: -1;
@@ -121,7 +120,10 @@ h3,
 .cups {
   display: grid;
   gap: 1.44rem;
-  grid-template-columns: repeat(3, 1fr);
+}
+.courses {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
 }
 .course,
 .cup,
@@ -150,6 +152,9 @@ h3,
 .course img,
 .cup img {
   pointer-events: none;
+}
+.course img {
+  object-position: 50% 68%;
 }
 .course.selected,
 .cup.selected,
@@ -270,8 +275,8 @@ footer {
   border-radius: 0.16em;
 }
 .cups {
-  grid-template-columns: 1fr 1fr;
-  gap: 2.2rem;
+  grid-template-columns: 28.9rem;
+  justify-content: center;
 }
 .cup-title {
   justify-content: flex-start;
@@ -342,7 +347,7 @@ footer {
   width: 1rem;
 }
 .garage {
-  background: linear-gradient(90deg, #00195cee, #004398db 30%, transparent 59%);
+  background: linear-gradient(90deg, #0a2154e0, #0d2f6eb0 28%, transparent 50%);
   backdrop-filter: none;
   justify-items: start;
 }
@@ -631,8 +636,8 @@ footer {
 }
 .ceremony {
   background:
-    linear-gradient(0deg, #012864ed, transparent 26%),
-    linear-gradient(94deg, #013391ef, #005fc7d6 29%, transparent 56%);
+    linear-gradient(0deg, #0a1f4aa8, transparent 20%),
+    linear-gradient(94deg, #0a2154d9, #0d2f6ea6 27%, transparent 49%);
   isolation: isolate;
 }
 .ceremony .finish {

@@ -1,17 +1,21 @@
 # Surfaces and Hazards
 
-## Desktop race vocabulary
+## What's on the road
 
-Every room has its own road finish. The same features keep the same rules throughout the cups.
+The same things work the same way in every room. Leaps, bubbles and marks also look the same. The others are things that belong in the room:
 
-| Cue                       | Effect                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Floating lightning bubble | Adds a boost up to the limit of three. Each racer gets a separate chance on every lap.   |
-| Blue arrows               | Brief acceleration on contact. The faucet showers in Bubble Bay mark some of these pads. |
-| Purple ramp               | Launches the soap on a high arc. Hold Space at takeoff to roll and gain a landing boost. |
-| Berry-colored spill       | Cuts boost and lowers the speed target for 0.69 seconds.                                 |
-| Obstacle on a red ring    | Costs speed and spins the soap on contact. A duck also quacks.                           |
-| Moving red ring           | The same obstacle sweeps across the road at a predictable pace.                          |
-| Bubbly rainbow film       | Soap left by every bar. It raises top speed and lowers grip, and builds up each lap.     |
+| In the bathroom                 | In the kitchen                                     | In the office                                           | Effect                                                                                                                                                                                           |
+| ------------------------------- | -------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tap on the rail                 | Tap on the rail, or a pan that pours melted butter | Paper rollers of a printer                              | They run 36 metres down the road and carry a bar on, about 30 km/h faster at the end.                                                                                                            |
+| Smear of striped toothpaste     | Honey                                              | Spilled coffee, or tape that lies sticky side up        | Sticky. It drags a bar from 180 to about 120 km/h and ends a running boost. A new boost pulls it free.                                                                                           |
+| Rubber duck, nail brush or cork |                                                    |                                                         | A hit costs half the speed and turns the bar. The thing jumps aside, rocks and settles where it was.                                                                                             |
+| Bath plug on its chain          | Orange that rolls, or a ladle on its hook          |                                                         | Moves 7 metres to each side, once in 3.7 seconds, and acts like the others. The road beside it stays free.                                                                                       |
+|                                 |                                                    | Newton's cradle: five balls in a frame astride the road | The balls at the ends swing out by turns, once in 3.7 seconds. The road on the other side stays free. So does the gap behind the ball that's out, for whoever dares. A hit acts like the others. |
+|                                 | Chopping board, tipped up on a rolled tea towel    | Ruler on two stacks of notes                            | A ramp. Hold Space right after takeoff to roll. The landing gives a boost.                                                                                                                       |
+| Edge of a leap                  | Edge of a leap                                     | Edge of a leap                                          | Hold Space over the first half of the gap to roll. The landing gives a boost.                                                                                                                    |
+| Bubble with a bolt              | Bubble with a bolt                                 | Bubble with a bolt                                      | Adds a boost, up to three. Each racer gets a separate chance on every lap.                                                                                                                       |
+| Rainbow mark behind a soap      | Rainbow mark behind a soap                         | Rainbow mark behind a soap                              | For one second it speeds up any other soap that touches it.                                                                                                                                      |
 
-The room's finish is decoration and never changes the grip. Only the film does. Rails turn the soap flat and keep it on the road after a wide slide. Other bars can nudge it sideways. Jumping clears ground hazards. Airborne players can still collect a bubble by crossing its lane.
+From the Chase and Wide cameras, everything that slows a bar down is in sight for at least 1.5 seconds. Soap Cam sits lower, so there some spills show only 1.25 seconds ahead. There's always a way round. The Plunge has no ramp, because none of its straights is long enough to land on.
+
+The road's finish is decoration and never changes the grip. Rails turn the soap flat and keep it on the road after a wide slide. Other bars can nudge it sideways. Jumping clears ground hazards. Airborne players can still collect a bubble by crossing its lane.

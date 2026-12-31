@@ -1,265 +1,215 @@
-import { Podium } from "./podium";
-import { lens } from "./lens";
-import { Scene } from "@babylonjs/core/scene";
-import type { Engine } from "@babylonjs/core/Engines/engine";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
-import { Color4 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Sculpt, seedRandom } from "./sculpt";
-import type { Point } from "./sculpt";
-import { candy, shadowMaterial, GLOW, CHECKS, FOAM, TILES } from "./finish";
-import { type Livery, PINK, soapModel, suds } from "./racer";
-import { bottle, duck, faucet, plant } from "./bath";
+import type { Engine } from "@babylonjs/core/Engines/engine";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
+import type { Scene } from "@babylonjs/core/scene";
+import { bathroom } from "./bathroom/plan";
+import { rubberDuck } from "./bathroom/props";
+import { CM, type Plan } from "./kit/plan";
+import { furnish, lightUp, shade } from "./kit/scene";
+import { lens } from "./lens";
+import { dish, METALS, STEPS, steps } from "./podium";
+import { type Livery, PINK, soapModel } from "./racer";
+import { Sculpt, type Point } from "./sculpt";
 
-function bathroom(s: Sculpt) {
-  s.quad(
-    [-26, 0, -9],
-    [26, 0, -9],
-    [26, 0, 24],
-    [-26, 0, 24],
-    [0, 1, 0],
-    0x0898dd,
-    TILES,
-    21,
-    14,
-  );
-  s.quad(
-    [-28, 0, 17],
-    [28, 0, 17],
-    [28, 27, 17],
-    [-28, 27, 17],
-    [0, 0, -1],
-    0x029ddd,
-    TILES,
-    22,
-    11,
-  );
-  s.box([0, 0.55, 15], [52, 1.12, 3], 0x98f2ff, 0.31);
-  // A sunlit, mullioned window behind the tub.
-  s.box([3, 7.2, 16.5], [13, 9, 0.63], 0xf6fff7, 0.27, 0.26);
-  s.box([3, 7.2, 16.05], [12.28, 8.28, 0.3], 0xfffee6, 0, GLOW);
-  for (const x of [-0.1, 3, 6.1])
-    s.box([x, 7.2, 15.71], [0.27, 8.723, 0.27], 0xffffff, 0.052);
-  s.box([3, 7.3, 15.75], [12.5, 0.241, 0.45], 0xffffff, 0.046);
-  s.box([3, 2.58, 15.15], [13.8, 0.437, 1.77], 0xffffff, 0.17);
-  s.group(
-    [9.27, 0, 8.8],
-    [0, -0.17, 0],
-    () => bottle(s, 0x9967fa, 0x5132ad, true),
-    1.51,
-  );
-  s.group(
-    [7.74, 0, 9.21],
-    [0, 0.18, 0],
-    () => bottle(s, 0xff7258, 0xffda36, false),
-    1.15,
-  );
-  s.group(
-    [8.4, 0, 5.62],
-    [0, 0.17, 0],
-    () => bottle(s, 0x19e8ba, 0x018dbf, true),
-    1.4,
-  );
-  s.group(
-    [-6.4, 0, 8.29],
-    [0, -0.8, 0],
-    () => bottle(s, 0x35ddac, 0x2f88d2, true),
-    1.73,
-  );
-  s.group(
-    [-3.54, 0, 8.44],
-    [0, 0.61, 0],
-    () => bottle(s, 0x2d96ff, 0x54edfe, false),
-    1.41,
-  );
-  s.group([-1.089, 0, 9], [0, 0.65, 0], () => faucet(s), 1.08);
-  s.group([6.8, 2.8, 14.5], [0, 0.212, 0], () => plant(s, 0xff8161), 1.066);
-  s.group([1.185, 0.035, 4.2], [0, 0.39, 0.08], () => duck(s, true), 1.815);
-  // Checkered porcelain border recedes toward the edge of the bath.
-  s.group([0, 0, 3.44], [0, -0.59, 0], () => {
-    s.quad(
-      [-22, 0.01, -0.53],
-      [22, 0.01, -0.53],
-      [22, 0.01, 0.53],
-      [-22, 0.01, 0.53],
-      [0, 1, 0],
-      0x103f8f,
-      CHECKS,
-      125,
-      3,
-    );
-    for (const z of [-0.6, 0.6])
-      s.box([0, 0.013, z], [44, 0.011, 0.103], 0xffc00d);
-  });
-  const rand = seedRandom(723);
-  for (let i = 0; i < 55; i++) {
-    const x = rand() * 18 - 9,
-      z = 5 + rand() * 1.55;
-    suds(s, x, 0.158, z, 0.118 + rand() * 0.288);
-  }
+/** The bathroom of The Plunge early in the morning, when the sun is so low that
+ * it reaches the bath. */
+const MORNING: Plan = {
+  ...bathroom,
+  sunshine: [3.7, 2.8, 1.8],
+  furnish(hands) {
+    bathroom.furnish(hands);
+    // Floats where the camera sees it.
+    hands.s.group(DUCK, [0, 2.2, 0.04], () => rubberDuck(hands.s), CM);
+  },
+  light: {
+    ...bathroom.light,
+    sun: { ...bathroom.light.sun, toward: [0.416, 0.193, 0.888] },
+  },
+};
+/** On the tray across the bath, at the end without the book. */
+const TRAY: Point = [-30.2, 21.64, -27.3];
+
+const DUCK: Point = [-37, 12.7, -50];
+
+interface Shot {
+  /** What it shows, and where the camera is from there. */
+  at: Point;
+  from: Point;
+  /** Where that is on the screen, from the middle to the right edge. */
+  right: number;
+  /** How far down the screen its middle is, in units. */
+  rise: number;
+  fov: number;
 }
+const MENU: Shot = {
+  at: TRAY,
+  from: [0.17, 5.2, 8.6],
+  right: 0.42,
+  rise: 1.4,
+  fov: 0.75,
+};
+const GARAGE: Shot = { ...MENU, right: 0.5, rise: 0.7 };
+const CEREMONY: Shot = {
+  at: STEPS[0],
+  from: [19, 9.2, -0.6],
+  right: 0.44,
+  rise: 0.5,
+  fov: 0.66,
+};
+/** Half the height of a bar. */
+const HALF = 0.58;
 
-function wake(s: Sculpt) {
-  const rand = seedRandom(848);
-  for (let i = 0; i < 53; i++) {
-    const t = i / 52;
-    const x = 0.156 + 4.1 * t;
-    const y = 0.134 + 0.062 * Math.sin(t * 27) + 0.42 * t;
-    const z = -0.388 + (t - 0.17) ** 2 * 3.25;
-    const r = 0.139 + rand() * 0.184;
-    suds(s, x, y, z, r, true);
-    s.egg(
-      [x, y * 0.63, z - 0.5 * rand()],
-      [r * 0.89, r * 0.54, r],
-      0xf1fcff,
-      FOAM,
-    );
-    s.ball(
-      [x, y + 0.23 + rand() * 0.19, z],
-      0.021 + rand() * 0.068,
-      0xffffff,
-      FOAM,
-    );
-  }
-  for (let j = 0; j < 22; j++) {
-    const path: Point[] = [],
-      radii: number[] = [];
-    const rise = j < 11 ? 0.08 + rand() * 0.48 : 1 + rand() * 1.45;
-    const width = 0.06 + rand() * 0.153;
-    const start = 1.34 + rand() * 0.96;
-    const depth = rand() * 0.92;
-    const advance = 1.56 + rand() * 2.52;
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      path.push([
-        start + t * advance,
-        0.19 + t * rise * (2.11 - t),
-        depth + 1.6 * t * t,
-      ]);
-      radii.push(width * (1 - t * 0.93));
-    }
-    s.tube(path, radii, j % 3 === 0 ? 0x72eeff : 0xe2ffff, 0.93, 10);
-    s.ball(path[12]!, 0.049 + rand() * 0.074, 0xecfeff, 0.68, 18);
-  }
-  for (let i = 0; i < 85; i++) {
-    const x = 0.391 + rand() * 4.35;
-    const height = Math.min(2.21, Math.abs(x - 1.365) * 1.25);
-    s.ball(
-      [x, 0.297 + height * rand(), 0.16 + rand() * 2.37],
-      0.012 + rand() ** 2 * 0.088,
-      0xebfbff,
-      0.8,
-      12,
-    );
-  }
-}
-
+/** The room behind the menus, with a soap in it. */
 export class Showcase {
   readonly scene: Scene;
-  private camera: FreeCamera;
-  private hero;
-  private trail;
-  private shadow;
-  private room;
-  private livery = PINK;
-  private podium?: Podium;
   motion = true;
+  /** How far the player has turned the soap in the garage. */
   angle = 0;
+  private readonly camera: FreeCamera;
+  private readonly looks;
+  private readonly rigs;
+  private readonly shadows: Mesh[];
+  private hero: Mesh;
+  private livery = PINK;
+  /** The soaps on the podium and their dishes. */
+  private winners: Mesh[] = [];
+  private dishes: Mesh[] = [];
+
+  constructor(private engine: Engine) {
+    const room = furnish(engine, MORNING);
+    const scene = (this.scene = room.scene);
+    const podium = new Sculpt();
+    steps(podium);
+    const places = [TRAY, ...STEPS];
+    // The soaps move, so something smaller casts their shadows for them. It
+    // also tells how bright it is there.
+    const casters = places.map(([x, y, z]) => {
+      const s = new Sculpt();
+      s.egg([x, y + HALF, z], [0.88, 0.5, 0.88], 0, 0, 24);
+      return s.mesh(scene, room.waiting, "caster");
+    });
+    const stand = podium.mesh(scene, room.waiting, "steps");
+    const { looks, lights } = lightUp(
+      room,
+      MORNING,
+      [stand, ...casters].map((mesh) => [mesh, "solid"]),
+      [],
+      true,
+    );
+    this.looks = looks;
+    stand.material = looks.solid;
+    this.rigs = casters.map((mesh, i) => {
+      const material = looks.moving();
+      material.setVector4("lit", above(mesh, lights[i + 1]!));
+      mesh.dispose();
+      return material;
+    });
+    this.shadows = places.map(([x, y, z]) => {
+      const mesh = shade(scene, 0.5);
+      mesh.position.set(x, y + 0.02, z);
+      mesh.scaling.set(1.05, 1, 0.75);
+      // As the cloths and the dishes lie.
+      mesh.rotation.y = Math.PI / 2;
+      return mesh;
+    });
+    this.hero = soapModel(PINK).mesh(scene, this.rigs[0]!, "soap");
+    this.camera = new FreeCamera("studio", new Vector3(), scene);
+    this.camera.minZ = 0.3;
+    this.camera.maxZ = 480;
+    lens(this.camera);
+    this.clearPodium();
+  }
+
+  /** Whether the next picture is complete. The scene itself doesn't know when
+   * its reflections are drawn. */
+  get ready() {
+    return (
+      this.scene.isReady() &&
+      this.scene.customRenderTargets.every((t) => t.refreshRate === 0)
+    );
+  }
+
   setBar(livery: Livery) {
     if (livery === this.livery) return;
-    const mat = this.hero.material!;
     this.hero.dispose();
-    this.hero = soapModel(livery, true).mesh(this.scene, mat, "soap");
+    this.hero = soapModel(livery).mesh(this.scene, this.rigs[0]!, "soap");
     this.livery = livery;
   }
-  constructor(private engine: Engine) {
-    const scene = (this.scene = new Scene(engine));
-    scene.clearColor = new Color4(0.1, 0.81, 1, 1);
-    scene.skipPointerMovePicking = true;
-    const camera = (this.camera = new FreeCamera(
-      "studio",
-      new Vector3(0, 1.55, -5.52),
-      scene,
-    ));
-    camera.fov = 0.766;
-    camera.minZ = 0.08;
-    lens(camera);
-    const lighting = { haze: 0xcdfcff, fog: 0.021, fill: 0x586eb3 };
-    const mat = candy(scene, lighting);
-    const hall = new Sculpt();
-    bathroom(hall);
-    this.room = hall.mesh(
-      scene,
-      candy(scene, { ...lighting, focus: 1 }),
-      "bathroom",
-    );
-    const foam = new Sculpt();
-    wake(foam);
-    this.trail = foam.mesh(scene, mat, "bow wave");
-    this.hero = soapModel(PINK, true).mesh(scene, mat, "Rosie");
-    const shade = new Sculpt();
-    shade.quad(
-      [-1.85, 0, -1.72],
-      [1.85, 0, -1.72],
-      [1.85, 0, 1.72],
-      [-1.85, 0, 1.72],
-      [0, 1, 0],
-      0x002782,
-      0.57,
-    );
-    this.shadow = shade.mesh(scene, shadowMaterial(scene), "shadow");
-  }
+
+  /** Puts up to three soaps on the podium. A lone one stands in a dish made of
+   * the medal it won, from 0 for gold to 3 for none. */
   present(lineup: Livery[], trialMedal?: number) {
     this.clearPodium();
-    this.podium = new Podium(
-      this.scene,
-      this.hero.material!,
-      lineup,
-      trialMedal,
-    );
-    this.hero.isVisible = false;
+    for (const [i, livery] of lineup.entries()) {
+      const material = this.rigs[i + 1]!;
+      const s = new Sculpt();
+      dish(s, METALS[trialMedal ?? i]!);
+      const under = s.mesh(this.scene, material, "dish");
+      under.position.set(...STEPS[i]!);
+      this.dishes.push(under);
+      this.winners.push(soapModel(livery).mesh(this.scene, material, "soap"));
+      this.shadows[i + 1]!.isVisible = true;
+    }
   }
   clearPodium() {
-    this.podium?.dispose();
-    this.podium = undefined;
-    this.hero.isVisible = true;
-    this.shadow.scaling.setAll(1);
+    for (const mesh of [...this.winners, ...this.dishes]) mesh.dispose();
+    this.winners = [];
+    this.dishes = [];
+    for (const mesh of this.shadows.slice(1)) mesh.isVisible = false;
   }
+
   render(time: number, garage = false) {
     const t = this.motion ? time : 0;
-    const ratio = this.engine.getAspectRatio(this.camera);
-    const camera = this.camera;
-    camera.fov = Math.max(0.755, 2 * Math.atan(0.57 / ratio));
-    if (this.podium) {
-      camera.position.set(0, 1.88, -5.52);
-      camera.setTarget(new Vector3(0.02, 1.13, 0));
-      camera.rotation.z = 0;
-      this.room.position.x = (ratio - 1.75) * 1.135;
-      this.trail.isVisible = false;
-      this.podium.pose(time, ratio, this.motion);
-      this.shadow.position.set(Math.max(1.37, ratio) * 0.942, 0.016, 0);
-      this.shadow.rotation.y = 0.2;
-      this.shadow.scaling.set(1.39, 1, 0.85);
-      this.scene.render();
-      return;
+    const shot = this.winners.length ? CEREMONY : garage ? GARAGE : MENU;
+    this.frame(shot, t);
+    // Turned to the camera, and a little to the side.
+    const facing = ([x, , z]: Point) => Math.atan2(-x, -z);
+    const [x, y, z] = TRAY;
+    this.hero.position.set(x, y + HALF, z);
+    this.hero.rotation.y =
+      facing(shot.from) +
+      (garage ? 0.5 + this.angle : 0.42 + 0.16 * Math.sin(t * 0.45));
+    this.shadows[0]!.rotation.y = this.hero.rotation.y;
+    for (const [i, bar] of this.winners.entries()) {
+      const [x, y, z] = STEPS[i]!;
+      bar.position.set(x, y + 0.2 + HALF, z);
+      bar.rotation.y = facing(shot.from) + [0.12, 0.3, -0.3][i]!;
     }
-    camera.position.set(0, 1.798, -5.52);
-    camera.setTarget(new Vector3(0.022, 1.434, 0));
-    camera.rotation.z = -0.113;
-    const x = Math.max(1.452, ratio) * (garage ? 0.974 : 0.895);
-    const scale = garage ? 0.868 : 1;
-    this.hero.position.set(x, 1.34 + 0.028 * Math.sin(t * 2.16), 0);
-    this.hero.rotation.set(
-      -0.306 + 0.014 * Math.sin(t * 1.42),
-      0.689 + this.angle + 0.026 * Math.sin(t * 1.15),
-      0.145 + 0.024 * Math.sin(t * 1.64),
-    );
-    this.hero.scaling.set(scale, 1.106 * scale, scale);
-    this.shadow.position.set(x, 0.016, 0);
-    this.shadow.rotation.y = this.hero.rotation.y;
-    this.room.position.x = (ratio - 1.75) * 1.135;
-    this.trail.position.set(x - 1.54, 0.012 * Math.cos(t * 3), 0);
-    this.trail.isVisible = !garage;
+    this.looks.flow(t);
     this.scene.render();
   }
+
+  private frame({ at, from, right, rise, fov }: Shot, t: number) {
+    const { camera } = this;
+    const ratio = this.engine.getAspectRatio(camera);
+    // A narrow window shows more above and below instead of less beside it.
+    const taller = Math.max(1, 1.7 / ratio);
+    camera.fov = 2 * Math.atan(Math.tan(fov / 2) * taller);
+    const [x, y, z] = at;
+    camera.position.set(
+      x + from[0] + 0.16 * Math.sin(t * 0.21),
+      y + from[1] + 0.1 * Math.sin(t * 0.29),
+      z + from[2] + 0.12 * Math.sin(t * 0.17),
+    );
+    camera.setTarget(new Vector3(x, y + rise, z));
+    camera.rotation.y -= Math.atan(right * ratio * Math.tan(camera.fov / 2));
+    const far = Math.hypot(...from);
+    this.looks.focus(far * 1.25, far * 9);
+  }
+}
+
+/** The light on something: a part of what falls on its top, as its sides get
+ * less. */
+function above(mesh: Mesh, light: Float32Array) {
+  const normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  const sum = new Vector4();
+  let count = 0;
+  for (let i = 0; i * 3 < normals.length; i++) {
+    if (normals[i * 3 + 1]! < 0.5) continue;
+    sum.addInPlace(Vector4.FromArray(light, i * 4));
+    count++;
+  }
+  return sum.scaleInPlace(0.66 / count);
 }

@@ -80,7 +80,8 @@ export class Navigation {
       return true;
     }
     // Spatial navigation works in the course grid, cup cards, toolbars and
-    // stacked menus. Prefer neighbors in the same row or column.
+    // stacked menus. Prefer neighbors in the same row or column. A wide control
+    // is right above or below everything that it overlaps.
     const box = current.getBoundingClientRect();
     const horizontal = code === "ArrowRight" || code === "ArrowLeft";
     const sign = code === "ArrowRight" || code === "ArrowDown" ? 1 : -1;
@@ -93,7 +94,10 @@ export class Navigation {
       const dx = b.left - box.left + (b.width - box.width) * 0.5;
       const dy = b.top - box.top + (b.height - box.height) * 0.5;
       const main = (horizontal ? dx : dy) * sign;
-      const secondary = Math.abs(horizontal ? dy : dx);
+      const apart = Math.abs(dx) - (b.width + box.width) * 0.5;
+      const secondary = horizontal
+        ? Math.abs(dy)
+        : Math.max(0, apart) + Math.abs(dx) * 0.01;
       const score = main + secondary * 2.7;
       if (
         main > Math.max(6, 0.11 * (horizontal ? box.width : box.height)) &&

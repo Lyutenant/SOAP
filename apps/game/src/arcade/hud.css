@@ -146,6 +146,36 @@
 .surge .velocity {
   color: #fded33;
 }
+.tow {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  margin-bottom: 0.2rem;
+  padding: 0.34rem 0.72rem;
+  border-radius: 0.68rem;
+  background: linear-gradient(
+    100deg,
+    #ffe45c,
+    #7df0c3 38%,
+    #79cdf5 68%,
+    #d9a2f2
+  );
+  color: #052a6b;
+  font: 400 1.02rem/1 var(--display);
+  text-transform: uppercase;
+  transform: skewX(-8deg);
+  opacity: 0;
+  /* It stays for a moment, so that it doesn't flicker at a mark's edge. */
+  transition: opacity 0.2s 0.3s;
+}
+.tow .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.towed .tow {
+  opacity: 1;
+  transition: opacity 0.08s;
+}
 .power {
   display: flex;
   justify-content: center;

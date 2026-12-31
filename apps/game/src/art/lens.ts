@@ -5,7 +5,7 @@ import "@babylonjs/core/Shaders/postprocess.vertex";
 import "@babylonjs/core/Engines/Extensions/engine.renderTarget";
 import "@babylonjs/core/Engines/Extensions/engine.multiRender";
 
-// The title room packs its circle of confusion into alpha. The near bar
+// The room's materials say in their alpha how sharp things are. The near bar
 // stays sharp. Skip foreground samples at silhouettes to avoid dark halos.
 Effect.ShadersStore.soapLensPixelShader = `
   precision highp float;
@@ -19,20 +19,18 @@ Effect.ShadersStore.soapLensPixelShader = `
     if(radius>.02) {
       vec2 d=vec2(1.,0.);
       float w=1.;
-      for(int i=1;i<=22;i++){
+      for(int i=1;i<=36;i++){
         d=mat2(-.7374,-.6755,.6755,-.7374)*d;
-        vec4 sampleColor=texture2D(textureSampler,vUV+aspect*d*sqrt(float(i))*.00261*radius);
+        vec4 sampleColor=texture2D(textureSampler,vUV+aspect*d*sqrt(float(i))*.0027*radius);
         float weight=1.-smoothstep(.8,1.,sampleColor.a);
         color+=sampleColor.rgb*weight;
         w+=weight;
       }
       color/=w;
     }
-    vec2 centered=vUV-vec2(.61,.56);
-    color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,1.104);
-    color=(color-.5)*1.046+.5;
-    color*=1.-.45*dot(centered,centered);
-    color+=vec3(.96,.84,.53)*.205*pow(max(0.,1.-1.48*length((vUV-vec2(.59,1.1))/aspect)),2.);
+    // A little darker towards the corners.
+    vec2 centered=vUV-.5;
+    color*=1.-.4*dot(centered,centered);
     gl_FragColor=vec4(color,1.);
   }`;
 

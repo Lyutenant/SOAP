@@ -68,8 +68,8 @@ p {
 }
 .title {
   background:
-    linear-gradient(0deg, #01347aba, transparent 18%),
-    linear-gradient(97deg, #00399de8, #0061c7bb 27%, transparent 55%);
+    linear-gradient(0deg, #0a1f4a9e, transparent 16%),
+    linear-gradient(97deg, #0b2a66d9, #0f3a8285 24%, transparent 46%);
   isolation: isolate;
 }
 .splash {
@@ -128,28 +128,6 @@ p {
   height: 11%;
   right: 17%;
   bottom: 18%;
-}
-.shine {
-  display: grid;
-  position: absolute;
-  aspect-ratio: 1;
-  animation: twinkle 3.1s ease-in-out infinite;
-}
-.shine svg {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 0 6px #e1ffff);
-}
-@keyframes twinkle {
-  0%,
-  100% {
-    transform: scale(0.5) rotate(-8deg);
-    opacity: 0.6;
-  }
-  50% {
-    transform: scale(1.2) rotate(5deg);
-    opacity: 1;
-  }
 }
 @keyframes float {
   from {
