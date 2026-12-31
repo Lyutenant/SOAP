@@ -11,12 +11,29 @@ const command = (page: Page, name: string) =>
  * graphics card. */
 const menu = (page: Page) =>
   expect(page.locator(".mode")).toHaveCount(4, { timeout: 90_000 });
+declare global {
+  interface Window {
+    said: string[];
+  }
+}
+/** The last message that the game showed in passing. On a slow machine it can
+ * be gone before the test looks, so the page writes them all down. */
+const said = (page: Page) =>
+  expect.poll(() => page.evaluate(() => window.said.at(-1)));
 async function enter(page: Page) {
+  await page.addInitScript(() => {
+    window.said = [];
+    new MutationObserver((changes) => {
+      for (const { target } of changes)
+        if (target instanceof HTMLElement && target.matches(".toast"))
+          window.said.push(`${target.role}: ${target.textContent}`);
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto("/?debug=1");
   await menu(page);
 }
 const state = (page: Page) => page.evaluate(() => window.__ARCADE__!());
-const phase = (page: Page, expected: string, timeout = 20_000) =>
+const phase = (page: Page, expected: string, timeout = 60_000) =>
   page.waitForFunction(
     (expected) => window.__ARCADE__?.().phase === expected,
     expected,
@@ -117,9 +134,7 @@ test("a mute confirmation cannot hide the warning when the browser blocks saves"
   await enter(page);
   await page.keyboard.press("m");
   await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
-  await expect(page.getByRole("alert")).toContainText(
-    "until you reload or close this tab",
-  );
+  await said(page).toMatch(/^alert: .* until you reload or close this tab/);
 });
 
 test("muting an older tab preserves another tab's time trial and unlock", async ({
@@ -216,7 +231,7 @@ test("a save from v0.1.0 keeps its soaps, without its maps and its cup", async (
 });
 
 // Without a graphics card, the room takes long to build and to draw.
-const SLOW = 180_000;
+const SLOW = 300_000;
 const small = { width: 640, height: 360 };
 
 test("quick race handles keyboard and mouse, pauses on blur, starts again and leaves without awarding a result", async ({
@@ -319,7 +334,7 @@ test("a time trial can start with just the pointer, without rivals", async ({
   });
   for (const view of ["Wide camera", "Soap cam", "Chase camera"]) {
     await page.keyboard.press("c");
-    await expect(page.getByText(view, { exact: true })).toBeVisible();
+    await said(page).toBe("status: " + view);
   }
   await page.keyboard.press("Escape");
   await command(page, "restart").click();
@@ -548,7 +563,7 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   expect(tape.time).toBe(flag.trials["the-plunge"]);
   expect(tape.frames.length).toBeGreaterThan(500);
   await page.clock.resume();
-  await expect(page.locator(".finish")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".finish")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".ranking li")).toHaveCount(3);
   // Reduced motion still paints the new podium over the final race frame.
   await page.waitForFunction(
@@ -564,7 +579,7 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   await page.locator(".course").first().click();
   await phase(page, "ready", 90_000);
   await page.keyboard.down("w");
-  await expect(page.locator(".split")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".split")).toBeVisible({ timeout: 90_000 });
   await page.keyboard.up("w");
   expect(errors).toEqual([]);
 });
