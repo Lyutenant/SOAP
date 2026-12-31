@@ -5,11 +5,25 @@ import { PINK, type Livery } from "../art/racer";
 import recipes from "./circuits.json";
 
 export const courses = parseCircuits(recipes);
-export const cups = [
-  { name: "Splash Cup", tracks: courses.slice(0, 3) },
-  { name: "Turbo Cup", tracks: courses.slice(3, 6) },
-];
-export type Cup = (typeof cups)[number];
+export interface Cup {
+  name: string;
+  tracks: Circuit[];
+}
+/** What v0.1.0 had and is gone. Saves drop its records, but what was done there
+ * still counts towards soaps. */
+export const retired = {
+  circuits: [
+    "bubble-bay",
+    "citrus-sprint",
+    "desk-derby",
+    "spin-city",
+    "toybox-twist",
+    "neon-nights",
+  ],
+  cups: ["Splash Cup", "Turbo Cup"],
+};
+/** The name of a cup mustn't be a retired one. */
+export const cups: Cup[] = [{ name: "Soap Cup", tracks: courses.slice(0, 3) }];
 export type Mode = "race" | "trophy" | "timer";
 export const difficulties = ["Chill", "Sport", "Turbo"] as const;
 export type Difficulty = (typeof difficulties)[number];
@@ -33,13 +47,16 @@ export interface Progress {
   drifts: number;
   medals: Record<string, number>;
   trials: Record<string, number>;
-  /** Circuits with a trial in v0.0.1. Their times no longer count, but they
-   * still count towards Polar Pop. */
+  /** Circuits with a trial whose time no longer counts, because it's from
+   * v0.0.1 or the circuit is gone. They still count towards Polar Pop. */
   pastTrials: string[];
 }
 export function triedCircuits({ trials, pastTrials }: Progress) {
   return new Set([...Object.keys(trials), ...pastTrials]).size;
 }
+/** Whether each of these cups was won. */
+const champion = ({ medals }: Progress, names: string[]) =>
+  names.every((name) => medals[name] === 1);
 interface Bar {
   name: string;
   livery: Livery;
@@ -65,52 +82,57 @@ export const bars: Bar[] = [
   },
   {
     name: "Fresh Mint",
-    livery: style("mint", 0x18e4b0, 0xfffeee, 0x02314d, 0x09687a),
+    livery: style("mint", 0x9ccbb0, 0x7fb196, 0x02314d, 0x09687a),
     handling: { speed: 28.9, grip: 1.27, burst: 0.98 },
     goal: "",
     unlocked: () => true,
   },
   {
     name: "Lemon Drop",
-    livery: style("sun", 0xffce16, 0xff603c),
+    livery: style("sun", 0xe8cb62, 0xceb04a),
     handling: { speed: 31.5, grip: 0.85, burst: 0.96 },
     goal: "Finish a race",
     unlocked: (p) => p.finishes > 0,
   },
   {
     name: "Blue Lagoon",
-    livery: style("waves", 0x32a4ff, 0xfffbf2, 0x152856, 0x155977),
+    livery: style("waves", 0x74a5c6, 0x5a8bad, 0x152856, 0x155977),
     handling: { speed: 29.4, grip: 1.05, burst: 1.18 },
     goal: "Collect 15 bubbles",
     unlocked: (p) => p.bubbles >= 15,
   },
   {
     name: "Wild Berry",
-    livery: style("berries", 0xb576ff, 0x93fffb, 0x341852, 0x791b6e),
+    livery: style("berries", 0x9775aa, 0x7d5c91, 0x341852, 0x791b6e),
     handling: { speed: 30.3, grip: 0.79, burst: 1.29 },
     goal: "Throw your soap 10 times",
     unlocked: (p) => p.drifts >= 10,
   },
   {
     name: "Peach Fizz",
-    livery: style("heart", 0xff753e, 0xfff241, 0x251644, 0x782245),
+    livery: style("heart", 0xe89f74, 0xce855b, 0x251644, 0x782245),
     handling: { speed: 30.2, grip: 1.14, burst: 0.91 },
     goal: "Win a race",
     unlocked: (p) => p.wins > 0,
   },
   {
     name: "Polar Pop",
-    livery: style("snow", 0xecffff, 0x1280e8, 0x22497c, 0x007bce),
+    livery: style("snow", 0xe9ece8, 0xcfd5d3, 0x22497c, 0x007bce),
     handling: { speed: 31, grip: 0.93, burst: 1.05 },
     goal: "Set 3 time trial records",
     unlocked: (p) => triedCircuits(p) >= 3,
   },
   {
     name: "Midnight",
-    livery: style("moon", 0x363778, 0xffd625, 0xffac0e, 0x451741),
+    livery: style("moon", 0x434c60, 0x343c4e, 0xffac0e, 0x451741),
     handling: { speed: 32.1, grip: 0.78, burst: 1 },
-    goal: "Win both Grand Prix cups",
-    unlocked: (p) => cups.every((c) => p.medals[c.name] === 1),
+    goal: "Win the cup",
+    unlocked: (p) =>
+      champion(p, retired.cups) ||
+      champion(
+        p,
+        cups.map(({ name }) => name),
+      ),
   },
 ];
 
@@ -127,61 +149,3 @@ export function timeText(seconds: number) {
 export function place(n: number) {
   return n + (["st", "nd", "rd"][n - 1] ?? "th");
 }
-
-export const themes = {
-  bath: {
-    label: "Bathroom",
-    road: 0x8ddcf5,
-    wall: 0x53cee6,
-    ground: 0x37b4d3,
-    accent: 0xff5959,
-    trim: 0x107fd1,
-    haze: 0xcbfaff,
-  },
-  kitchen: {
-    label: "Kitchen",
-    road: 0xffe2a9,
-    wall: 0xffdb8e,
-    ground: 0xc37432,
-    accent: 0xff4c23,
-    trim: 0x11a568,
-    haze: 0xfff2c9,
-  },
-  office: {
-    label: "Home office",
-    road: 0xb0c4e7,
-    wall: 0x73b8e6,
-    ground: 0x9b5538,
-    accent: 0xffaa13,
-    trim: 0x34467f,
-    haze: 0xf1dafa,
-  },
-  laundry: {
-    label: "Laundry",
-    road: 0xd3bbf3,
-    wall: 0xa47ddd,
-    ground: 0x6059ab,
-    accent: 0x03c9e5,
-    trim: 0xe44187,
-    haze: 0xffdfed,
-  },
-  toys: {
-    label: "Playroom",
-    road: 0xffc985,
-    wall: 0x83d9fe,
-    ground: 0x24948d,
-    accent: 0xff4330,
-    trim: 0x1364cb,
-    haze: 0xfff0d1,
-  },
-  arcade: {
-    label: "Arcade",
-    road: 0x403b91,
-    wall: 0x251958,
-    ground: 0x131342,
-    accent: 0xff3dc4,
-    trim: 0x1af1fa,
-    haze: 0x372064,
-  },
-};
-export type Theme = (typeof themes)[Circuit["room"]];

@@ -316,7 +316,9 @@ class Arcade {
     this.show("main");
   }
   private async start(course: Circuit) {
-    this.session?.dispose();
+    const again = this.session?.race.track === course;
+    const room = again ? this.session!.leave() : undefined;
+    if (!again) this.session?.dispose();
     this.session = undefined;
     this.result = undefined;
     this.course = course;
@@ -325,7 +327,6 @@ class Arcade {
     try {
       const [{ Session }] = await Promise.all([
         import("./session"),
-        document.fonts.load('188px "Luckiest Guy"'),
         new Promise<void>((done) =>
           requestAnimationFrame(() => requestAnimationFrame(() => done())),
         ),
@@ -342,7 +343,7 @@ class Arcade {
         this.mode === "race" ? Math.floor(Math.random() * 1000) : 0,
       );
       const label = t
-        ? `${cups[t.cup]!.name} · Round ${t.round + 1}`
+        ? `${t.cup} · Round ${t.round + 1}`
         : race.solo
           ? "Time trial"
           : `Quick race · ${race.difficulty}`;
@@ -353,6 +354,7 @@ class Arcade {
         p,
         label,
         this.audio,
+        room,
       ));
       session.hud.root.hidden = true;
       await session.view.scene.whenReadyAsync();
@@ -421,25 +423,10 @@ class Arcade {
   private cup(index: number, restart = false) {
     this.cupIndex = index;
     const p = this.profile;
-    if (!restart && p.tour && p.tour.cup !== index) {
-      this.from = "cups";
-      this.render(
-        "confirm",
-        confirmDialog(
-          "Switch cups?",
-          "Starting this cup will replace the saved standings from " +
-            cups[p.tour.cup]!.name +
-            ".",
-          "replace",
-          "Start new cup",
-        ),
-        ".primary",
-      );
-      return;
-    }
+    const cup = cups[index]!;
     this.mode = "trophy";
-    this.tour = !restart && p.tour ? p.tour : startCup(p, cups[index]!);
-    void this.start(cups[index]!.tracks[this.tour.round]!);
+    this.tour = !restart && p.tour ? p.tour : startCup(p, cup);
+    void this.start(cup.tracks[this.tour.round]!);
   }
 
   private option(key: string) {
@@ -486,7 +473,10 @@ class Arcade {
       case "trophy":
         this.store.refresh(true);
         this.mode = cmd;
-        this.cupIndex = p.tour?.cup ?? 0;
+        this.cupIndex = Math.max(
+          0,
+          cups.findIndex(({ name }) => name === p.tour?.cup),
+        );
         this.show("cups");
         break;
       case "level":
@@ -502,9 +492,6 @@ class Arcade {
         break;
       case "cup":
         this.cup(id);
-        break;
-      case "replace":
-        this.cup(this.cupIndex, true);
         break;
       case "abandon":
         this.from = "cups";
@@ -567,7 +554,7 @@ class Arcade {
         break;
       case "restart":
         if (this.tour && this.screen === "results")
-          this.cup(this.tour.cup, true);
+          this.cup(this.cupIndex, true);
         else void this.start(this.course);
         break;
       case "tracks":
@@ -806,8 +793,8 @@ class Arcade {
             this.screen === "garage" ||
             this.screen === "results");
         if (redraw || animate) {
-          // A still scene needs a final draw once all shaders have compiled.
-          if (redraw) this.dirty = !this.studio.scene.isReady();
+          // A still scene needs a final draw once nothing is missing.
+          if (redraw) this.dirty = !this.studio.ready;
           this.studio.render(this.time, this.screen === "garage");
           if (animate) this.measure(dt);
         }

@@ -1,6 +1,6 @@
 {
   "name": "soap-racer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.13.1",
@@ -16,7 +16,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:e2e": "pnpm --filter @soap/game test:e2e",
-    "validate:tracks": "vitest run packages/track-schema/src/circuit.test.ts apps/game/src/arcade/race.test.ts",
+    "validate:tracks": "vitest run packages/track-schema/src/circuit.test.ts apps/game/src/arcade/race.test.ts apps/game/src/arcade/ride.test.ts",
     "standalone": "pnpm --filter @soap/game standalone",
     "deliver": "pnpm build && pnpm standalone && node scripts/make-deliverable.mjs",
     "standalone:check": "pnpm --filter @soap/game standalone:check"

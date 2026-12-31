@@ -1,44 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { Film } from "./film";
-import { Loop } from "./loop";
+import { Path } from "./path";
+import { Ride } from "./ride";
 import { bump, CLASSIC, racingInput, Soap } from "./soap";
 
 // Long parallel straights, so a bar can slide for seconds without a bend.
-const points: [number, number, number][] = [
-  [0, 0, 0],
-  [0, 150, 0],
-  [0, 300, 0],
-  [0, 450, 0],
-  [80, 490, 0],
-  [160, 450, 0],
-  [160, 150, 0],
-  [160, 0, 0],
-  [80, -40, 0],
-];
-const loop = new Loop(points, 24);
+const straights = new Path([
+  [0, 0, 0, 0],
+  [0, 150, 0, 0],
+  [0, 300, 0, 0],
+  [0, 450, 0, 0],
+  [80, 490, 0, 0],
+  [160, 450, 0, 0],
+  [160, 150, 0, 0],
+  [160, 0, 0, 0],
+  [80, -40, 0, 0],
+]);
+const road = new Ride(straights, 24);
 // Bends, hills and rails, like a real circuit.
-const circuit = new Loop(
-  [
-    [0, 0, 0],
-    [0, 70, 0],
-    [0, 140, 0],
-    [40, 180, 5],
-    [80, 140, 4],
-    [80, 0, 0],
-    [40, -70, 3],
-    [0, -70, 0],
-  ],
+const circuit = new Ride(
+  new Path([
+    [0, 0, 0, 0],
+    [0, 70, 0, 0],
+    [0, 140, 0, 0],
+    [40, 180, 5, 0],
+    [80, 140, 4, 0],
+    [80, 0, 0, 0],
+    [40, -70, 3, 0],
+    [0, -70, 0, 0],
+  ]),
   19,
 );
 // Wide enough that no rail interrupts a long swing.
-const floor = new Loop(points, 400);
+const floor = new Ride(straights, 400);
 const START = 120;
 const go = { ...racingInput(), throttle: 1 };
 const glide = racingInput();
-function bar(yaw = 0, coat = 0, road = loop) {
-  const film = new Film(road.length, road.width);
-  film.cells.fill(coat);
-  const soap = new Soap(CLASSIC, film);
+function bar(yaw = 0) {
+  const soap = new Soap(CLASSIC);
   soap.distance = START;
   soap.along = 30;
   soap.yaw = yaw;
@@ -50,7 +48,7 @@ describe("a bar with no front", () => {
     const soap = bar();
     let widest = 0;
     for (let i = 0; i < 40; i++) {
-      soap.step(loop, { ...glide, drift: true, steer: 1 });
+      soap.step(road, { ...glide, drift: true, steer: 1 });
       widest = Math.max(widest, soap.yaw);
     }
     expect(widest).toBeGreaterThan(Math.PI / 2);
@@ -62,8 +60,8 @@ describe("a bar with no front", () => {
       b = bar(Math.PI);
     for (let i = 0; i < 90; i++) {
       const input = { ...go, steer: i < 30 ? 1 : -0.5, drift: i > 50 };
-      a.step(loop, input);
-      b.step(loop, input);
+      a.step(road, input);
+      b.step(road, input);
     }
     expect(b.distance).toBeCloseTo(a.distance, 6);
     expect(b.offset).toBeCloseTo(a.offset, 6);
@@ -73,55 +71,24 @@ describe("a bar with no front", () => {
     const straight = bar(0),
       wide = bar(Math.PI / 2);
     for (let i = 0; i < 30; i++) {
-      straight.step(loop, { ...glide, drift: true });
-      wide.step(loop, { ...glide, drift: true });
+      straight.step(road, { ...glide, drift: true });
+      wide.step(road, { ...glide, drift: true });
     }
     expect(straight.speed).toBeGreaterThan(25);
     expect(wide.speed).toBeLessThan(21);
   });
   it("falls back into line with its nearest end when Space is released", () => {
     const soap = bar(2.2);
-    for (let i = 0; i < 90; i++) soap.step(loop, go);
+    for (let i = 0; i < 90; i++) soap.step(road, go);
     expect(soap.broadside).toBeLessThan(0.05);
     expect(soap.yaw).toBeCloseTo(Math.PI, 0);
-  });
-});
-
-describe("soap film", () => {
-  it("leaves the same coat at any speed and carries across the line", () => {
-    const slow = new Film(100, 20),
-      fast = new Film(100, 20);
-    for (let d = 95; d < 105; d += 0.1) slow.smear(d, 0, 1, 0.1, 0.3);
-    for (let d = 95; d < 105; d += 0.5) fast.smear(d, 0, 1, 0.5, 0.3);
-    for (const d of [97, 99.9, 100.2, 103]) {
-      expect(slow.sample(d, 0)).toBeCloseTo(0.3, 1);
-      expect(fast.sample(d, 0)).toBeCloseTo(0.3, 1);
-    }
-    expect(slow.sample(99, 5)).toBe(0);
-  });
-  it("doesn't slide on the film it is laying", () => {
-    const soap = bar();
-    for (let i = 0; i < 60; i++) {
-      soap.step(loop, go);
-      expect(soap.film).toBe(0);
-    }
-    expect(soap.coat!.sample(START + 10, 0)).toBeGreaterThan(0.2);
-  });
-  it("adds speed on a straight and takes grip in a turn", () => {
-    const run = (coat: number, steer: number) => {
-      const soap = bar(0, coat);
-      for (let i = 0; i < 45; i++) soap.step(loop, { ...go, steer });
-      return soap;
-    };
-    expect(run(1, 0).speed).toBeGreaterThan(run(0, 0).speed + 2);
-    expect(run(1, 1).travel).toBeLessThan(run(0, 1).travel * 0.8);
   });
 });
 
 describe("swinging", () => {
   // Swing the bar with Space, then see how far it goes once let go.
   function letGo(counter = 0) {
-    const soap = bar(0, 0, floor);
+    const soap = bar();
     for (let i = 0; i < 18; i++)
       soap.step(floor, { ...go, steer: 1, drift: true });
     const start = soap.yaw - soap.travel;
@@ -145,7 +112,7 @@ describe("swinging", () => {
   });
   it("bends its path when thrown, without stopping dead", () => {
     expect(letGo().path).toBeGreaterThan(0.52);
-    const soap = bar(Math.PI / 2, 0, floor);
+    const soap = bar(Math.PI / 2);
     for (let i = 0; i < 30; i++) soap.step(floor, { ...go, drift: true });
     expect(soap.speed).toBeGreaterThan(15);
   });
@@ -154,7 +121,7 @@ describe("swinging", () => {
       for (const speed of [10, 30])
         for (let yaw = 0; yaw < 3.1; yaw += 0.5)
           for (const lean of [-0.6, 0, 0.6]) {
-            const soap = bar(yaw, 0, circuit);
+            const soap = bar(yaw);
             soap.distance = at;
             soap.along = -speed * Math.cos(lean);
             soap.slip = speed * Math.sin(lean);
@@ -174,12 +141,12 @@ describe("hitting a rail", () => {
       for (const angle of [0.2, 0.5, 0.7])
         for (const nose of [-0.4, 0, 0.4, 1.1]) {
           const soap = bar(angle + nose);
-          soap.offset = loop.width / 2 - 3;
+          soap.offset = road.width / 2 - 3;
           soap.along = speed * Math.cos(angle);
           soap.slip = speed * Math.sin(angle);
           const sides: number[] = [];
           for (let i = 0; i < 270; i++) {
-            soap.step(loop, go);
+            soap.step(road, go);
             if (soap.wallHit) sides.push(Math.sign(soap.offset));
           }
           expect(sides[0]).toBe(1);
@@ -193,7 +160,7 @@ describe("hitting a rail", () => {
       for (const side of [-1, 1])
         for (const angle of [1, 1.3, 1.57])
           for (let yaw = 0; yaw < 3.1; yaw += 0.4) {
-            const soap = bar(yaw, 0, circuit);
+            const soap = bar(yaw);
             soap.distance = at;
             soap.offset = side * 5;
             soap.along = 25 * Math.cos(angle);
@@ -212,10 +179,10 @@ describe("boosts, spills and jumps", () => {
   it("spends only one charge for a held Shift key", () => {
     const soap = bar();
     soap.boosts = 3;
-    for (let j = 0; j < 75; j++) soap.step(loop, { ...go, boost: true });
+    for (let j = 0; j < 75; j++) soap.step(road, { ...go, boost: true });
     expect(soap.boosts).toBe(2);
-    soap.step(loop, go);
-    soap.step(loop, { ...go, boost: true });
+    soap.step(road, go);
+    soap.step(road, { ...go, boost: true });
     expect(soap.boosts).toBe(1);
   });
   it("boosts down the road from any angle, and a spill ends it", () => {
@@ -223,18 +190,18 @@ describe("boosts, spills and jumps", () => {
       const plain = bar(yaw),
         soap = bar(yaw);
       for (let i = 0; i < 40; i++) {
-        plain.step(loop, go);
-        soap.step(loop, { ...go, boost: true });
+        plain.step(road, go);
+        soap.step(road, { ...go, boost: true });
       }
       expect(soap.along).toBeGreaterThan(plain.along + 4);
-      soap.spill();
+      soap.spill(14, 3.8);
       expect(soap.turbo).toBe(0);
-      for (let i = 0; i < 40; i++) soap.step(loop, go);
+      for (let i = 0; i < 40; i++) soap.step(road, go);
       expect(soap.speed).toBeLessThan(19);
     }
   });
   it("counts one throw per press, once the bar is well across its path", () => {
-    const soap = bar(0, 0, floor);
+    const soap = bar();
     let throws = 0;
     const run = (steps: number, drift: boolean, steer: number) => {
       for (let i = 0; i < steps; i++) {
@@ -256,7 +223,7 @@ describe("boosts, spills and jumps", () => {
       soap.jump();
       let landed = 0;
       for (let i = 0; i < 60; i++) {
-        soap.step(loop, { ...go, drift: tick === i, steer: -1 });
+        soap.step(road, { ...go, drift: tick === i, steer: -1 });
         if (i === tick && tick === 4) expect(soap.trickDirection).toBe(-1);
         if (soap.landedTrick) landed++;
       }
@@ -265,14 +232,13 @@ describe("boosts, spills and jumps", () => {
       expect(soap.trickStart).toBe(0);
     }
   });
-  it("follows a bend in the air and leaves no film there", () => {
-    const soap = bar(0, 0, circuit);
+  it("follows a bend in the air", () => {
+    const soap = bar();
     soap.distance = 150;
     soap.jump();
     for (let i = 0; i < 50; i++) soap.step(circuit, go);
     expect(soap.flight).toBeGreaterThan(0);
     expect(Math.abs(soap.offset)).toBeLessThan(0.5);
-    expect(soap.coat!.cells.every((cell) => cell === 0)).toBe(true);
   });
   it("comes back to the center without losing progress", () => {
     const soap = bar(2);
@@ -289,13 +255,13 @@ describe("contact between two bars", () => {
   it("separates them even when one is pinned to a rail", () => {
     const a = new Soap(),
       b = new Soap();
-    a.offset = loop.width * 0.5 - 1.02;
+    a.offset = road.width * 0.5 - 1.02;
     b.offset = a.offset - 0.5;
-    a.distance = loop.length;
-    for (let i = 0; i < 6; i++) bump(a, b, loop.length, loop.width);
-    expect(a.offset).toBeCloseTo(loop.width * 0.5 - 1.02);
+    a.distance = road.length;
+    for (let i = 0; i < 6; i++) bump(a, b, road.length, road.width);
+    expect(a.offset).toBeCloseTo(road.width * 0.5 - 1.02);
     expect(a.offset - b.offset).toBeCloseTo(2.32);
-    expect(a.distance).toBe(loop.length);
+    expect(a.distance).toBe(road.length);
     expect(b.distance).toBe(0);
   });
   it("passes speed forward on the ground and misses in the air", () => {
@@ -304,13 +270,13 @@ describe("contact between two bars", () => {
     b.distance = a.distance - 1.5;
     a.along = 20;
     a.jump();
-    for (let j = 0; j < 28; j++) a.step(loop, go);
+    for (let j = 0; j < 28; j++) a.step(road, go);
     expect(a.altitude).toBeGreaterThan(3);
     b.distance = a.distance - 1.5;
-    expect(bump(a, b, loop.length, loop.width)).toBe(false);
+    expect(bump(a, b, road.length, road.width)).toBe(false);
     a.flight = 0;
     a.along = 20;
-    expect(bump(a, b, loop.length, loop.width)).toBe(true);
+    expect(bump(a, b, road.length, road.width)).toBe(true);
     expect(a.along).toBeGreaterThan(20);
     expect(a.along + b.along).toBeCloseTo(50);
     expect(a.slip + b.slip).toBeCloseTo(0);

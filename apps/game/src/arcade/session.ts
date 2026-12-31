@@ -1,15 +1,17 @@
 import { PHYSICS_STEP_SECONDS as DT } from "@soap/physics";
 import type { Engine } from "@babylonjs/core/Engines/engine";
-import { Speedway } from "../art/speedway";
+import { RoomView } from "../art/kit/view";
+import { plans } from "../art/plans";
 import { HUD } from "./hud";
 import { Driver } from "./controls";
 import { loadReplay, Tape } from "./replay";
 import type { Profile } from "./profile";
 import type { AudioDirector } from "./audio";
 import type { Race } from "./race";
+import { jetOf, rooms, thingOf } from "./rooms";
 
 export class Session {
-  readonly view: Speedway;
+  readonly view: RoomView;
   readonly driver = new Driver();
   readonly hud: HUD;
   private tape?: Tape;
@@ -34,6 +36,8 @@ export class Session {
     private profile: Profile,
     label: string,
     private audio: AudioDirector,
+    /** The room from `leave`, if there is one. */
+    room?: RoomView,
   ) {
     const previous = (race.solo ? profile.trials : profile.records)[
       race.track.id
@@ -43,13 +47,17 @@ export class Session {
       this.tape = new Tape(race);
       this.tape.capture();
     }
-    this.view = new Speedway(engine, race, replay);
-    this.view.remember();
+    this.view = room ?? new RoomView(engine, plans[race.track.room], race);
+    this.view.enter(race, replay);
     this.hud = new HUD(root, race, previous, label, replay);
-    race.onMoment = (event) => {
-      this.audio.cue(event);
-      this.hud.announce(event);
-      if (!this.profile.options.calm) this.view.spray.burst(event);
+    const { room: name } = race.track;
+    race.onMoment = (event, thing) => {
+      if (event === "sticky" || event === "pad" || event === "hit")
+        this.audio.cue(thingOf(name, thing!, race.features).sound);
+      else this.audio.cue(event);
+      // A roll ends in a landing too.
+      if (event === "trick") this.audio.cue("land");
+      this.hud.announce(event, thing);
     };
   }
   launch() {
@@ -111,20 +119,38 @@ export class Session {
       this.ready ? 4 : Math.ceil(this.count / 48),
       opts.ghost,
     );
+    const { bar, finish, carried } = race.player;
+    const { jets, path } = race.loop;
+    const { room } = race.track;
+    const jet = path.find(bar.distance, jets);
     this.audio.motion(
-      race.player.finish ? undefined : race.player.bar,
+      finish ? undefined : bar,
       race.lap === race.track.laps,
+      jet
+        ? jetOf(room, jets.indexOf(jet)).flow
+        : carried
+          ? rooms[room].carrying
+          : undefined,
+      race.towed,
     );
     return false;
   }
   saveTape(persist: boolean) {
     return this.tape?.save(persist);
   }
+  /** Ends the session, but hands over the room, which takes long to build. */
+  leave() {
+    this.close();
+    return this.view;
+  }
   dispose() {
+    this.view.dispose();
+    this.close();
+  }
+  private close() {
     this.hud.root.replaceChildren();
     this.hud.root.className = "";
     this.hud.root.hidden = false;
-    this.view.dispose();
     this.audio.motion();
   }
 }

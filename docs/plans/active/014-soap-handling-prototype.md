@@ -2,7 +2,7 @@
 
 ## Status
 
-Prototype, finished. [Plan 015](015-soap-handling-release.md) moved its code into the game and removed its page. The paths and commands below describe it as it was.
+Prototype, finished. [Plan 015](../completed/015-soap-handling-release.md) moved its code into the game and removed its page. The paths and commands below describe it as it was.
 
 - First version, Firm: the owner said it didn't feel like soap yet.
 - Second version, Loose: closer to soap.

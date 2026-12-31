@@ -1,14 +1,29 @@
-import { AIR_TIME, TRICK_WINDOW, pose } from "@soap/physics";
+import { AIR_TIME, TRICK_WINDOW, pose, wrap, type Pose } from "@soap/physics";
 import type { Replay } from "./replay";
 import type { Driver } from "./controls";
-import type { Race, Moment } from "./race";
+import type { Moment, Obstacle, Race } from "./race";
+import { jetOf, rooms, thingOf } from "./rooms";
 import type { Options } from "./profile";
 import { icon } from "./icons";
 import { bars, nextTarget, place, timeText } from "./catalog";
 import { round } from "./title";
 
-function map(race: Race) {
-  const path = race.loop.path;
+/** How much of the road the map brightens ahead of the bar, in meters. A road
+ * crosses itself so often that only the part ahead can be followed. */
+const LIT = 420;
+
+/** The road from above. */
+function outline({ loop }: Race) {
+  // A point every three metres, about as close as the line is wide.
+  const count = Math.round(loop.length / 3);
+  return Array.from({ length: count }, (_, i) =>
+    loop.sample((i * loop.length) / count, pose()),
+  );
+}
+const corners = (path: Pose[]) =>
+  path.map((p) => p.x.toFixed(1) + "," + (-p.z).toFixed(1));
+
+function map(race: Race, path: Pose[]) {
   const xs = path.map((p) => p.x),
     zs = path.map((p) => -p.z);
   const x = Math.min(...xs),
@@ -17,15 +32,15 @@ function map(race: Race) {
     h = Math.max(...zs) - y;
   const size = Math.max(w, h);
   const r = size / 35;
-  const points = path
-    .filter((_, i) => i % 6 === 0)
-    .map((p) => p.x.toFixed(1) + "," + (-p.z).toFixed(1))
-    .join(" ");
-  const line = `M${points} Z`;
+  const line = `M${corners(path).join(" ")} Z`;
+  const start = path[0]!;
+  const lit = (color: string, width: number) =>
+    `<polyline class="lit" fill="none" stroke="${color}" stroke-width="${r * width}" stroke-linejoin="round" stroke-linecap="round"/>`;
   return `<svg class="map" viewBox="${x - r * 2} ${y - r * 2} ${w + r * 4} ${h + r * 4}" aria-label="Circuit map">
     <path d="${line}" fill="none" stroke="#062360b0" stroke-width="${r * 2.5}" stroke-linejoin="round"/>
-    <path d="${line}" fill="none" stroke="#eeffff" stroke-width="${r * 1.18}" stroke-linejoin="round"/>
-    <rect x="${-r * 1.43}" y="${-r * 0.48}" width="${r * 2.86}" height="${r * 0.96}" fill="#1b224a"/>
+    <path d="${line}" fill="none" stroke="#7f9fc9" stroke-width="${r * 0.8}" stroke-linejoin="round"/>
+    ${lit("#062360", 2.3) + lit("#ffffff", 1.3)}
+    <rect transform="translate(${start.x} ${-start.z}) rotate(${(start.yaw * 180) / Math.PI})" x="${-r * 1.43}" y="${-r * 0.48}" width="${r * 2.86}" height="${r * 0.96}" fill="#1b224a"/>
     ${[...race.field]
       .reverse()
       .map(
@@ -35,18 +50,10 @@ function map(race: Race) {
       .join("")}
   </svg>`;
 }
-const crash = {
-  bath: "Quack!",
-  kitchen: "Splat!",
-  office: "Clack!",
-  laundry: "Pop!",
-  toys: "Boing!",
-  arcade: "Bzzt!",
-};
+/** Tips about what's ahead come this many meters before it. */
+const TIP_AHEAD = 130;
 const goDuration = 0.72;
 const messages: Partial<Record<Moment, string>> = {
-  sticky: "Sticky!",
-  pad: "Go go go!",
   pickup: "+1 Boost",
   jump: "Air time!",
   trick: "Roll boost!",
@@ -65,6 +72,9 @@ export class HUD {
   private rank;
   private speed;
   private pins;
+  private lit;
+  private road;
+  private lastLit = -1;
   private boosts;
   private countdown;
   private message;
@@ -87,6 +97,8 @@ export class HUD {
     label: string,
     private rival: Replay | null,
   ) {
+    const path = outline(race);
+    this.road = corners(path);
     const target = race.solo ? nextTarget(race.track, previous) : "";
     root.innerHTML = `
       <div class="speed-lines" aria-hidden="true"></div>
@@ -100,8 +112,9 @@ export class HUD {
         ${previous ? `<span class="pb">Best ${timeText(previous)}</span>` : ""}<div class="split" hidden></div></div>
         ${round("pause", "Pause (Esc)", "pause")}
       </div>
-      ${map(race)}
+      ${map(race, path)}
       <div class="dial">
+        <div class="tow">${icon("fast")}Passing mode</div>
         <div class="velocity">${mark("speed")}<small>km/h</small></div>
         <div class="power">${icon("bolt").repeat(3)}</div>
         <div class="boost-prompt"><kbd>Shift</kbd> Boost</div>
@@ -124,6 +137,7 @@ export class HUD {
     this.lap = get("lap");
     this.speed = get("speed");
     this.pins = root.querySelectorAll<SVGCircleElement>(".pin");
+    this.lit = root.querySelectorAll<SVGPolylineElement>(".lit");
     this.boosts = root.querySelectorAll<SVGElement>(".power .bolt");
     this.message = get("event");
     this.mouse = get("pointer");
@@ -153,15 +167,17 @@ export class HUD {
       );
     }
   }
-  announce(event: Moment) {
-    const text =
-      event === "lap"
-        ? this.race.lap === this.race.track.laps
-          ? "Final lap!"
-          : "Lap " + this.race.lap
-        : event === "hit"
-          ? crash[this.race.track.room]
-          : messages[event];
+  private words(event: Moment, thing?: Obstacle) {
+    const { race } = this;
+    const { room, laps } = race.track;
+    if (event === "lap")
+      return race.lap === laps ? "Final lap!" : "Lap " + race.lap;
+    if (thing && event !== "pickup")
+      return thingOf(room, thing, race.features).word;
+    return messages[event];
+  }
+  announce(event: Moment, thing?: Obstacle) {
+    const text = this.words(event, thing);
     if (!text) return;
     this.message.textContent = text;
     this.message.classList.toggle(
@@ -172,6 +188,52 @@ export class HUD {
     this.messageEnd =
       Math.max(goDuration, this.race.elapsed) + (event === "lap" ? 1.26 : 0.78);
     this.messageQueued = true;
+  }
+  /** Brightens the road ahead on the map. */
+  private light(distance: number) {
+    const { road, lit, race } = this;
+    const { length } = race.loop;
+    const from = Math.floor((wrap(distance, length) / length) * road.length);
+    if (from === this.lastLit) return;
+    this.lastLit = from;
+    const count = Math.round((LIT / length) * road.length);
+    const points = Array.from(
+      { length: count },
+      (_, i) => road[(from + i) % road.length],
+    ).join(" ");
+    for (const line of lit) line.setAttribute("points", points);
+  }
+  /** What to do about the next thing on the road, the first time it comes up. */
+  private tip(roll: string) {
+    const { loop, features, player, solo, elapsed, track } = this.race;
+    const { spills, pads } = rooms[track.room];
+    const { distance } = player.bar;
+    const { path, jets, leaps } = loop;
+    const near = (at: number) => at > distance && at - distance < TIP_AHEAD;
+    /** One of the first few things of these kinds, if it's just ahead. */
+    const next = (few: number, ...kinds: Obstacle["kind"][]) =>
+      features
+        .filter((f) => kinds.includes(f.kind))
+        .slice(0, few)
+        .find((f) => near(f.at));
+    const jet = path.find(distance, jets);
+    if (jet) return jetOf(track.room, jets.indexOf(jet)).tip;
+    if (
+      loop.canRoll(player.bar) ||
+      leaps.some(([edge]) => near(path.marks[edge]!))
+    )
+      return `Hold ${roll} over the edge to roll`;
+    if (path.find(distance, leaps)) return "";
+    if (next(1, "ramp")) return `Hold ${roll} in the air to roll`;
+    // Spills and pads take turns, so the first few are one of each.
+    const thing =
+      next(spills.length, "sticky") ??
+      next(pads.length, "pad") ??
+      next(1, "block", "sweep");
+    if (thing) return thingOf(track.room, thing, features).tip;
+    if (!solo && elapsed > 13.5 && elapsed < 19)
+      return "Follow another soap's rainbow mark to speed up and pass";
+    return undefined;
   }
   update(driver: Driver, options: Options) {
     const { race } = this;
@@ -216,6 +278,7 @@ export class HUD {
       );
     }
     this.root.classList.toggle("surge", me.turbo > 0 && !race.player.finish);
+    this.root.classList.toggle("towed", race.towed);
     this.root.classList.toggle("flag", !!race.player.finish);
     this.pins.forEach((dot, i) => {
       const r = race.field[race.field.length - 1 - i]!;
@@ -223,6 +286,7 @@ export class HUD {
       dot.setAttribute("cx", String(q.x));
       dot.setAttribute("cy", String(-q.z));
     });
+    this.light(me.distance);
     this.message.hidden = this.lastCount !== "" || this.messageEnd <= seconds;
     if (this.messageQueued && !this.message.hidden) {
       this.animate(this.message);
@@ -251,6 +315,9 @@ export class HUD {
             ? "Right click to roll!"
             : "Space to roll!"
           : "";
+    // Once is enough, so only on the first lap. The keys are shown first.
+    if (options.hints && race.lap === 1 && this.hold.hidden)
+      hint = this.tip(driver.mouse ? "right click" : "Space") ?? hint;
     if (driver.rear && seconds > 0) hint = "Rear view";
     if (this.currentHint !== hint) {
       this.hint.textContent = hint;

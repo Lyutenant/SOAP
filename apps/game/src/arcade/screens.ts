@@ -7,7 +7,6 @@ import {
   medal,
   medals,
   nextTarget,
-  themes,
   timeText,
   place,
   points,
@@ -15,6 +14,7 @@ import {
   type Mode,
 } from "./catalog";
 import { icon, type Icon } from "./icons";
+import { rooms } from "./rooms";
 import { round } from "./title";
 import { standings, type Award, type Profile, type Tour } from "./profile";
 import type { Race } from "./race";
@@ -70,7 +70,7 @@ export function trackPicker(p: Profile, mode: Mode) {
       </button>`;
       })
       .join("")}</div>
-    ${footer(p, trial ? "Beat your ghost and earn a medal on each circuit." : "Pick a circuit and beat five rivals.")}
+    ${footer(p, trial ? "Beat your ghost and earn a medal." : "Beat five rivals to the flag.")}
   </div></section>`;
 }
 export function cupPicker(p: Profile) {
@@ -78,7 +78,7 @@ export function cupPicker(p: Profile) {
     ${heading("Grand Prix", difficulty(p))}
     <div class="cups">${cups
       .map((cup, i) => {
-        const resume = p.tour?.cup === i;
+        const resume = p.tour?.cup === cup.name;
         const level = resume ? p.tour!.difficulty : p.difficulty;
         const best = p.placings[level][cup.name];
         return `<button class="cup" data-action="cup" data-id="${i}">
@@ -96,17 +96,8 @@ export function cupPicker(p: Profile) {
 export function garage(p: Profile, i: number) {
   const b = bars[i]!;
   const available = b.unlocked(p);
-  const progress = [
-    0,
-    0,
-    0,
-    p.bubbles,
-    p.drifts,
-    0,
-    triedCircuits(p),
-    cups.filter((c) => p.medals[c.name] === 1).length,
-  ][i]!;
-  const total = [0, 0, 0, 15, 10, 0, 3, 2][i]!;
+  const progress = [0, 0, 0, p.bubbles, p.drifts, 0, triedCircuits(p), 0][i]!;
+  const total = [0, 0, 0, 15, 10, 0, 3, 0][i]!;
   const counter = total ? `<small>${progress} / ${total}</small>` : "";
   const stat = (label: string, value: number) =>
     `<div class="stat"><span>${label}</span><i><b style="width:${value * 100}%"></b></i></div>`;
@@ -151,8 +142,9 @@ export function help() {
         ${row(["Esc"], "Pause")}
       </div>
       <div class="lessons">
-        <article>${icon("race")}<div><h3>Slide into turns</h3><p>A bar of soap has no front and no brakes. End-on it runs fast. Sideways it slows down and digs in. Every lap leaves more soap on the road, which makes it faster and more slippery.</p></div></article>
-        <article>${icon("bolt")}<div><h3>Throw and boost</h3><p>Hold Space in a turn to throw the bar round it. Collect lightning bubbles to boost with Shift. On ramps, hold Space to roll and boost on landing.</p></div></article>
+        <article>${icon("race")}<div><h3>Slide into turns</h3><p>A bar of soap has no front and no brakes. End-on it runs fast. Sideways it slows down and digs in.</p></div></article>
+        <article>${icon("fast")}<div><h3>Follow and pass</h3><p>A soap's rainbow mark lasts a second and pulls along whoever follows. Running water and paper rollers carry you on too. Spills slow you down.</p></div></article>
+        <article>${icon("bolt")}<div><h3>Throw and boost</h3><p>Hold Space in a turn to throw the bar round it. Collect lightning bubbles to boost with Shift. Hold Space at the edge of a gap to roll and boost on landing.</p></div></article>
         <article>${icon("keys")}<div><h3>Prefer a mouse?</h3><p>Hold the left button to accelerate and steer toward the pointer. Hold the right button to throw the bar. Click the wheel to boost.</p></div></article>
       </div>
     </div>
@@ -206,7 +198,7 @@ export function confirmDialog(
 export function loading(track: Circuit) {
   return `<div class="screen loading">
     <img src="${photo(track)}" alt="">
-    <div><span class="eyebrow">${themes[track.room].label}</span>
+    <div><span class="eyebrow">${rooms[track.room].title}</span>
     <h2>${track.title}</h2><div class="loader"></div></div>
   </div>`;
 }
@@ -239,7 +231,7 @@ export function results(race: Race, award: Award, tour: Tour | null) {
         ? "Victory!"
         : "Race complete";
   const title = tour
-    ? `${cups[tour.cup]!.name} · ${tour.difficulty} · Round ${tour.round} of 3`
+    ? `${tour.cup} · ${tour.difficulty} · Round ${tour.round} of 3`
     : trial
       ? race.track.title
       : `${race.track.title} · ${race.difficulty}`;

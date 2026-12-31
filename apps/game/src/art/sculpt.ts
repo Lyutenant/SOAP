@@ -25,7 +25,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const zero: Point = [0, 0, 0];
 
 // Assemble one indexed mesh per spatial chunk. Colors are authored in sRGB.
-// The fourth channel carries a surface finish for the shared candy shader.
+// The fourth channel says what the surface is made of, as in kit/surface.ts.
 export class Sculpt {
   private positions: number[] = [];
   private normals: number[] = [];
@@ -35,8 +35,6 @@ export class Sculpt {
   private matrix = Matrix.Identity();
   private normal = new Vector3();
   private position = new Vector3();
-
-  constructor(private detail = 1) {}
 
   get size() {
     return this.positions.length / 3;
@@ -129,7 +127,7 @@ export class Sculpt {
     const half = size.map((x) => x / 2) as Point;
     const r = Math.min(...half, radius);
     const body = half.map((h) => h - r) as Point;
-    steps = Math.max(1, Math.round(steps * this.detail));
+    steps = Math.max(1, steps);
     const count = r ? steps * 2 + 1 : 1;
     const sample = (i: number, a: number) => {
       if (!r) return i === 0 ? -half[a]! : half[a]!;
@@ -175,7 +173,7 @@ export class Sculpt {
 
   egg([x, y, z]: Point, radii: Point, paint: Paint, finish = 0.38, sides = 16) {
     const [a, b, c] = radii;
-    sides = Math.max(6, Math.round(sides * this.detail));
+    sides = Math.max(6, sides);
     const rings = Math.ceil(sides / 2);
     this.grid(
       sides,
@@ -213,7 +211,7 @@ export class Sculpt {
     finish = 0.34,
     sides = 24,
   ) {
-    sides = Math.max(7, Math.round(sides * this.detail));
+    sides = Math.max(7, sides);
     const end = profile.length - 1;
     this.grid(
       sides,
@@ -278,7 +276,7 @@ export class Sculpt {
     finish = 0.32,
     sides = 9,
   ) {
-    sides = Math.max(5, Math.round(sides * this.detail));
+    sides = Math.max(5, sides);
     let side = new Vector3(0, 1, 0);
     for (let j = 0; j < path.length; j++) {
       const p = path[j]!;

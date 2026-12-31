@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The owner approved a five-point summary of the decision below on 2026-12-26. The work follows [plan 015](../plans/active/015-soap-handling-release.md).
+Accepted. The owner approved a five-point summary of the decision below on 2026-12-26. The work follows [plan 015](../plans/completed/015-soap-handling-release.md).
 
 It amends [ADR 006](ADR-006-desktop-release.md), which kept the race physics and save keys unchanged.
 
@@ -52,4 +52,4 @@ The prototype only covered a solo run of Bubble Bay. For this decision, scripted
 - Rivals need a new driver. This is the largest and least certain part.
 - Existing players lose their times and ghosts. The old save stays in the browser untouched, so an older version would still find it.
 - Wild Berry unlocks after 10 drift boosts, which no longer exist. It becomes 10 throws and keeps the count so far.
-- [Plan 015](../plans/active/015-soap-handling-release.md) lists the steps. The circuit format, packages and dependencies don't change.
+- [Plan 015](../plans/completed/015-soap-handling-release.md) lists the steps. The circuit format, packages and dependencies don't change.

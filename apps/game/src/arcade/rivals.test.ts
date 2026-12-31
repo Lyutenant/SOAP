@@ -1,78 +1,150 @@
 import { describe, expect, it } from "vitest";
 import { racingInput } from "@soap/physics";
-import { courses, type Difficulty } from "./catalog";
+import { bars, courses, difficulties, type Difficulty } from "./catalog";
 import { Race } from "./race";
-import { drive } from "./standIn";
+import { StandIn } from "./standIn";
 
-// Wide limits on scripted drivers. They catch a broken difficulty, while the
+// Wide limits on scripted players. They catch a broken difficulty, while the
 // exact feel is left to playtesting. They run dozens of whole races, which takes
 // longer than Vitest's usual 5 s on a slow machine.
-describe("rivals", { timeout: 30_000 }, () => {
-  const place = (
-    track: (typeof courses)[number],
-    difficulty: Difficulty,
-    seed: number,
-    steers: boolean,
-  ) => {
-    const race = new Race(track, 0, difficulty, false, undefined, seed);
-    const { input } = race.player;
-    input.throttle = 1;
-    while (!race.player.finish && race.elapsed < 240) {
-      // An unhurried player: five decisions a second and wide bends.
-      if (steers && race.ticks % 12 === 0) drive(race, "steer", 0, 17);
-      race.step(input);
-    }
-    expect(race.player.finish).toBeGreaterThan(0);
-    return race.position;
-  };
-  const sweep = (difficulty: Difficulty, steers: boolean) =>
-    courses.flatMap((track) =>
-      [1, 2, 3].map((seed) => place(track, difficulty, seed, steers)),
-    );
-  const mean = (places: number[]) =>
-    places.reduce((a, b) => a + b, 0) / places.length;
-
-  it("never lets a player win Chill without steering", () => {
-    const places = sweep("Chill", false);
-    expect(Math.min(...places)).toBeGreaterThan(1);
-  });
-  it("keeps an unhurried driver in contention and orders the three classes", () => {
-    const chill = sweep("Chill", true),
-      sport = sweep("Sport", true),
-      turbo = sweep("Turbo", true);
-    expect(mean(chill)).toBeLessThan(mean(sport));
-    expect(mean(sport)).toBeLessThan(mean(turbo));
-    expect(mean(chill)).toBeLessThan(3);
-    expect(turbo.filter((p) => p < 6).length).toBeGreaterThan(turbo.length / 2);
-  });
-  it("keeps rivals off the rails, moving and throwing the bar into bends", () => {
-    for (const track of courses) {
-      const race = new Race(track, 0, "Turbo", false, undefined, 1);
+describe.each(courses.map((c) => [c.title, c] as const))(
+  "rivals on %s",
+  { timeout: 60_000 },
+  (_, track) => {
+    const seeds = [1, 2, 3, 4];
+    /** One race. The player's nerve is 1 for an expert, 0.5 for a casual player
+     * and 0.3 for a newcomer, or 0 to only hold W. Some players look for marks. */
+    const run = (
+      difficulty: Difficulty,
+      nerve: number,
+      seed: number,
+      skin = 0,
+      follows = false,
+    ) => {
+      const race = new Race(track, skin, difficulty, false, [], seed);
+      const { player } = race;
       const rivals = race.field.slice(1);
+      const driver = new StandIn(0, nerve, seed);
+      const hold = { ...racingInput(), throttle: 1 };
       const slow = rivals.map(() => 0);
-      const input = { ...racingInput(), throttle: 1 };
-      let rails = 0;
-      while (!race.player.finish && race.elapsed < 240) {
-        race.step(input);
-        rivals.forEach(({ bar }, i) => {
-          if (bar.wallHit) rails++;
-          slow[i] = race.elapsed > 5 && bar.speed < 5 ? slow[i]! + 1 : 0;
-          expect(slow[i]).toBeLessThan(120);
-        });
+      let near = 0,
+        towed = 0;
+      while (!player.finish && race.elapsed < 400) {
+        driver.aim(race, follows);
+        race.step(nerve ? driver.drive(race.loop, player.bar) : hold);
+        for (const { grid } of rivals)
+          if (race.marks.leaders[grid]! >= 0) towed++;
+        const close = rivals.some(
+          ({ bar, finish }) =>
+            !finish && Math.abs(bar.distance - player.bar.distance) < 15,
+        );
+        if (close) near++;
+        for (const [i, { bar, finish }] of rivals.entries()) {
+          const stuck = !finish && race.elapsed > 5 && bar.speed < 5;
+          slow[i] = stuck ? slow[i]! + 1 : 0;
+          if (slow[i]! > 120) throw new Error(`Stuck at ${bar.distance} m`);
+        }
       }
-      expect(rails / rivals.length).toBeLessThanOrEqual(4);
-      expect(rivals.some((r) => r.drifts > 0)).toBe(true);
-    }
-  });
-  it("varies rivals by seed and repeats them exactly for the same seed", () => {
-    const run = (seed: number) => {
-      const race = new Race(courses[1]!, 0, "Sport", false, undefined, seed);
-      const input = racingInput();
-      input.throttle = 1;
-      for (let i = 0; i < 1800; i++) race.step(input);
-      return race.field.map((r) => r.bar.distance);
+      expect(player.finish).toBeGreaterThan(0);
+      return {
+        place: race.position,
+        time: player.finish,
+        near: near / race.ticks,
+        towed: towed / race.ticks / rivals.length,
+        hits: rivals.reduce((sum, r) => sum + r.crashes, 0) / rivals.length,
+        throws: rivals.reduce((sum, r) => sum + r.drifts, 0),
+        bubbles: rivals.reduce((sum, r) => sum + r.pickups, 0),
+      };
     };
-    expect(run(7)).toEqual(run(7));
-    expect(run(7)).not.toEqual(run(8));
-  });
-});
+    const mean = (values: number[]) =>
+      values.reduce((a, b) => a + b, 0) / values.length;
+    const done = new Map<string, ReturnType<typeof average>>();
+    /** Averages over the seeds. Each pairing races only once. */
+    const sweep = (difficulty: Difficulty, nerve: number, follows = false) => {
+      const key = `${difficulty} ${nerve} ${follows}`;
+      if (!done.has(key)) done.set(key, average(difficulty, nerve, follows));
+      return done.get(key)!;
+    };
+    const average = (
+      difficulty: Difficulty,
+      nerve: number,
+      follows: boolean,
+    ) => {
+      const runs = seeds.map((seed) =>
+        run(difficulty, nerve, seed, 0, follows),
+      );
+      const over = (key: keyof (typeof runs)[number]) =>
+        mean(runs.map((r) => r[key]));
+      return {
+        place: over("place"),
+        time: over("time"),
+        near: over("near"),
+        towed: over("towed"),
+        hits: over("hits"),
+        throws: over("throws"),
+        bubbles: over("bubbles"),
+      };
+    };
+
+    it("never lets a player win by only holding W, with any soap", () => {
+      for (const skin of bars.keys())
+        expect(run("Chill", 0, skin, skin).place).toBeGreaterThan(1);
+    });
+    it("stays near a casual player, and gets harder with each level", () => {
+      const [chill, sport, turbo] = difficulties.map((d) => sweep(d, 0.5));
+      for (const { near } of [chill!, sport!, turbo!])
+        expect(near).toBeGreaterThan(0.4);
+      // Four races are too few to tell how far apart the two harder levels are
+      // outside the bathroom.
+      const apart = track.room === "bathroom" ? 1 : 0;
+      expect(chill!.place).toBeLessThan(sport!.place - 1);
+      expect(sport!.place).toBeLessThan(turbo!.place - apart);
+    });
+    it("waits for a newcomer on Chill and still races an expert on Turbo", () => {
+      const newcomer = sweep("Chill", 0.3),
+        expert = sweep("Turbo", 1);
+      expect(newcomer.near).toBeGreaterThan(0.7);
+      expect(newcomer.place).toBeLessThanOrEqual(4);
+      expect(expert.near).toBeGreaterThan(0.4);
+      expect(expert.place).toBeGreaterThan(2);
+      expect(expert.place).toBeLessThan(5);
+    });
+    it("tells the player when a rival's mark pulls, until the flag", () => {
+      const race = new Race(track, 0, "Chill", false, [], 1);
+      let towed = 0;
+      while (race.elapsed < 20) {
+        race.step({ ...racingInput(), throttle: 1 });
+        if (race.towed) towed++;
+      }
+      expect(towed).toBeGreaterThan(60);
+      race.player.finish = race.elapsed;
+      expect(race.towed).toBe(false);
+    });
+    it("rewards following marks, for the player and for rivals", () => {
+      const steady = sweep("Sport", 0.5),
+        follower = sweep("Sport", 0.5, true);
+      expect(steady.towed).toBeGreaterThan(0.35);
+      expect(follower.time).toBeLessThan(steady.time - 3);
+      expect(follower.place).toBeLessThanOrEqual(steady.place);
+    });
+    it.each(difficulties)(
+      "keeps %s rivals off the rails and moving",
+      (level) => {
+        const { hits, throws, bubbles } = sweep(level, 0.5);
+        expect(hits).toBeLessThanOrEqual(4);
+        expect(throws).toBeGreaterThan(1);
+        expect(bubbles).toBeGreaterThan(5);
+      },
+    );
+    it("vary by seed, and repeat exactly for the same seed", () => {
+      const after = (seed: number) => {
+        const race = new Race(track, 0, "Sport", false, undefined, seed);
+        for (let i = 0; i < 1800; i++)
+          race.step({ ...racingInput(), throttle: 1 });
+        return race.field.map((r) => r.bar.distance);
+      };
+      expect(after(7)).toEqual(after(7));
+      expect(after(7)).not.toEqual(after(8));
+    });
+  },
+);

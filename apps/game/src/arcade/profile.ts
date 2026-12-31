@@ -5,11 +5,13 @@ import {
   cups,
   difficulties,
   points,
+  retired,
   type Cup,
   type Difficulty,
   type Progress,
 } from "./catalog";
 import { FIELD_SIZE, type Race } from "./race";
+import { forgetReplay } from "./replay";
 
 export const cameras = ["Chase", "Wide", "Soap cam"] as const;
 export type CameraView = (typeof cameras)[number];
@@ -25,7 +27,8 @@ export interface Options {
   quality: "Auto" | "High" | "Low";
 }
 export interface Tour {
-  cup: number;
+  /** Its name. Saves from v0.1.0 have a number here, of a cup that is gone. */
+  cup: string;
   round: number;
   skin: number;
   difficulty: Difficulty;
@@ -69,18 +72,21 @@ export function blankProfile(): Profile {
     },
   };
 }
-const profileKey = "soap-racer:arcade:v2";
-/** Saves from v0.0.1, before the soap handling. Read, but never written. */
-const oldProfileKey = "soap-racer:arcade:v1";
+const profileKey = "soap-racer:arcade:v3";
+/** Saves from v0.1.0 and v0.0.1. Read, but never written, because an old version
+ * that is still open would drop what it doesn't know. */
+const oldProfileKeys = ["soap-racer:arcade:v2", "soap-racer:arcade:v1"];
 const nat = (x: unknown, max = 1e7): x is number =>
   typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= max;
+const validTime = (x: unknown): x is number =>
+  typeof x === "number" && x > 0 && x < 86400;
 function object(x: unknown): x is Record<string, unknown> {
   return !!x && typeof x === "object" && !Array.isArray(x);
 }
 function validTour(t: unknown): t is Tour {
   if (
     !object(t) ||
-    !nat(t.cup, cups.length - 1) ||
+    !cups.some(({ name }) => name === t.cup) ||
     !nat(t.round, 2) ||
     t.round === 0 ||
     !nat(t.skin, bars.length - 1)
@@ -118,15 +124,18 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
     if (object(table))
       for (const { id } of courses) {
         const time = table[id];
-        if (typeof time === "number" && time > 0 && time < 86400)
-          p[key][id] = time;
+        if (validTime(time)) p[key][id] = time;
       }
   }
-  const { pastTrials } = raw;
-  if (Array.isArray(pastTrials))
-    p.pastTrials = courses
-      .map((c) => c.id)
-      .filter((id) => pastTrials.includes(id));
+  const past = new Set<unknown>(
+    Array.isArray(raw.pastTrials) ? raw.pastTrials : [],
+  );
+  const { trials } = raw;
+  if (object(trials))
+    for (const id of retired.circuits) if (validTime(trials[id])) past.add(id);
+  p.pastTrials = [...retired.circuits, ...courses.map((c) => c.id)].filter(
+    (id) => past.has(id),
+  );
   if (object(raw.placings)) {
     const events = [...courses.map((c) => c.id), ...cups.map((c) => c.name)];
     for (const difficulty of difficulties) {
@@ -141,7 +150,7 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
   }
   const medals = raw.medals;
   if (object(medals))
-    for (const { name } of cups) {
+    for (const name of [...retired.cups, ...cups.map((c) => c.name)]) {
       const v = medals[name];
       if (nat(v, 6) && v > 0) p.medals[name] = v;
     }
@@ -170,27 +179,16 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
 
 const reducedMotion = () =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-/** Times from before the soap handling can't be compared with new ones, so
- * they go. Everything the player earned or chose stays. */
-function carryOver(old: Profile): Profile {
-  return {
-    ...old,
-    pastTrials: Object.keys(old.trials),
-    trials: {},
-    records: {},
-  };
-}
 function loadProfile() {
-  let raw: string | null, old: string | null;
+  let raw: string | null = null;
   try {
-    raw = localStorage.getItem(profileKey);
-    old = raw === null ? localStorage.getItem(oldProfileKey) : null;
+    for (const key of [profileKey, ...oldProfileKeys])
+      raw ??= localStorage.getItem(key);
   } catch {
     return null;
   }
   try {
-    const p = readProfile(JSON.parse(raw ?? old ?? "null"), reducedMotion());
-    return old === null ? p : carryOver(p);
+    return readProfile(JSON.parse(raw ?? "null"), reducedMotion());
   } catch {
     return readProfile(null, reducedMotion());
   }
@@ -226,6 +224,7 @@ export class ProfileStore {
       keepBest(p[key], stored[key]);
     for (const level of difficulties)
       keepBest(p.placings[level], stored.placings[level]);
+    p.pastTrials = [...new Set([...p.pastTrials, ...stored.pastTrials])];
     // Never switch the active championship underneath a running race.
     if (reviewCup && JSON.stringify(p.tour) === JSON.stringify(base.tour)) {
       p.tour = stored.tour;
@@ -253,6 +252,7 @@ export class ProfileStore {
     if (prior !== other) next.tour = stored.tour;
     try {
       localStorage.setItem(profileKey, JSON.stringify(next));
+      for (const id of retired.circuits) forgetReplay(id);
     } catch {
       return "unavailable";
     }
@@ -263,7 +263,7 @@ export class ProfileStore {
 
 export function startCup(p: Profile, cup: Cup): Tour {
   return {
-    cup: cups.indexOf(cup),
+    cup: cup.name,
     round: 0,
     skin: p.skin,
     difficulty: p.difficulty,
@@ -299,11 +299,11 @@ export function award(p: Profile, race: Race, tour: Tour | null) {
       tour.scores[grid] = tour.scores[grid]! + points[i]!;
     });
     tour.round++;
-    const cup = cups[tour.cup]!;
-    if (tour.round === cup.tracks.length) {
+    const { name, tracks } = cups.find((cup) => cup.name === tour.cup)!;
+    if (tour.round === tracks.length) {
       const result = standings(tour).indexOf(0) + 1;
-      placings[cup.name] = Math.min(placings[cup.name] ?? Infinity, result);
-      p.medals[cup.name] = Math.min(p.medals[cup.name] ?? Infinity, result);
+      placings[name] = Math.min(placings[name] ?? Infinity, result);
+      p.medals[name] = Math.min(p.medals[name] ?? Infinity, result);
       p.tour = null;
     } else p.tour = tour;
   }

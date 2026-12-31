@@ -1,9 +1,4 @@
-import {
-  AIR_TIME,
-  RAMP_HEIGHT,
-  Soap,
-  PHYSICS_STEP_SECONDS as DT,
-} from "@soap/physics";
+import { AIR_TIME, Soap, PHYSICS_STEP_SECONDS as DT } from "@soap/physics";
 import type { Race } from "./race";
 
 // Quantized poses every 100ms. Never replay executable input or let a
@@ -12,6 +7,8 @@ const stride = 4;
 const sampleRate = 6;
 const interval = DT * sampleRate;
 const maxFrames = 3601;
+// 360 km/h, in centimetres a sample. The fastest bars reach about 300.
+const maxMove = 1000;
 // The bar spins freely and its angle isn't wrapped. This allows 1,500 turns.
 const maxYaw = 1e6;
 // At most one bounded best recording per built-in circuit. Use the same
@@ -89,7 +86,8 @@ export class Replay {
       : interval;
   }
 
-  read(ticks: number) {
+  /** Moves the ghost. With its race, it climbs the ramps on the way. */
+  read(ticks: number, race?: Race) {
     const seconds = ticks * DT;
     if (seconds >= this.duration) return false;
     const frame = Math.min(Math.floor(ticks / sampleRate), this.last - 1);
@@ -102,17 +100,14 @@ export class Replay {
     // Flight is a countdown. Its takeoff jumps from zero to AIR_TIME.
     // Interpolating through that discontinuity would pop the ghost up
     // to the apex before it reached the lip.
-    this.bar.ramp = 0;
     const nextFlight = this.frames[start + 3 + stride]! / 100;
     if (this.frames[start + 3] === 0 && nextFlight > 0) {
       const remaining = nextFlight + (1 - t) * span;
       this.bar.flight = remaining > AIR_TIME ? 0 : remaining;
-      if (!this.bar.flight)
-        this.bar.ramp =
-          RAMP_HEIGHT * Math.max(0, 1 - (remaining - AIR_TIME) * 7);
     } else {
       this.bar.flight = this.channel(start + 3, t);
     }
+    this.bar.ramp = (!this.bar.flight && race?.rampUnder(this.bar)) || 0;
     return true;
   }
   /** Interpolate a reference split at this exact point on the circuit.
@@ -172,11 +167,16 @@ export function validFrames(frames: unknown, time: number): frames is number[] {
       return false;
     if (
       i &&
-      (distance < frames[i - stride] || distance > frames[i - stride] + 700)
+      (distance < frames[i - stride] || distance > frames[i - stride] + maxMove)
     )
       return false;
   }
   return true;
+}
+
+/** Drops the saved ghost of a circuit that is gone. */
+export function forgetReplay(id: string) {
+  localStorage.removeItem(key(id));
 }
 
 export function loadReplay(id: string, time: number | undefined) {

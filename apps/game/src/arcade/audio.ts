@@ -3,8 +3,28 @@ import type { Soap } from "@soap/physics";
 import type { Moment } from "./race";
 import type { Options } from "./profile";
 
+/** What the things in a room sound like. */
+export type Sound =
+  | "splash"
+  | "squelch"
+  | "thud"
+  | "squeak"
+  | "clang"
+  | "clack"
+  | "whirr"
+  | "rip";
+/** What rushes round a bar on its way up, and what carries it on. */
+export type Flow = "water" | "steam" | "rollers" | "wind";
+/** How high each one hisses. */
+const HISS: Record<Flow, number> = {
+  water: 1500,
+  steam: 5200,
+  rollers: 3100,
+  wind: 820,
+};
 type Cue =
-  | Moment
+  | Exclude<Moment, "pad" | "sticky" | "hit">
+  | Sound
   | "select"
   | "move"
   | "back"
@@ -13,6 +33,9 @@ type Cue =
   | "win"
   | "pause"
   | "unlock";
+/** Where the hum of a mark starts and where it ends up. */
+const HUM_LOW = 98;
+const HUM_HIGH = 262;
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 interface Buses {
@@ -21,6 +44,10 @@ interface Buses {
   noise: AudioBuffer;
   wind: GainNode;
   windFilter: BiquadFilterNode;
+  water: GainNode;
+  waterFilter: BiquadFilterNode;
+  hum: GainNode;
+  humTone: OscillatorNode;
   pan: StereoPannerNode;
 }
 
@@ -69,8 +96,30 @@ export class AudioDirector {
       wind.gain.value = 0;
       const pan = ctx.createStereoPanner();
       src.connect(windFilter).connect(wind).connect(pan).connect(fx);
+      const waterFilter = ctx.createBiquadFilter();
+      const water = ctx.createGain();
+      water.gain.value = 0;
+      src.connect(waterFilter).connect(water).connect(fx);
       src.start();
-      this.buses = { fx, music, noise, wind, windFilter, pan };
+      const humTone = ctx.createOscillator();
+      humTone.type = "triangle";
+      humTone.frequency.value = HUM_LOW;
+      const hum = ctx.createGain();
+      hum.gain.value = 0;
+      humTone.connect(hum).connect(fx);
+      humTone.start();
+      this.buses = {
+        fx,
+        music,
+        noise,
+        wind,
+        windFilter,
+        water,
+        waterFilter,
+        hum,
+        humTone,
+        pan,
+      };
       this.volume();
       this.timer = window.setInterval(() => this.schedule(), 76);
       this.schedule();
@@ -204,14 +253,7 @@ export class AudioDirector {
       if (i % 4 === 2 || (race && bar % 4 === 3 && i > 11))
         this.hiss(out, t, 8900, i === 14 ? 0.132 : 0.081, 0.059);
       if (part.bass.includes(i)) {
-        const walking = this.song === "office";
-        const tone = walking
-          ? Math.floor(i / 4)
-          : i === 7 || i === 10
-            ? 2
-            : i === 14
-              ? 1
-              : 0;
+        const tone = i === 7 || i === 10 ? 2 : i === 14 ? 1 : 0;
         const bass = hz(key - 12 + chord[tone]!);
         this.tone(
           out,
@@ -233,11 +275,6 @@ export class AudioDirector {
           this.tone(out, t, "triangle", f * 2, step * 1.47, 0.015);
         }
       }
-      if (this.song === "kitchen" && (i === 5 || i === 11 || i === 15)) {
-        this.tone(out, t, "sine", i === 11 ? 366 : 277, 0.103, 0.086, 141);
-      }
-      if (this.song === "office" && i % 4 === 3)
-        this.hiss(out, t, 1738, 0.041, 0.091);
       const hit = part.hits.indexOf(i);
       if (hit < 0 || (this.song === "menu" && bar % 4 < 2)) continue;
       if (!this.finalLap && bar % 4 === 3 && i > 9) continue;
@@ -250,66 +287,74 @@ export class AudioDirector {
     }
   }
   private lead(part: Score, out: GainNode, t: number, f: number, step: number) {
-    if (part.voice === "pulse") {
-      this.tone(out, t, "square", f, step * 1.76, 0.028, f, 0.006, step * 0.47);
-      this.tone(
-        out,
-        t + 0.006,
-        "triangle",
-        f * 0.501,
-        step * 3.88,
-        0.086,
-        f * 0.498,
-        0.014,
-        step * 0.66,
-      );
-    } else if (part.voice === "marimba") {
-      this.tone(out, t, "sine", f, step * 3.38, 0.113, f * 0.997, 0.004);
-      this.tone(out, t, "sine", f * 3.989, 0.086, 0.044, f * 4, 0.002);
-      this.tone(out, t + 0.009, "triangle", f * 2, 0.16, 0.037);
-    } else if (part.voice === "pluck") {
-      this.tone(out, t, "triangle", f, step * 4, 0.093, f, 0.006, step * 0.38);
-      this.tone(out, t + 0.014, "sine", f * 2, step * 2.28, 0.047);
-      this.tone(out, t, "sine", f * 3, 0.091, 0.027);
-    } else {
-      this.tone(
-        out,
-        t,
-        "triangle",
-        f,
-        step * 4.12,
-        0.073,
-        f * 1.003,
-        0.016,
-        step * 0.67,
-      );
-      this.tone(out, t + 0.009, "sine", f * 2, step * 2.28, 0.044);
-      if (part.voice === "bell")
-        this.tone(out, t, "sine", f * 2.996, step * 2.78, 0.018);
-    }
+    this.tone(
+      out,
+      t,
+      "triangle",
+      f,
+      step * 4.12,
+      0.073,
+      f * 1.003,
+      0.016,
+      step * 0.67,
+    );
+    this.tone(out, t + 0.009, "sine", f * 2, step * 2.28, 0.044);
+    if (part.voice === "bell")
+      this.tone(out, t, "sine", f * 2.996, step * 2.78, 0.018);
     this.tone(out, t + step * 3, "sine", f, step * 4, 0.019);
   }
 
-  motion(bar?: Soap, finalLap = false) {
+  /** `flow` is what rushes round the bar, and `towed` whether it's on the mark
+   * of another soap. */
+  motion(bar?: Soap, finalLap = false, flow?: Flow, towed = false) {
     if (!this.buses || !this.context) return;
     const now = this.context.currentTime;
     this.finalLap = finalLap;
-    const drive = bar && !this.paused && !bar.flight ? bar.speed / 45 : 0;
+    const drive =
+      bar && !this.paused && !bar.flight && !bar.gap ? bar.speed / 45 : 0;
     this.buses.pan.pan.setTargetAtTime((bar?.steer ?? 0) * 0.52, now, 0.081);
     // The wider the bar slides, the louder it scrubs, with Space or without.
     const spray = Math.max(
       bar ? bar.broadside * 0.073 : 0,
       bar?.turbo ? 0.052 : 0,
     );
+    // In the air nothing scrubs, and only the wind is left.
+    const air =
+      bar && (bar.gap || bar.flight) && !this.paused ? bar.speed / 45 : 0;
     this.buses.wind.gain.setTargetAtTime(
-      drive * (0.047 + spray * 0.74),
+      drive * (0.047 + spray * 0.74) + air * 0.21,
       now,
       0.073,
     );
     this.buses.windFilter.frequency.setTargetAtTime(
-      427 + drive * 2154 + spray * 19400,
+      427 + drive * 2154 + spray * 19400 + air * 260,
       now,
       0.071,
+    );
+    this.buses.water.gain.setTargetAtTime(
+      flow && drive ? 0.19 : 0,
+      now,
+      flow ? 0.09 : 0.24,
+    );
+    // The hum climbs for as long as the mark pulls.
+    const pulled = towed && drive > 0;
+    this.buses.hum.gain.setTargetAtTime(
+      pulled ? 0.085 : 0,
+      now,
+      pulled ? 0.06 : 0.16,
+    );
+    this.buses.humTone.frequency.setTargetAtTime(
+      pulled ? HUM_HIGH : HUM_LOW,
+      now,
+      pulled ? 0.9 : 0.4,
+    );
+    // None of them ever sounds quite the same twice.
+    this.buses.waterFilter.frequency.setTargetAtTime(
+      HISS[flow ?? "water"] +
+        420 * Math.sin(now * 7.3) +
+        260 * Math.sin(now * 17.9),
+      now,
+      0.05,
     );
   }
 
@@ -354,91 +399,90 @@ export class AudioDirector {
         pop(702, 1157, 0.143);
         pop(1122, 1634, 0.21, 0.083, 0.12);
         break;
-      case "jump":
-        pop(244, 946, 0.47);
-        this.hiss(out, t, 754, 0.44, 0.112, 3.18);
-        break;
       case "trick":
         pop(495, 989, 0.15);
         pop(741, 1479, 0.31, 0.123);
         this.hiss(out, t, 1016, 0.58, 0.32, 3.65);
         break;
-      case "land":
-        this.hiss(out, t, 819, 0.36, 0.38);
-        pop(118, 44, 0.18, 0, 0.21);
+      case "jump":
+        this.hiss(out, t, 430, 0.62, 0.3, 2.6);
         break;
-      case "hit":
-        // The same collision impulse gets a different voice in each room.
-        pop(157, 48, 0.199, 0, 0.232, "triangle");
-        switch (this.song) {
-          case "bath":
-            pop(659, 386, 0.21, 0, 0.14, "sawtooth");
-            pop(554, 361, 0.162, 0.143, 0.111, "triangle");
-            break;
-          case "kitchen":
-            this.hiss(out, t, 2820, 0.283, 0.39, 0.29);
-            for (let j = 0; j < 5; j++)
-              pop(
-                463 + j * 83,
-                165 + j * 40,
-                0.105,
-                0.028 * j,
-                0.18 - j * 0.024,
-              );
-            break;
-          case "office":
-            this.hiss(out, t, 2400, 0.085, 0.41);
-            pop(364, 123, 0.068, 0, 0.135, "square");
-            pop(483, 201, 0.052, 0.078, 0.094, "square");
-            pop(1220, 1220, 0.324, 0.111, 0.105);
-            break;
-          case "laundry":
-            this.hiss(out, t, 3400, 0.243, 0.256, 1.39);
-            pop(181, 949, 0.146);
-            pop(420, 1620, 0.156, 0.051, 0.121);
-            pop(610, 921, 0.117, 0.174, 0.076);
-            break;
-          case "toys":
-            for (let j = 0; j < 5; j++) {
-              const f = 53 * (8 - j);
-              pop(
-                f * 0.74,
-                f * 1.56,
-                0.084,
-                0.083 * j,
-                0.172 - j * 0.019,
-                "triangle",
-              );
-              pop(
-                f * 1.56,
-                f * 0.79,
-                0.061,
-                0.083 * j + 0.042,
-                0.137 - j * 0.019,
-              );
-            }
-            break;
-          case "arcade":
-            [82, 75, 70, 62, 51, 45].forEach((n, j) =>
-              pop(hz(n), hz(n - 2), 0.079, 0.051 * j, 0.095, "square"),
-            );
-            break;
+      case "land":
+        // Wet soap on tiles: the slap, the weight and the water it throws.
+        this.hiss(out, t, 1900, 0.09, 0.62);
+        this.hiss(out, t + 0.02, 760, 0.5, 0.42, 0.45);
+        pop(104, 37, 0.29, 0, 0.36);
+        break;
+      case "splash":
+        // Into the water of a tap.
+        this.hiss(out, t, 2600, 0.34, 0.4, 0.5);
+        this.hiss(out, t + 0.03, 900, 0.6, 0.26, 2.2);
+        break;
+      case "squelch":
+        // Into the toothpaste, and stuck.
+        this.hiss(out, t, 520, 0.42, 0.5, 0.42);
+        pop(210, 74, 0.34, 0, 0.2);
+        pop(330, 120, 0.12, 0.2, 0.09);
+        break;
+      case "thud":
+        // Something hard and hollow, such as a brush or a cork.
+        this.hiss(out, t, 1500, 0.06, 0.5);
+        pop(238, 118, 0.12, 0, 0.3, "triangle");
+        pop(92, 40, 0.24, 0, 0.32);
+        break;
+      case "squeak":
+        // Air pressed out of a rubber duck, then drawn back in.
+        pop(92, 40, 0.2, 0, 0.26);
+        pop(880, 1290, 0.13, 0, 0.1, "sawtooth");
+        pop(1180, 760, 0.2, 0.14, 0.07, "sawtooth");
+        this.hiss(out, t, 3100, 0.24, 0.12, 1.4);
+        break;
+      case "clang":
+        // A bath plug and its chain.
+        this.hiss(out, t, 1500, 0.06, 0.45);
+        pop(104, 42, 0.26, 0, 0.32);
+        for (const [f, delay] of [
+          [1230, 0],
+          [1874, 0.01],
+          [2390, 0.09],
+          [2710, 0.16],
+        ] as const)
+          pop(f, f * 0.995, 0.36, delay, 0.045);
+        break;
+      case "clack":
+        // Steel balls, and the ones that they set going.
+        for (const [delay, level] of [
+          [0, 0.2],
+          [0.085, 0.12],
+          [0.155, 0.07],
+        ] as const) {
+          this.hiss(out, t + delay, 5200, 0.03, level * 2);
+          pop(2960, 2890, 0.16, delay, level * 0.6);
+          pop(4410, 4380, 0.09, delay, level * 0.3);
         }
+        pop(110, 46, 0.2, 0, 0.26);
+        break;
+      case "whirr":
+        // Paper drawn in between rollers.
+        this.hiss(out, t, 1500, 0.55, 0.3, 2.4);
+        for (let i = 0; i < 9; i++)
+          pop(330 + i * 21, 210, 0.035, i * 0.045, 0.07, "triangle");
+        break;
+      case "rip":
+        // Tape pulled off something, in little jerks.
+        for (let i = 0; i < 8; i++)
+          this.hiss(out, t + i * 0.037, 2300 + i * 330, 0.045, 0.34);
+        pop(180, 70, 0.26, 0, 0.18);
         break;
       case "bump":
         this.hiss(out, t, 1376, 0.226, 0.28);
         pop(164, 52, 0.27, 0, 0.29, "triangle");
         pop(587, 281, 0.14, 0.031, 0.081);
         break;
-      case "sticky":
-        pop(390, 109, 0.395, 0, 0.121, "triangle");
-        pop(340, 156, 0.244, 0.163);
-        break;
       case "reset":
         pop(257, 732, 0.31);
         break;
       case "turbo":
-      case "pad":
         this.hiss(out, t, 570, 0.69, 0.343, 5.35);
         pop(113, 336, 0.45, 0, 0.19, "triangle");
         pop(461, 1142, 0.36, 0.055, 0.1);

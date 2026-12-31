@@ -1,26 +1,56 @@
 import { test, expect, type Page } from "@playwright/test";
-import type { Tour } from "../src/arcade/profile";
+import type { Circuit } from "@soap/track-schema";
 
 // Exercise the public menu and real input events. The debug probe only
 // reads state, and cannot set a lap time or take control of a racer.
 test.use({ viewport: { width: 960, height: 600 } });
-test.setTimeout(60_000);
+test.setTimeout(180_000);
 const command = (page: Page, name: string) =>
   page.locator(`[data-action="${name}"]`).first();
+/** The menu has a whole room behind it, which takes long to light without a
+ * graphics card. */
+const menu = (page: Page) =>
+  expect(page.locator(".mode")).toHaveCount(4, { timeout: 90_000 });
+declare global {
+  interface Window {
+    said: string[];
+  }
+}
+/** The last message that the game showed in passing. On a slow machine it can
+ * be gone before the test looks, so the page writes them all down. */
+const said = (page: Page) =>
+  expect.poll(() => page.evaluate(() => window.said.at(-1)));
 async function enter(page: Page) {
+  await page.addInitScript(() => {
+    window.said = [];
+    new MutationObserver((changes) => {
+      for (const { target } of changes)
+        if (target instanceof HTMLElement && target.matches(".toast"))
+          window.said.push(`${target.role}: ${target.textContent}`);
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto("/?debug=1");
-  await expect(page.locator(".mode")).toHaveCount(4, { timeout: 20_000 });
+  await menu(page);
 }
 const state = (page: Page) => page.evaluate(() => window.__ARCADE__!());
-const phase = (page: Page, expected: string) =>
+const phase = (page: Page, expected: string, timeout = 60_000) =>
   page.waitForFunction(
     (expected) => window.__ARCADE__?.().phase === expected,
     expected,
-    { timeout: 20_000 },
+    { timeout },
   );
-// Both courses used here open gently and then turn right.
+// It opens gently and then turns left.
 const firstBend = (page: Page) =>
-  page.waitForFunction(() => (window.__ARCADE__?.().distance ?? 0) > 78);
+  page.waitForFunction(() => (window.__ARCADE__?.().distance ?? 0) > 50);
+/** Errors on the page. Broken shaders only show up in the console. */
+function watch(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  return errors;
+}
 
 test("desktop entry, keyboard selection, garage and persistent settings", async ({
   page,
@@ -43,7 +73,7 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   await page.mouse.move(775, 308, { steps: 5 });
   await page.mouse.up();
   await page.locator(".swatch").nth(7).click();
-  await expect(page.locator(".locked")).toContainText("Win both");
+  await expect(page.locator(".locked")).toContainText("Win the cup");
   await page.locator(".swatch").nth(1).click();
   await command(page, "equip").click();
   await command(page, "settings").click();
@@ -59,6 +89,7 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   await page.keyboard.press("Escape");
   await page.keyboard.press("m");
   await page.reload();
+  await menu(page);
   await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
   await command(page, "settings").click();
   await expect(page.locator('[data-slider="music"]')).toHaveValue("23");
@@ -72,9 +103,18 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   await expect(page.locator("body")).toHaveClass(/calm/);
   await page.keyboard.press("Escape");
   await command(page, "timer").click();
-  await expect(page.locator(".course")).toHaveCount(6);
+  const cards = page.locator(".course");
+  await expect(cards).toHaveCount(3);
   await expect(page.locator(".equip")).toContainText("Fresh Mint");
   await expect(page.locator(".target").first()).toContainText("Bronze");
+  // The cards are side by side, between the buttons above and below them.
+  await expect(cards.nth(0)).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowRight");
+  await expect(cards.nth(1)).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".equip")).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".course.selected")).toHaveCount(1);
   await command(page, "ghost").click();
   await expect(command(page, "ghost")).toContainText("off");
   expect(errors).toEqual([]);
@@ -94,9 +134,7 @@ test("a mute confirmation cannot hide the warning when the browser blocks saves"
   await enter(page);
   await page.keyboard.press("m");
   await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
-  await expect(page.getByRole("alert")).toContainText(
-    "until you reload or close this tab",
-  );
+  await said(page).toMatch(/^alert: .* until you reload or close this tab/);
 });
 
 test("muting an older tab preserves another tab's time trial and unlock", async ({
@@ -116,10 +154,10 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   await other.goto("/save-writer");
   await other.evaluate(() =>
     localStorage.setItem(
-      "soap-racer:arcade:v2",
+      "soap-racer:arcade:v3",
       JSON.stringify({
         finishes: 1,
-        trials: { "bubble-bay": 58.2 },
+        trials: { "the-plunge": 158.2 },
         options: { music: 0.18 },
       }),
     ),
@@ -129,19 +167,19 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   // a later user action there. Storage propagation crosses processes.
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem("soap-racer:arcade:v2")),
+      page.evaluate(() => localStorage.getItem("soap-racer:arcade:v3")),
     )
-    .toContain("58.2");
+    .toContain("158.2");
   await other.close();
   await page.keyboard.press("m");
   await expect(command(page, "sound")).toHaveAccessibleName("Enable sound");
   expect(
     await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("soap-racer:arcade:v2")!),
+      JSON.parse(localStorage.getItem("soap-racer:arcade:v3")!),
     ),
   ).toMatchObject({
     finishes: 1,
-    trials: { "bubble-bay": 58.2 },
+    trials: { "the-plunge": 158.2 },
     options: { music: 0.18, muted: true },
   });
   await command(page, "soap").click();
@@ -152,39 +190,81 @@ test("muting an older tab preserves another tab's time trial and unlock", async 
   await expect(page.locator(".course .timer")).toHaveCount(1);
 });
 
-test("quick race handles keyboard and mouse, pauses on blur and leaves without awarding a result", async ({
+test("a save from v0.1.0 keeps its soaps, without its maps and its cup", async ({
   page,
 }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (err) => errors.push(err.message));
-  page.on("console", (m) => {
-    if (m.type() === "error" && /shader/i.test(m.text())) errors.push(m.text());
-  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const save = {
+    finishes: 31,
+    wins: 6,
+    drifts: 90,
+    bubbles: 80,
+    skin: 7,
+    trials: { "bubble-bay": 61, "desk-derby": 82, "neon-nights": 97 },
+    records: { "bubble-bay": 60 },
+    medals: { "Splash Cup": 1, "Turbo Cup": 1 },
+    tour: {
+      cup: 1,
+      round: 1,
+      skin: 7,
+      difficulty: "Turbo",
+      scores: [12, 9, 7, 5, 3, 1],
+      order: [0, 1, 2, 3, 4, 5],
+    },
+  };
+  await page.addInitScript(
+    (save) =>
+      localStorage.setItem("soap-racer:arcade:v2", JSON.stringify(save)),
+    save,
+  );
+  await enter(page);
+  await command(page, "trophy").click();
+  await expect(page.locator(".cup-start")).toContainText("Start cup");
+  await page.keyboard.press("Escape");
+  await command(page, "soap").click();
+  await expect(page.locator(".tally")).toHaveText("8 / 8");
+  await expect(page.locator(".stats h3")).toHaveText("Midnight");
+  await page.keyboard.press("Escape");
+  await command(page, "timer").click();
+  await expect(page.locator(".course")).toHaveCount(3);
+  await expect(page.locator(".course .timer")).toHaveCount(0);
+});
+
+// Without a graphics card, the room takes long to build and to draw.
+const SLOW = 300_000;
+const small = { width: 640, height: 360 };
+
+test("quick race handles keyboard and mouse, pauses on blur, starts again and leaves without awarding a result", async ({
+  page,
+}) => {
+  test.setTimeout(SLOW);
+  await page.setViewportSize(small);
+  const errors = watch(page);
   await enter(page);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await phase(page, "ready");
-  expect(await state(page)).toMatchObject({
-    track: "bubble-bay",
-    distance: -16,
-    rank: 6,
-  });
+  await phase(page, "ready", 90_000);
+  const grid = { track: "the-plunge", distance: -16, elapsed: 0, rank: 6 };
+  expect(await state(page)).toMatchObject(grid);
   await page.keyboard.down("w");
   await phase(page, "countdown");
-  await phase(page, "racing");
+  await phase(page, "racing", 60_000);
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 13);
+  // The map brightens the road ahead.
+  const ahead = page.locator(".map .lit").last();
+  await expect(ahead).toHaveAttribute("points", /^-?\d/);
   await page.keyboard.down("q");
   await expect(page.locator(".instruction")).toHaveText("Rear view");
   await page.keyboard.up("q");
   await firstBend(page);
-  await page.keyboard.down("d");
+  await page.keyboard.down("a");
   await page.keyboard.down("Space");
-  await page.waitForFunction(() => window.__ARCADE__?.().drifts === 1);
-  await page.keyboard.up("d");
+  await page.waitForFunction(() => window.__ARCADE__!().drifts! > 0);
+  await page.keyboard.up("a");
   await page.keyboard.up("Space");
   await page.keyboard.up("w");
   await page.keyboard.press("r");
-  await page.mouse.move(254, 341);
+  await page.mouse.move(170, 205);
   await page.mouse.down();
   await page.waitForFunction(() => (window.__ARCADE__?.().offset ?? 0) < -0.5);
   await expect(page.locator(".pointer")).toBeVisible();
@@ -202,6 +282,10 @@ test("quick race handles keyboard and mouse, pauses on blur and leaves without a
     stopped.elapsed!,
   );
   await page.keyboard.press("Escape");
+  await command(page, "restart").click();
+  await phase(page, "ready");
+  expect(await state(page)).toMatchObject(grid);
+  await page.keyboard.press("Escape");
   await command(page, "quit").click();
   await command(page, "back").click();
   await expect(command(page, "resume")).toBeVisible();
@@ -209,60 +293,31 @@ test("quick race handles keyboard and mouse, pauses on blur and leaves without a
   await command(page, "home").click();
   await expect(page.locator(".modes")).toBeVisible();
   expect(
-    await page.evaluate(() => localStorage.getItem("soap-racer:arcade:v2")),
+    await page.evaluate(() => localStorage.getItem("soap-racer:arcade:v3")),
   ).toBeNull();
   expect(errors).toEqual([]);
-});
-
-test("resume a saved cup in its original class and protect it when changing cups", async ({
-  page,
-}) => {
-  const tour: Tour = {
-    cup: 1,
-    round: 1,
-    skin: 0,
-    difficulty: "Turbo",
-    scores: [12, 9, 7, 5, 3, 1],
-    order: [0, 1, 2, 3, 4, 5],
-  };
-  const p = { tour, difficulty: "Chill" };
-  await page.addInitScript(
-    (p) => localStorage.setItem("soap-racer:arcade:v2", JSON.stringify(p)),
-    p,
-  );
-  await enter(page);
-  await command(page, "trophy").click();
-  await expect(page.locator(".cup").last()).toContainText(
-    "Resume round 2 · Turbo",
-  );
-  await page.locator(".cup").first().click();
-  await expect(page.locator(".confirm")).toContainText("Switch cups?");
-  await page.keyboard.press("Escape");
-  await page.locator(".cup").last().click();
-  await phase(page, "ready");
-  expect((await state(page)).track).toBe("toybox-twist");
-  await expect(page.locator(".grid-description")).toContainText("Turbo Cup");
-  await expect(page.locator(".grid-description")).toContainText("Round 2");
 });
 
 test("a time trial can start with just the pointer, without rivals", async ({
   page,
 }) => {
+  test.setTimeout(SLOW);
+  await page.setViewportSize(small);
+  const errors = watch(page);
   await enter(page);
   await command(page, "timer").click();
-  await page.locator(".course").last().click();
-  await phase(page, "ready");
+  await page.getByRole("button", { name: "The Plunge" }).click();
+  await phase(page, "ready", 90_000);
   await expect(page.locator(".rank")).toHaveCount(0);
-  await page.mouse.move(486, 350);
+  await page.mouse.move(324, 210);
   await page.mouse.down();
-  await phase(page, "racing");
+  await phase(page, "racing", 60_000);
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 21);
   await firstBend(page);
-  await page.mouse.move(1000, 350);
+  await page.mouse.move(2, 210);
   await page.mouse.down({ button: "right" });
-  await page.waitForFunction(() => window.__ARCADE__?.().drifts === 1);
+  await page.waitForFunction(() => window.__ARCADE__!().drifts! > 0);
   await page.mouse.up({ button: "right" });
-  // The opening curve can carry the bar through a bubble on the way here.
   const charges = (await state(page)).boost!;
   await page.mouse.down({ button: "middle" });
   await page.mouse.up({ button: "middle" });
@@ -274,9 +329,113 @@ test("a time trial can start with just the pointer, without rivals", async ({
   await expect(page.locator(".trial-target")).toContainText("Bronze");
   expect(await state(page)).toMatchObject({
     rank: 1,
-    track: "neon-nights",
+    track: "the-plunge",
     lap: 1,
   });
+  for (const view of ["Wide camera", "Soap cam", "Chase camera"]) {
+    await page.keyboard.press("c");
+    await said(page).toBe("status: " + view);
+  }
+  await page.keyboard.press("Escape");
+  await command(page, "restart").click();
+  await phase(page, "ready");
+  expect(await state(page)).toMatchObject({ distance: -16, elapsed: 0 });
+  expect(errors).toEqual([]);
+});
+
+test("one visit can race in every room", async ({ page }) => {
+  test.setTimeout(3 * SLOW);
+  await page.setViewportSize(small);
+  const errors = watch(page);
+  await enter(page);
+  for (const [title, track] of [
+    ["The Plunge", "the-plunge"],
+    ["Boiling Point", "boiling-point"],
+    ["Paper Jam", "paper-jam"],
+  ]) {
+    await command(page, "race").click();
+    await page.getByRole("button", { name: title }).click();
+    await phase(page, "ready", 90_000);
+    expect(await state(page)).toMatchObject({ track, distance: -16, rank: 6 });
+    await page.keyboard.down("w");
+    await phase(page, "racing", 60_000);
+    await page.waitForFunction(() => window.__ARCADE__!().distance! > 20);
+    await page.keyboard.up("w");
+    await page.keyboard.press("Escape");
+    await command(page, "quit").click();
+    await command(page, "home").click();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a saved cup goes on with its last round, in the office", async ({
+  page,
+}) => {
+  test.setTimeout(SLOW);
+  await page.setViewportSize(small);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "soap-racer:arcade:v3",
+      JSON.stringify({
+        tour: {
+          cup: "Soap Cup",
+          round: 2,
+          skin: 0,
+          difficulty: "Sport",
+          scores: [21, 21, 14, 8, 8, 2],
+          order: [1, 0, 2, 4, 3, 5],
+        },
+      }),
+    ),
+  );
+  const errors = watch(page);
+  await enter(page);
+  await command(page, "trophy").click();
+  await expect(page.locator(".round-shot")).toHaveCount(3);
+  await page.getByText("Resume round 3").click();
+  await phase(page, "ready", 90_000);
+  expect(await state(page)).toMatchObject({ track: "paper-jam", rank: 6 });
+  expect(errors).toEqual([]);
+});
+
+test("the menu and a race are drawn without WebGL 2 too", async ({ page }) => {
+  test.setTimeout(SLOW);
+  await page.setViewportSize(small);
+  await page.addInitScript(() => {
+    const { prototype } = HTMLCanvasElement;
+    const original = prototype.getContext as (
+      this: HTMLCanvasElement,
+      kind: string,
+      options?: unknown,
+    ) => RenderingContext | null;
+    prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      options?: unknown,
+    ) {
+      if (kind.endsWith("webgl2")) return null;
+      // Keeps the picture, so that the test can look at it.
+      const kept = { ...(options as object), preserveDrawingBuffer: true };
+      return original.call(this, kind, kept);
+    } as typeof prototype.getContext;
+  });
+  // An empty picture has one color.
+  const drawn = () =>
+    page.waitForFunction(() => {
+      const small = document.createElement("canvas").getContext("2d")!;
+      const world = document.querySelector<HTMLCanvasElement>("#world")!;
+      small.drawImage(world, 0, 0, 32, 18);
+      const { data } = small.getImageData(0, 0, 32, 18);
+      return new Set(new Uint32Array(data.buffer)).size > 100;
+    });
+  const errors = watch(page);
+  await enter(page);
+  await drawn();
+  await command(page, "timer").click();
+  await page.getByRole("button", { name: "The Plunge" }).click();
+  await phase(page, "ready", 90_000);
+  await drawn();
+  expect(errors).toEqual([]);
 });
 
 test("old bookmarks open the desktop menu without fetching an external track", async ({
@@ -288,22 +447,20 @@ test("old bookmarks open the desktop menu without fetching an external track", a
     if (/\.(glb|wasm)$|\/(index|track)\.json$/.test(path)) requests.push(path);
   });
   await page.goto("/?lab=1&track=test-flat");
-  await expect(command(page, "race")).toBeVisible({ timeout: 20_000 });
+  await menu(page);
   await command(page, "race").click();
-  await expect(page.locator(".course")).toHaveCount(6);
+  await expect(page.locator(".course")).toHaveCount(3);
   expect(requests).toEqual([]);
 });
 
-test("the single-file edition loads six cards and starts a race without the network", async ({
+test("the single-file edition loads its cards and starts a race without the network", async ({
   page,
   context,
 }) => {
-  const errors: string[] = [];
+  test.setTimeout(SLOW);
+  await page.setViewportSize(small);
+  const errors = watch(page);
   const network: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
   page.on("request", (request) => {
     if (/^https?:/.test(request.url())) network.push(request.url());
   });
@@ -313,44 +470,66 @@ test("the single-file edition loads six cards and starts a race without the netw
     import.meta.url,
   );
   await page.goto(game.href);
-  await expect(command(page, "race")).toBeVisible({ timeout: 15_000 });
+  await menu(page);
   await command(page, "race").click();
   const cards = page.locator(".course img");
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(3);
   await cards.evaluateAll((images) =>
     Promise.all(images.map((img) => (img as HTMLImageElement).decode())),
   );
   await page.locator(".course").nth(1).click();
-  await phase(page, "ready");
+  await phase(page, "ready", 90_000);
   await page.keyboard.down("ArrowUp");
-  await phase(page, "racing");
+  await phase(page, "racing", 60_000);
   await page.waitForFunction(
     () => (window.__ARCADE__!().distance ?? -16) > -12,
   );
-  expect((await state(page)).track).toBe("citrus-sprint");
+  expect((await state(page)).track).toBe("boiling-point");
   expect(network).toEqual([]);
   expect(errors).toEqual([]);
 });
 
+/** A small level ring with one gap, since a lap of The Plunge has thousands of
+ * frames. It takes the name of the first circuit. */
+const ring: Circuit = {
+  id: "the-plunge",
+  title: "Ring",
+  room: "bathroom",
+  width: 22,
+  laps: 3,
+  targets: [10, 20, 30],
+  points: Array.from({ length: 24 }, (_, i) => {
+    const turn = (i * Math.PI) / 12;
+    return [60 * Math.sin(turn), 60 * Math.cos(turn), 40, 0];
+  }),
+  ride: { speed: 50, grip: 2.8, jets: [[4, 6]], leaps: [[12, 13]] },
+  features: [],
+};
+
 test("three laps save the ghost at the flag and award the podium exactly once", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 640, height: 360 });
+  test.setTimeout(2 * SLOW);
+  await page.setViewportSize(small);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/circuits.json*", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: "export default " + JSON.stringify([ring]),
+    }),
+  );
+  const errors = watch(page);
   const start = Date.UTC(2026, 0, 1);
   await page.clock.install({ time: new Date(start) });
   await enter(page);
   await command(page, "timer").click();
   await page.locator(".course").first().click();
-  await phase(page, "ready");
+  await phase(page, "ready", 90_000);
   // Step the browser clock, leaving all production simulation, display and
   // input code in place. A 250 ms frame advances at most 15 fixed steps.
   await expect(page.locator("body")).toHaveClass(/calm/);
   const studioFrame = (await state(page)).studioFrame;
-  await page.clock.pauseAt(new Date(start + 60000));
+  await page.clock.pauseAt(new Date(start + SLOW));
   await page.keyboard.down("w");
   await page.keyboard.press("Shift");
   for (let frame = 0; frame < 10; frame++) await page.clock.fastForward(250);
@@ -374,17 +553,17 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   expect((await state(page)).scale).toBeLessThan(1);
   const saved = () =>
     page.evaluate(() =>
-      JSON.parse(localStorage.getItem("soap-racer:arcade:v2")!),
+      JSON.parse(localStorage.getItem("soap-racer:arcade:v3")!),
     );
   const flag = await saved();
   expect(flag.finishes).toBe(1);
   const tape = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("soap-racer:ghost:v2:bubble-bay")!),
+    JSON.parse(localStorage.getItem("soap-racer:ghost:v2:the-plunge")!),
   );
-  expect(tape.time).toBe(flag.trials["bubble-bay"]);
-  expect(tape.frames.length).toBeGreaterThan(1000);
+  expect(tape.time).toBe(flag.trials["the-plunge"]);
+  expect(tape.frames.length).toBeGreaterThan(500);
   await page.clock.resume();
-  await expect(page.locator(".finish")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".finish")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".ranking li")).toHaveCount(3);
   // Reduced motion still paints the new podium over the final race frame.
   await page.waitForFunction(
@@ -398,9 +577,9 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   await page.reload();
   await command(page, "timer").click();
   await page.locator(".course").first().click();
-  await phase(page, "ready");
+  await phase(page, "ready", 90_000);
   await page.keyboard.down("w");
-  await expect(page.locator(".split")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".split")).toBeVisible({ timeout: 90_000 });
   await page.keyboard.up("w");
   expect(errors).toEqual([]);
 });
