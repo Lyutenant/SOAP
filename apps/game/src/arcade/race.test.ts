@@ -24,6 +24,10 @@ const brakes: [string, Press][] = [
     (driver, down) => driver.key(code, down),
   ]),
   ["the right button", (driver, down) => driver.pointer(down ? 2 : 0, 0.5)],
+  [
+    "a thumb",
+    (driver, down) => (down ? driver.press(1, "brake") : driver.lift(1)),
+  ],
 ];
 
 describe("desktop controls", () => {
@@ -172,6 +176,90 @@ describe("desktop controls", () => {
     driver.pointer(1, 0.3);
     driver.key("KeyA", true);
     expect(driver.byMouse).toBe(true);
+  });
+});
+
+describe("a finger on the screen", () => {
+  it("steers for as long as it holds a side", () => {
+    const driver = new Driver();
+    driver.press(1, "left");
+    expect(driver.read(ROAD)).toEqual({ ...GO, steer: -1 });
+    expect(driver.way).toBe(-1);
+    // Over to the other side.
+    driver.slide(1, "right");
+    expect(driver.read(ROAD)).toEqual({ ...GO, steer: 1 });
+    driver.lift(1);
+    expect(driver.read(ROAD)).toEqual(GO);
+  });
+  it("only brakes at the bottom, unless it slides there from a side", () => {
+    const driver = new Driver();
+    driver.press(1, "brake");
+    expect(driver.read(ROAD)).toEqual(BRAKE);
+    driver.slide(1, "right");
+    expect(driver.read(ROAD)).toEqual({ ...GO, steer: 1 });
+    driver.slide(1, "brake");
+    expect(driver.read(ROAD)).toEqual(THROW);
+    driver.slide(1, "left");
+    expect(driver.read(ROAD)).toEqual({ ...GO, steer: -1 });
+  });
+  it("lets another finger steer once it slid to the brake", () => {
+    const driver = new Driver();
+    driver.press(1, "right");
+    driver.slide(1, "brake");
+    driver.press(2, "left");
+    expect(driver.read(ROAD)).toEqual({ ...THROW, steer: -1 });
+  });
+  it("steers while others brake and boost, until each one lifts", () => {
+    const driver = new Driver();
+    driver.press(1, "right");
+    driver.press(2, "brake");
+    driver.press(3, "boost");
+    expect(driver.read(ROAD)).toEqual({ ...THROW, boost: true });
+    expect(driver.read(ROAD)).toEqual(THROW);
+    // Another finger on the brake changes nothing, and neither does the mouse.
+    driver.press(4, "brake");
+    driver.pointer(0, 0.1);
+    driver.lift(2);
+    expect(driver.read(ROAD)).toEqual(THROW);
+    driver.lift(1);
+    expect(driver.read(ROAD)).toEqual(BRAKE);
+    driver.lift(4);
+    expect(driver.read(ROAD)).toEqual(GO);
+  });
+  it("goes straight with both sides held, like the keys", () => {
+    const driver = new Driver();
+    driver.press(1, "right");
+    driver.press(2, "left");
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.lift(1);
+    expect(driver.read(ROAD).steer).toBe(-1);
+    driver.key("KeyD", true);
+    expect(driver.read(ROAD).steer).toBe(0);
+  });
+  it("spends a boost for each tap, but not for sliding over the button", () => {
+    const driver = new Driver();
+    for (let i = 0; i < 2; i++) {
+      driver.press(1, "boost");
+      driver.slide(1, "left");
+      expect(driver.way).toBe(0);
+      driver.lift(1);
+      expect(driver.read(ROAD)).toEqual({ ...GO, boost: true });
+      expect(driver.read(ROAD)).toEqual(GO);
+    }
+    driver.press(1, "right");
+    driver.slide(1, "boost");
+    expect(driver.read(ROAD)).toEqual({ ...GO, steer: 1 });
+  });
+  it("has to land again after a pause", () => {
+    const driver = new Driver();
+    driver.press(1, "right");
+    driver.press(2, "brake");
+    driver.clear();
+    driver.slide(1, "left");
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.lift(1);
+    driver.press(1, "left");
+    expect(driver.read(ROAD)).toEqual({ ...GO, steer: -1 });
   });
 });
 

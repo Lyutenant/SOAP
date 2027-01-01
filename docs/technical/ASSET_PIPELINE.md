@@ -1,6 +1,6 @@
 # Asset Pipeline
 
-## Desktop arcade
+## Arcade
 
 The soap, the rooms with their furniture, the road and what's on it are authored in TypeScript in `apps/game/src/art/`. `Sculpt` combines indexed shapes into spatial batches with a shared vertex format. Vertex RGB is the base color. Alpha selects a material finish. The road's shader uses track UV coordinates, so changes to the surface never affect collision or grip. The light in a room is worked out on the graphics card while it's built, and stored at the corners of the shapes.
 

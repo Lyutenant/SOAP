@@ -62,6 +62,32 @@ const messages: Partial<Record<Moment, string>> = {
   finish: "Finish!",
 };
 
+/** What to press, for each way to play. */
+const words = {
+  keys: {
+    steer: "",
+    brake: "Hold Space to brake, and steer to throw it sideways",
+    press: "Press Space",
+    roll: "Space to roll!",
+    boost: "Tap Shift to spend a boost",
+  },
+  mouse: {
+    steer: "Hold the left mouse button to steer",
+    brake:
+      "Hold the right mouse button to brake, and steer to throw it sideways",
+    press: "Press the right mouse button",
+    roll: "Right click to roll!",
+    boost: "Click the wheel to boost",
+  },
+  touch: {
+    steer: "Hold the left or right side to steer",
+    brake: "Steer, then slide down to Brake to throw it sideways",
+    press: "Tap Brake",
+    roll: "Tap Brake to roll!",
+    boost: "Tap Boost to spend one",
+  },
+};
+
 const mark = (name: string) => `<span class="${name}"></span>`;
 export class HUD {
   private time;
@@ -80,6 +106,8 @@ export class HUD {
   private message;
   private hint;
   private mouse;
+  /** Whether the player has steered with a finger. */
+  private steered = false;
   private point = pose();
   private messageEnd = 0;
   private messageQueued = false;
@@ -101,6 +129,9 @@ export class HUD {
     this.road = corners(path);
     const target = race.solo ? nextTarget(race.track, previous) : "";
     root.innerHTML = `
+      <div class="side left" data-hold="left"><span>Steer</span>${icon("next")}</div>
+      <div class="side right" data-hold="right"><span>Steer</span>${icon("next")}</div>
+      <div class="brake" data-hold="brake"><span>Brake</span><span>Brake</span></div>
       <div class="speed-lines" aria-hidden="true"></div>
       <div class="place">
         ${race.solo ? "" : mark("rank")}
@@ -110,7 +141,7 @@ export class HUD {
       </div>
       <div class="timing"><div><div class="race-clock">${icon("timer")}${mark("time")}</div>
         ${previous ? `<span class="pb">Best ${timeText(previous)}</span>` : ""}<div class="split" hidden></div></div>
-        ${round("pause", "Pause (Esc)", "pause")}
+        ${round("recover", "Return to center", "refresh")}${round("pause", "Pause (Esc)", "pause")}
       </div>
       ${map(race, path)}
       <div class="dial">
@@ -119,13 +150,14 @@ export class HUD {
         <div class="power">${icon("bolt").repeat(3)}</div>
         <div class="boost-prompt"><kbd>Shift</kbd> Boost</div>
       </div>
+      <button type="button" class="boost" data-hold="boost"><span>${icon("bolt").repeat(3)}</span>Boost</button>
       <div class="event" aria-live="polite"></div>
       <div class="instruction"></div>
       <div class="pointer"><i></i></div>
       <div class="countdown"></div>
       <div class="grid-intro">
         <div class="grid-description"><span class="eyebrow">${label}</span><h2>${race.track.title}</h2></div>
-        <button data-action="launch" class="action primary launch">Press Space to start ${icon("fast")}</button>
+        <button data-action="launch" class="action primary launch"><span class="by-keys">Press Space to start</span><span class="by-touch">Tap to start</span>${icon("fast")}</button>
         <div class="first-tips"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span><kbd>Shift</kbd> Boost</span></div>
       </div>`;
     const get = (name: string) => root.querySelector<HTMLElement>("." + name)!;
@@ -138,7 +170,9 @@ export class HUD {
     this.speed = get("speed");
     this.pins = root.querySelectorAll<SVGCircleElement>(".pin");
     this.lit = root.querySelectorAll<SVGPolylineElement>(".lit");
-    this.boosts = root.querySelectorAll<SVGElement>(".power .bolt");
+    this.boosts = root.querySelectorAll<SVGElement>(
+      ":is(.power, .boost) .bolt",
+    );
     this.message = get("event");
     this.mouse = get("pointer");
     this.hint = get("instruction");
@@ -204,7 +238,7 @@ export class HUD {
     for (const line of lit) line.setAttribute("points", points);
   }
   /** What to do about the next thing on the road, the first time it comes up. */
-  private tip(brake: string) {
+  private tip(press: string) {
     const { loop, features, player, solo, elapsed, track } = this.race;
     const { spills, pads } = rooms[track.room];
     const { distance } = player.bar;
@@ -222,9 +256,9 @@ export class HUD {
       loop.canRoll(player.bar) ||
       leaps.some(([edge]) => near(path.marks[edge]!))
     )
-      return `Press ${brake} in the air to roll`;
+      return press + " in the air to roll";
     if (path.find(distance, leaps)) return "";
-    if (next(1, "ramp")) return `Press ${brake} in the air to roll`;
+    if (next(1, "ramp")) return press + " in the air to roll";
     // Spills and pads take turns, so the first few are one of each.
     const thing =
       next(spills.length, "sticky") ??
@@ -274,7 +308,7 @@ export class HUD {
     if (me.boosts !== this.lastBoost) {
       this.lastBoost = me.boosts;
       this.boosts.forEach((el, i) =>
-        el.classList.toggle("filled", i < me.boosts),
+        el.classList.toggle("filled", i % 3 < me.boosts),
       );
     }
     this.root.classList.toggle("surge", me.turbo > 0 && !race.player.finish);
@@ -295,30 +329,33 @@ export class HUD {
     this.mouse.hidden = !driver.mouse;
     if (driver.mouse)
       this.mouse.style.setProperty("--steer", String(driver.position));
+    this.root.classList.toggle("braking", driver.braking);
+    this.root.classList.toggle("to-left", driver.way < 0);
+    this.root.classList.toggle("to-right", driver.way > 0);
+    this.steered ||= seconds > 0 && driver.way !== 0;
     let hint = "";
-    const brake = driver.byMouse ? "the right mouse button" : "Space";
+    const say = document.body.classList.contains("touch")
+      ? words.touch
+      : driver.byMouse
+        ? words.mouse
+        : words.keys;
     if (options.hints && seconds > 1.1 && seconds < 13 && !driver.braking) {
       if (!race.player.drifts && seconds < 10)
         hint = driver.spent
           ? "Let go of the brake, then hold it to slow down"
-          : driver.byMouse && !driver.mouse
-            ? "Hold the left mouse button to steer"
-            : `Hold ${brake} to brake, and steer to throw it sideways`;
-      else if (me.boosts > 0)
-        hint = driver.byMouse
-          ? "Click the wheel to boost"
-          : "Tap Shift to spend a boost";
+          : say.steer && !driver.mouse && !this.steered
+            ? say.steer
+            : say.brake;
+      else if (me.boosts > 0) hint = say.boost;
     }
     if (me.flight)
       hint =
         options.hints && me.flight > AIR_TIME - TRICK_WINDOW && !me.trickStart
-          ? driver.byMouse
-            ? "Right click to roll!"
-            : "Space to roll!"
+          ? say.roll
           : "";
     // Once is enough, so only on the first lap. The keys are shown first.
     if (options.hints && race.lap === 1 && this.hold.hidden)
-      hint = this.tip(brake) ?? hint;
+      hint = this.tip(say.press) ?? hint;
     if (driver.rear && seconds > 0) hint = "Rear view";
     if (this.currentHint !== hint) {
       this.hint.textContent = hint;

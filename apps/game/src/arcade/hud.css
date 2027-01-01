@@ -4,6 +4,7 @@
 .hud {
   position: absolute;
   inset: 0;
+  -webkit-user-select: none;
   user-select: none;
   pointer-events: none;
 }
@@ -272,10 +273,16 @@
   left: 50%;
   top: 33%;
   translate: -50% -50%;
+  /* While it's moving, Safari cuts off what reaches out of the box. */
+  padding: 0.2em;
   font-size: 8.3rem;
   -webkit-text-stroke: 0.83rem #081c62;
   filter: drop-shadow(0 0.41rem 0.43rem #00276f6b);
   white-space: nowrap;
+}
+/* Safari can paint the shadow of an empty box as a solid square. */
+.countdown:empty {
+  display: none;
 }
 .event {
   top: 23%;
@@ -393,4 +400,188 @@
   top: 17.5%;
   font-size: 4.5rem;
   -webkit-text-stroke: 0.58rem var(--ink);
+}
+
+/* With a finger. The sizes are in pixels, because a thumb doesn't shrink with
+   the screen. */
+body:not(.touch) :is(.side, .brake, .boost, .by-touch, [data-action="recover"]),
+.waiting :is(.boost, [data-action="recover"]),
+.touch :is(.nav-hints, .boost-prompt, .first-tips, .by-keys, .power) {
+  display: none;
+}
+.touch .hud {
+  --top: max(10px, env(safe-area-inset-top));
+  --side: max(24px, env(safe-area-inset-left), env(safe-area-inset-right));
+  /* How high the brake is. Nobody can hold the line at the very bottom, which
+     takes the phone home. */
+  --brake: max(20%, calc(env(safe-area-inset-bottom) + 56px));
+  pointer-events: auto;
+}
+.touch .hud > * {
+  pointer-events: none;
+}
+.touch .hud > :is(.side, .brake, .boost) {
+  pointer-events: auto;
+}
+.side,
+.brake {
+  position: absolute;
+  font: 400 15px/1 var(--display);
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #05236b;
+}
+/* They meet in the middle of the screen. */
+.side {
+  top: 0;
+  bottom: var(--brake);
+  width: 50%;
+}
+.side.left {
+  left: 0;
+}
+.side.right {
+  right: 0;
+}
+/* Its light, while a finger holds it. */
+.side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0a4fc080, transparent 70%);
+  opacity: 0;
+}
+.side.right::before {
+  rotate: 180deg;
+}
+.to-left .left::before,
+.to-right .right::before {
+  opacity: 1;
+}
+.side .icon,
+.side span {
+  position: absolute;
+  bottom: 16px;
+  left: var(--side);
+}
+.side.right :is(.icon, span) {
+  right: var(--side);
+  left: auto;
+}
+.side .icon {
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #05286f8c;
+}
+.side.left .icon {
+  rotate: 180deg;
+}
+.to-left .left .icon,
+.to-right .right .icon {
+  color: var(--ink);
+  background: var(--sun);
+}
+.side span {
+  bottom: 68px;
+}
+.hud:not(.waiting) .side span {
+  display: none;
+}
+.brake {
+  inset: auto 0 0;
+  height: var(--brake);
+  display: flex;
+  justify-content: space-between;
+  padding: 24px var(--side) 0;
+  border-top: 2px solid #ffffff6b;
+  background: linear-gradient(#05286f73, #05286fb3);
+  font-size: 20px;
+}
+.braking .brake {
+  color: var(--ink);
+  border-color: white;
+  background: linear-gradient(#ffdc23d9, #ffdc2380);
+  text-shadow: none;
+}
+.boost {
+  position: absolute;
+  right: calc(var(--side) + 104px);
+  bottom: calc(var(--brake) + 14px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 80px;
+  height: 80px;
+  border: 3px solid #ffffffd9;
+  border-radius: 50%;
+  background: #0a4fc0c4;
+  box-shadow: 0 4px #03165399;
+  font: 400 16px/1 var(--display);
+  text-transform: uppercase;
+  text-shadow: 0 2px #05236b;
+}
+.boost span {
+  display: flex;
+}
+.boost .icon {
+  width: 19px;
+  height: 19px;
+  color: #6c8dbd;
+}
+.boost .filled {
+  color: var(--sun);
+}
+.boost:not(:has(.filled)) {
+  opacity: 0.6;
+}
+.touch .timing {
+  top: var(--top);
+  right: var(--side);
+  gap: 12px;
+}
+.touch .timing .round {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+/* One row, so that the best time isn't under the map. */
+.touch .hud:not(.waiting) .timing > div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.5rem;
+}
+.touch :is(.pb, .split) {
+  margin: 0;
+}
+.touch .place {
+  top: var(--top);
+  left: var(--side);
+}
+/* The corners below belong to the thumbs. */
+.touch .map {
+  inset: calc(var(--top) + 60px) var(--side) auto auto;
+}
+/* On the brake, between its words. */
+.touch .dial {
+  inset: calc(100% - var(--brake) + 34px) auto auto 50%;
+  translate: -50% -50%;
+}
+.touch .velocity {
+  margin: 0;
+}
+.touch .tow {
+  position: absolute;
+  right: calc(100% + 1rem);
+  margin: 0;
+  white-space: nowrap;
+}
+.touch .instruction:not(:empty) {
+  top: calc(var(--top) + 64px);
+  bottom: auto;
+}
+.touch .grid-intro {
+  bottom: var(--brake);
+  padding-bottom: 14px;
 }

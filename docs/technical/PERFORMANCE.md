@@ -13,3 +13,11 @@ Aim for 60 FPS at a 1440 × 900 CSS viewport with hardware acceleration. Simulat
 - Without a graphics card, a room gets its soft light from 24 directions instead of 144. Software rendering on the development Mac then takes 11 seconds to the menu and 20 more to a race. `bake.ts` times one direction to decide, and anything under 40 ms gets the full light. A graphics card needs a few.
 - Without WebGL 2 the rooms are drawn without shadows, in flatter light.
 - Use `?debug=1` to inspect FPS, draw calls and render resolution. The read-only `window.__ARCADE__()` probe adds the current phase, pose, race state and triangle count. Measure during a lap after shader compilation, in a race with all six soaps.
+
+## Phone targets
+
+The phone that counts is the owner's iPhone, with Safari. Aim for about 60 FPS during most of a race with six soaps at Auto resolution, and for at most 10 seconds until a race appears. Three races in a row must not make Safari reload the page or the phone hot.
+
+- The owner found the races smooth on 2026-12-31. Nobody has written down the numbers yet.
+- The resolution follows the same rules as on a desktop. In a page 756 pixels wide, Auto draws 1134.
+- Low Power Mode limits Safari to 30 FPS. Auto would take that for a slow phone and lower the resolution. Nobody has tried it yet.

@@ -9,7 +9,8 @@ import { Race } from "../../arcade/race";
 import { Replay } from "../../arcade/replay";
 import { StandIn } from "../../arcade/standIn";
 import { plans } from "../plans";
-import { RoomView } from "./view";
+import { DESKTOP, engineFor, SIDEWAYS, UPRIGHT } from "./testScreens";
+import { RoomView, shotOf } from "./view";
 
 const start = (skin = 0, solo = true, track = courses[0]!) =>
   new Race(track, skin, "Sport", solo);
@@ -17,17 +18,25 @@ const { bathroom } = plans;
 const DT = 1 / 60;
 const W = { ...racingInput(), throttle: 1 };
 
-describe.each(courses.map((c) => [c.title, c] as const))(
-  "the chase camera on %s",
+const laps = courses.flatMap((track) =>
+  [DESKTOP, SIDEWAYS, UPRIGHT].map(
+    (screen) => [track.title, screen.on, track, screen] as const,
+  ),
+);
+describe.each(laps)(
+  "the chase camera on %s, on %s",
   { timeout: 30_000 },
-  (_, track) => {
+  (_title, _on, track, screen) => {
     const plan = plans[track.room];
+    const view = new RoomView(engineFor(screen), plan, start(0, true, track));
+    view.phone = screen.phone;
+    const shape = screen.width / screen.height;
+    const { reach } = shotOf("Chase", screen.phone, shape);
     const { low, high: top } = plan.light;
     it.each([false, true])(
       "stays in the room, above the road and pointed at the bar (reduced motion: %s)",
       (calm) => {
         const race = start(0, true, track);
-        const view = new RoomView(new NullEngine(), plan, race);
         view.enter(race);
         const { path } = race.loop;
         const { player } = race;
@@ -45,7 +54,7 @@ describe.each(courses.map((c) => [c.title, c] as const))(
             expect(eye[j]).toBeGreaterThan(low[j]! + 2);
             expect(eye[j]).toBeLessThan(top[j]! - 2);
           }
-          path.sample(player.bar.distance - 9.5, under);
+          path.sample(player.bar.distance - reach, under);
           const from = (way: number[]) =>
             way.reduce((sum, v, j) => sum + v * (eye[j]! - under.at[j]!), 0);
           expect(from(under.up)).toBeGreaterThan(4);
@@ -65,9 +74,11 @@ describe.each(courses.map((c) => [c.title, c] as const))(
             toBar,
             camera.getDirection(Vector3.Right()),
           );
-          // The screen's edges are at 1. Leave room for the bar itself.
-          expect(Math.abs(high / depth)).toBeLessThan(0.8);
-          expect(Math.abs(across / depth / 1.6)).toBeLessThan(0.8);
+          // The screen's edges are at 1. Leave room for the bar itself, and on
+          // a phone for the brake below it.
+          const room = screen.phone ? 0.51 : 0.8;
+          expect(Math.abs(high / depth)).toBeLessThan(room);
+          expect(Math.abs(across / depth / shape)).toBeLessThan(0.8);
           tilt = Math.max(
             tilt,
             Math.abs(camera.getDirection(Vector3.Right()).y),
@@ -75,9 +86,11 @@ describe.each(courses.map((c) => [c.title, c] as const))(
           expect(camera.getDirection(Vector3.Up()).y).toBeGreaterThan(0);
         }
         expect(player.lapTimes).toHaveLength(1);
+        // A phone has a wider lens.
+        const { fov } = shotOf("Chase", false, shape);
+        expect(camera.fov > fov).toBe(screen.phone);
         if (calm) expect(tilt).toBeLessThan(0.001);
         else expect(tilt).toBeGreaterThan(0.3);
-        view.dispose();
       },
     );
   },

@@ -27,6 +27,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 body {
+  -webkit-user-select: none;
   user-select: none;
   touch-action: none;
 }
@@ -298,6 +299,9 @@ h1 > .icon:nth-of-type(4) {
   right: 2.65vw;
   align-items: center;
   justify-content: space-between;
+}
+.foot .guide {
+  margin-left: auto;
 }
 .guide {
   font: 400 1.04rem var(--display);
