@@ -231,7 +231,7 @@ test("a save from v0.1.0 keeps its soaps, without its maps and its cup", async (
 });
 
 // Without a graphics card, the room takes long to build and to draw.
-const SLOW = 300_000;
+const SLOW = 480_000;
 const small = { width: 640, height: 360 };
 
 test("quick race handles keyboard and mouse, pauses on blur, starts again and leaves without awarding a result", async ({
@@ -253,18 +253,18 @@ test("quick race handles keyboard and mouse, pauses on blur, starts again and le
   await phase(page, "racing", 60_000);
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 13);
   await page.keyboard.up("Space");
-  // The map brightens the road ahead.
-  const ahead = page.locator(".map .lit").last();
-  await expect(ahead).toHaveAttribute("points", /^-?\d/);
-  await page.keyboard.down("q");
-  await expect(page.locator(".instruction")).toHaveText("Rear view");
-  await page.keyboard.up("q");
   await firstBend(page);
   await page.keyboard.down("a");
   await page.keyboard.down("Space");
   await page.waitForFunction(() => window.__ARCADE__!().drifts! > 0);
   await page.keyboard.up("a");
   await page.keyboard.up("Space");
+  // The map brightens the road ahead.
+  const ahead = page.locator(".map .lit").last();
+  await expect(ahead).toHaveAttribute("points", /^-?\d/);
+  await page.keyboard.down("q");
+  await expect(page.locator(".instruction")).toHaveText("Rear view");
+  await page.keyboard.up("q");
   await page.keyboard.press("r");
   await page.mouse.move(170, 205);
   await page.mouse.down();
