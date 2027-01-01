@@ -40,7 +40,7 @@ const DIG = 0.8;
  * carries all of it. Most ramps are in bends, and a bar flying straight on
  * would come down on the rail. */
 const CAMBER = 0.2;
-/** Turning while Space is held, when no keel pulls the bar into line. */
+/** Turning in a throw, when no keel pulls the bar into line. */
 const SWING_STEER = 27;
 const SWING_SETTLE = 5;
 /** Share of speed a rail takes for each m/s the bar runs into it. */
@@ -48,8 +48,8 @@ const RAIL_COST = 0.045;
 /** Share of the speed into a rail that comes back off it. */
 const RAIL_BOUNCE = 0.15;
 /** How fast a hit turns the bar flat against the rail. Too low and a hard
- * hit leaves it pointing across the road, where W drives it into the other
- * rail and back. */
+ * hit leaves it pointing across the road, where its push drives it into the
+ * other rail and back. */
 const RAIL_FLAT = 4;
 
 /** Most sideways acceleration an edge can give, and the sideways speed at

@@ -76,12 +76,14 @@ export class Session {
   private tick() {
     if (this.count > 0) {
       this.count--;
-      if (this.count === 0) this.audio.cue("go");
-      else if (this.count % 48 === 0) this.audio.cue("count");
+      if (this.count === 0) {
+        this.audio.cue("go");
+        this.driver.go();
+      } else if (this.count % 48 === 0) this.audio.cue("count");
       return;
     }
     this.view.remember();
-    this.race.step(this.driver.read(this.profile.options.cruise));
+    this.race.step(this.driver.read(this.race.player.bar));
     this.tape?.capture();
   }
 

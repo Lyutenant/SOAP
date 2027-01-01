@@ -13,8 +13,8 @@ const levels: Record<
   Sport: { pace: 0.55, chase: 0.2, ease: 0.5 },
   Turbo: { pace: 0.85, chase: 0.15, ease: 0.5 },
 };
-/** The least effort a rival makes, however far ahead it is. A player who only
- * holds W is slower still. */
+/** The least effort a rival makes, however far ahead it is. A player who never
+ * steers is slower still. */
 const LAZIEST = -0.2;
 const CHASE_RANGE = 30;
 /** Closer together they all share one mark and swap places at random. */

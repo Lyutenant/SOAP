@@ -125,8 +125,8 @@ export class HUD {
       <div class="countdown"></div>
       <div class="grid-intro">
         <div class="grid-description"><span class="eyebrow">${label}</span><h2>${race.track.title}</h2></div>
-        <button data-action="launch" class="action primary launch">Hold W to start ${icon("fast")}</button>
-        <div class="first-tips"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Throw</span><span><kbd>Shift</kbd> Boost</span></div>
+        <button data-action="launch" class="action primary launch">Press Space to start ${icon("fast")}</button>
+        <div class="first-tips"><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span><kbd>Shift</kbd> Boost</span></div>
       </div>`;
     const get = (name: string) => root.querySelector<HTMLElement>("." + name)!;
     this.countdown = get("countdown");
@@ -204,7 +204,7 @@ export class HUD {
     for (const line of lit) line.setAttribute("points", points);
   }
   /** What to do about the next thing on the road, the first time it comes up. */
-  private tip(roll: string) {
+  private tip(brake: string) {
     const { loop, features, player, solo, elapsed, track } = this.race;
     const { spills, pads } = rooms[track.room];
     const { distance } = player.bar;
@@ -222,9 +222,9 @@ export class HUD {
       loop.canRoll(player.bar) ||
       leaps.some(([edge]) => near(path.marks[edge]!))
     )
-      return `Hold ${roll} over the edge to roll`;
+      return `Press ${brake} in the air to roll`;
     if (path.find(distance, leaps)) return "";
-    if (next(1, "ramp")) return `Hold ${roll} in the air to roll`;
+    if (next(1, "ramp")) return `Press ${brake} in the air to roll`;
     // Spills and pads take turns, so the first few are one of each.
     const thing =
       next(spills.length, "sticky") ??
@@ -296,28 +296,29 @@ export class HUD {
     if (driver.mouse)
       this.mouse.style.setProperty("--steer", String(driver.position));
     let hint = "";
-    if (options.hints && seconds > 1.1 && seconds < 13 && !me.drifting) {
-      if (me.speed < 21 && !options.cruise && !driver.mouse)
-        hint = "Hold W to accelerate";
-      else if (seconds < 6.3)
-        hint = driver.mouse
-          ? "Hold right click to throw it sideways"
-          : "Hold Space as you turn to throw it sideways";
+    const brake = driver.byMouse ? "the right mouse button" : "Space";
+    if (options.hints && seconds > 1.1 && seconds < 13 && !driver.braking) {
+      if (!race.player.drifts && seconds < 10)
+        hint = driver.spent
+          ? "Let go of the brake, then hold it to slow down"
+          : driver.byMouse && !driver.mouse
+            ? "Hold the left mouse button to steer"
+            : `Hold ${brake} to brake, and steer to throw it sideways`;
       else if (me.boosts > 0)
-        hint = driver.mouse
+        hint = driver.byMouse
           ? "Click the wheel to boost"
           : "Tap Shift to spend a boost";
     }
     if (me.flight)
       hint =
         options.hints && me.flight > AIR_TIME - TRICK_WINDOW && !me.trickStart
-          ? driver.mouse
+          ? driver.byMouse
             ? "Right click to roll!"
             : "Space to roll!"
           : "";
     // Once is enough, so only on the first lap. The keys are shown first.
     if (options.hints && race.lap === 1 && this.hold.hidden)
-      hint = this.tip(driver.mouse ? "right click" : "Space") ?? hint;
+      hint = this.tip(brake) ?? hint;
     if (driver.rear && seconds > 0) hint = "Rear view";
     if (this.currentHint !== hint) {
       this.hint.textContent = hint;

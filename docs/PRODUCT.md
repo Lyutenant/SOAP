@@ -2,7 +2,7 @@
 
 ## Premise
 
-A rally driver describes a slippery corner. A bar of soap takes it literally: it has no front, no brakes and leaves a rainbow mark that pulls the next one along. The player sends a tiny bar through familiar rooms where a toaster towers over the road and a stray rubber duck can ruin a perfect lap.
+A rally driver describes a slippery corner. A bar of soap takes it literally: it has no front, speeds up by itself and leaves a rainbow mark that pulls the next one along. The player sends a tiny bar through familiar rooms where a toaster towers over the road and a stray rubber duck can ruin a perfect lap.
 
 ## Current release
 
@@ -16,7 +16,8 @@ This is v0.2.0. It replaces the six toy circuits of v0.1.0. See [ADR 009](decisi
 - Time Trial with local records, replay ghosts, live splits and three medal targets per circuit.
 - One way to slide for the player and the rivals, and a mark behind every soap that pulls the next one along.
 - Eight playable soaps with different speed, grip and boost duration. Two start unlocked.
-- Auto-acceleration, reduced motion, adjustable sound and music, three camera views and three resolution preferences.
+- A bar that accelerates by itself, with one button to brake, throw and roll.
+- Reduced motion, adjustable sound and music, three camera views and three resolution preferences.
 
 ## What good play feels like
 
@@ -26,4 +27,4 @@ Within seconds, a player can start a race and see where to go. On a first run th
 
 This is a local single-player game. Online accounts, multiplayer, track uploads, remote phone control and app-store distribution are outside this release. Progress stays on the device. The game needs a hardware-accelerated WebGL browser. No server application is required.
 
-See [ADR 006](decisions/ADR-006-desktop-release.md) for the desktop release and offline distribution model, [ADR 007](decisions/ADR-007-soap-handling.md) for the handling and [ADR 009](decisions/ADR-009-real-rooms.md) for the rooms.
+See [ADR 006](decisions/ADR-006-desktop-release.md) for the desktop release and offline distribution model, [ADR 007](decisions/ADR-007-soap-handling.md) for the handling, [ADR 009](decisions/ADR-009-real-rooms.md) for the rooms and [ADR 010](decisions/ADR-010-controls-and-phones.md) for the controls and the plan for phones.

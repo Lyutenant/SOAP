@@ -77,7 +77,7 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   await page.locator(".swatch").nth(1).click();
   await command(page, "equip").click();
   await command(page, "settings").click();
-  await page.locator('[data-option="cruise"]').click();
+  await page.locator('[data-option="hints"]').click();
   await page.locator('[data-option="calm"]').click();
   const camera = page.locator('[data-option="camera"]');
   await expect(camera).toContainText("Chase");
@@ -96,9 +96,9 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   await expect(camera).toContainText("Soap cam");
   await camera.click();
   await expect(camera).toContainText("Chase");
-  await expect(page.locator('[data-option="cruise"]')).toHaveAttribute(
+  await expect(page.locator('[data-option="hints"]')).toHaveAttribute(
     "aria-pressed",
-    "true",
+    "false",
   );
   await expect(page.locator("body")).toHaveClass(/calm/);
   await page.keyboard.press("Escape");
@@ -246,10 +246,13 @@ test("quick race handles keyboard and mouse, pauses on blur, starts again and le
   await phase(page, "ready", 90_000);
   const grid = { track: "the-plunge", distance: -16, elapsed: 0, rank: 6 };
   expect(await state(page)).toMatchObject(grid);
-  await page.keyboard.down("w");
+  // Space is the brake too, but a player who holds it from the start wants to
+  // go. The bar needs no other key.
+  await page.keyboard.down("Space");
   await phase(page, "countdown");
   await phase(page, "racing", 60_000);
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 13);
+  await page.keyboard.up("Space");
   // The map brightens the road ahead.
   const ahead = page.locator(".map .lit").last();
   await expect(ahead).toHaveAttribute("points", /^-?\d/);
@@ -262,7 +265,6 @@ test("quick race handles keyboard and mouse, pauses on blur, starts again and le
   await page.waitForFunction(() => window.__ARCADE__!().drifts! > 0);
   await page.keyboard.up("a");
   await page.keyboard.up("Space");
-  await page.keyboard.up("w");
   await page.keyboard.press("r");
   await page.mouse.move(170, 205);
   await page.mouse.down();
@@ -312,7 +314,10 @@ test("a time trial can start with just the pointer, without rivals", async ({
   await page.mouse.move(324, 210);
   await page.mouse.down();
   await phase(page, "racing", 60_000);
+  // It's only for steering, so the bar speeds up without it.
+  await page.mouse.up();
   await page.waitForFunction(() => (window.__ARCADE__?.().speed ?? 0) > 21);
+  await page.mouse.down();
   await firstBend(page);
   await page.mouse.move(2, 210);
   await page.mouse.down({ button: "right" });

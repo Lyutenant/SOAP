@@ -6,7 +6,7 @@ The arcade uses a fixed 60 Hz controller in `packages/physics/src/soap.ts`. One 
 
 `Soap` keeps its velocity in the road's frame, as speed along the road and across it. The bar's yaw and turning rate are separate, so it can face any way while it slides. The road turns underneath. On the ground the bar must supply 80% of each bend itself. In the air the road carries all of it. Each step applies these in turn:
 
-1. **Turning.** Steering adds turning rate. A keel pulls the nearest end back towards the direction of travel. Holding Space turns the keel off and steers harder.
+1. **Turning.** Steering adds turning rate. A keel pulls the nearest end back towards the direction of travel. A throw turns the keel off and steers harder.
 2. **Edge.** A force across the bar resists sideways motion. It levels off as the bar slides faster sideways, and the long edge adds up to 80% when fully broadside. Steering never rotates the velocity directly.
 3. **Hook.** When the bar is well across its path, the edge also pushes at right angles to its travel. That bends the path without slowing the bar.
 4. **Drive and drag.** The throttle pushes along the bar towards whichever end is further down the road. Drag brings the bar down to its top speed, which boosts raise and a spill lowers.
