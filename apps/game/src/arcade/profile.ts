@@ -21,7 +21,6 @@ export interface Options {
   music: number;
   calm: boolean;
   camera: CameraView;
-  cruise: boolean;
   ghost: boolean;
   hints: boolean;
   quality: "Auto" | "High" | "Low";
@@ -65,7 +64,6 @@ export function blankProfile(): Profile {
       music: 0.41,
       calm: false,
       camera: "Chase",
-      cruise: false,
       ghost: true,
       hints: true,
       quality: "Auto",
@@ -164,7 +162,7 @@ export function readProfile(raw: unknown, reducedMotion = false): Profile {
     p.options.camera =
       cameras.find((camera) => camera === o.camera) ??
       (o.wide === true ? "Wide" : "Chase");
-    for (const key of ["muted", "calm", "cruise", "ghost", "hints"] as const)
+    for (const key of ["muted", "calm", "ghost", "hints"] as const)
       if (typeof o[key] === "boolean") p.options[key] = o[key];
     for (const key of ["music", "effects"] as const) {
       const value = o[key];

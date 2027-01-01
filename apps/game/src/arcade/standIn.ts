@@ -2,7 +2,6 @@
 import {
   frame,
   KEEL,
-  racingInput,
   SETTLE,
   STEER,
   wrap,
@@ -10,13 +9,14 @@ import {
   type Soap,
 } from "@soap/physics";
 import { clamp } from "@soap/shared";
+import { Driver } from "./controls";
 import type { Race } from "./race";
 
 /** Steps between decisions. People look, decide and press. */
 const REACTION = 7;
 const SIGHT = 140;
 const GRAVITY = 14;
-/** How hard it slows, by lifting off and by throwing the bar. */
+/** How hard it slows, by braking straight on and sideways. */
 const SLOWING = 14;
 /** Share of a bend that the bar has to hold by itself. */
 const SLACK = 0.8;
@@ -24,10 +24,12 @@ const SLACK = 0.8;
 const LOOK_AHEAD = 1.5;
 const CLEAR = 4;
 
-/** It steers down one lane with keys that are on or off, lifts off when too fast
- * and throws the bar when it's much too fast. */
+/** It steers down one lane with keys that are on or off, brakes when too fast,
+ * which throws the bar if it's also steering, and swings it wider when it's much
+ * too fast. It presses the same keys as a player, so it can't do anything that a
+ * player can't. */
 export class StandIn {
-  readonly input = racingInput();
+  private keys = new Driver();
   private look = frame();
 
   /** The lane it's in now. */
@@ -81,10 +83,16 @@ export class StandIn {
     }
   }
 
-  drive({ path }: Ride, soap: Soap) {
-    const { input, look } = this;
-    if (this.wait-- > 0) return input;
-    this.wait = REACTION - 1;
+  drive(ride: Ride, soap: Soap) {
+    if (this.wait-- <= 0) {
+      this.wait = REACTION - 1;
+      this.decide(ride, soap);
+    }
+    return this.keys.read(soap);
+  }
+
+  private decide({ path }: Ride, soap: Soap) {
+    const { keys, look } = this;
     const { grip } = soap.handling;
 
     // The tightest bend in sight decides how fast is too fast.
@@ -120,11 +128,10 @@ export class StandIn {
     const hold = thrown ? 0 : (Math.sin(2 * angle) * KEEL) / STEER;
     const settle = thrown ? 0.16 : 0.6 / SETTLE;
     const steer = hold + (angle - askew) * 3 - soap.turning * settle;
-    input.steer = Math.abs(steer) < 0.33 ? 0 : Math.sign(steer);
+    keys.key("KeyA", steer < -0.33);
+    keys.key("KeyD", steer > 0.33);
     // Only an expert rolls.
     const air = soap.gap || soap.flight > 0;
-    input.drift = thrown || (air && this.nerve === 1);
-    input.throttle = over > 0 ? 0 : 1;
-    return input;
+    keys.key("Space", air ? this.nerve === 1 : over > 0);
   }
 }

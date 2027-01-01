@@ -135,7 +135,6 @@ describe("a save from v0.1.0", () => {
       music: 0.1,
       calm: true,
       camera: "Soap cam",
-      cruise: true,
       ghost: false,
       hints: false,
       quality: "Low",
@@ -209,6 +208,15 @@ describe("a save from v0.1.0", () => {
   });
 });
 
+describe("a save that could turn acceleration off", () => {
+  it.each([v1, v2, v3])("loses only that setting, under %s", (key) => {
+    disk.set(key, JSON.stringify({ options: { cruise: false, music: 0.2 } }));
+    const { options } = new ProfileStore().profile;
+    expect(options).toEqual({ ...readProfile(null).options, music: 0.2 });
+    expect(options).not.toHaveProperty("cruise");
+  });
+});
+
 describe("a save from v0.0.1", () => {
   // Everything unlocked, with Polar Pop equipped and a cup half finished.
   const earned = {
@@ -238,7 +246,6 @@ describe("a save from v0.0.1", () => {
       music: 0.1,
       calm: true,
       camera: "Soap cam",
-      cruise: true,
       ghost: false,
       hints: false,
       quality: "Low",

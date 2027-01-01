@@ -441,8 +441,7 @@ class Arcade {
       key === "calm" ||
       key === "ghost" ||
       key === "muted" ||
-      key === "hints" ||
-      key === "cruise"
+      key === "hints"
     ) {
       o[key] = !o[key];
     }
@@ -625,7 +624,10 @@ class Arcade {
         session.phase === "ready"
       )
         session.launch();
-      if (driveKeys.has(code)) session.driver.key(code, true);
+      // Space that chose Resume and is still held isn't the brake.
+      const resumed =
+        e.repeat && code === "Space" && session.phase === "racing";
+      if (driveKeys.has(code) && !resumed) session.driver.key(code, true);
       if (code === "KeyR" && !e.repeat && session.phase === "racing")
         session.race.resetLine();
       if (code === "KeyC" && !e.repeat) {

@@ -2,7 +2,7 @@
 
 ## Desktop arcade
 
-Every circuit is a closed loop. There are three: The Plunge in the bathroom, Boiling Point in the kitchen and Paper Jam in the office. All are two-lap races of about four kilometres a lap. Each player starts 16 metres before the line. The clock starts at green and runs through the last crossing. The first lap includes that initial run-up. The bar glides when the player releases the throttle. Recovery returns it to the centre at reduced speed, or to the edge if it's over a leap. It preserves collected items and elapsed time.
+Every circuit is a closed loop. There are three: The Plunge in the bathroom, Boiling Point in the kitchen and Paper Jam in the office. All are two-lap races of about four kilometres a lap. Each player starts 16 metres before the line. The clock starts at green and runs through the last crossing. The first lap includes that initial run-up. The bar accelerates by itself and glides while the player brakes. Recovery returns it to the centre at reduced speed, or to the edge if it's over a leap. It preserves collected items and elapsed time.
 
 ### Competition
 
@@ -22,16 +22,17 @@ The finish order uses interpolated crossing times. Racers still on the road keep
 | ----------------------- | ---------------------------------------------------- |
 | Choose, confirm, return | Arrows, Enter, Esc or click                          |
 | Start countdown         | W, ↑, Space, Enter or left click                     |
-| Accelerate              | W, ↑, hold left or enable auto-acceleration          |
 | Steer                   | A and D, ← and →, or hold left and move horizontally |
-| Throw or roll           | Space or hold right                                  |
+| Brake                   | Hold Space, S, ↓ or right                            |
+| Throw                   | Brake while steering                                 |
+| Roll                    | The brake, pressed early in the air                  |
 | Boost                   | Shift or middle click                                |
 | Recover / camera        | R / C                                                |
 | Look back               | Hold Q                                               |
 | Pause / resume          | Esc, P or on-screen buttons                          |
 | Sound / full screen     | M / F                                                |
 
-C cycles Chase, Wide and Soap Cam. Turning the bar sideways slows it, so there is no brake key. The preferred view persists across races. The pause screen supports restart, controls, settings and leaving the current race. Losing focus pauses play and clears held inputs. Reduced motion and audio settings apply during play.
+C cycles Chase, Wide and Soap Cam. The bar accelerates by itself. The brake stops that, and while steering it also throws the bar sideways. A brake that was held in the air, before the green light or while choosing Resume does nothing on the road until it's let go and pressed again. Otherwise it would hold the bar back at the start, and take away the boost that a roll earns. The preferred view persists across races. The pause screen supports restart, controls, settings and leaving the current race. Losing focus pauses play and clears held inputs. Reduced motion and audio settings apply during play.
 
 ### Unlocks
 

@@ -8,24 +8,43 @@ import { award, blankProfile, readProfile } from "./profile";
 import { Driver } from "./controls";
 import { loadReplay, Replay, Tape, validFrames } from "./replay";
 
+/** What the bar gets while nobody touches anything, while it brakes, and while
+ * it also steers. */
+const GO = { ...racingInput(), throttle: 1 };
+const BRAKE = racingInput();
+const THROW = { ...BRAKE, steer: 1, drift: true };
+/** The bar on the road, over a gap and off a ramp. */
+const ROAD = { gap: false, flight: 0 };
+const GAP = { gap: true, flight: 0 };
+const RAMP = { gap: false, flight: 0.5 };
+type Press = (driver: Driver, down: boolean) => void;
+const brakes: [string, Press][] = [
+  ...["Space", "KeyS", "ArrowDown"].map((code): [string, Press] => [
+    code,
+    (driver, down) => driver.key(code, down),
+  ]),
+  ["the right button", (driver, down) => driver.pointer(down ? 2 : 0, 0.5)],
+];
+
 describe("desktop controls", () => {
   it("preserves a very quick boost tap but clears it on blur", () => {
     const driver = new Driver();
     driver.key("ShiftRight", true);
     driver.key("ShiftRight", false);
-    expect(driver.read(false).boost).toBe(true);
-    expect(driver.read(false).boost).toBe(false);
+    expect(driver.read(ROAD).boost).toBe(true);
+    expect(driver.read(ROAD).boost).toBe(false);
     driver.key("ShiftLeft", true);
-    driver.key("KeyW", true);
+    driver.key("Space", true);
+    driver.key("KeyA", true);
     driver.clear();
-    expect(driver.read(false)).toEqual(racingInput());
+    expect(driver.read(ROAD)).toEqual(GO);
   });
   it("spends once for a held boost and once for a quick second tap between steps", () => {
     const driver = new Driver();
     const race = new Race(courses[0]!, 0, "Sport", true);
     const bar = race.player.bar;
     bar.boosts = 3;
-    const tick = () => race.step(driver.read(false));
+    const tick = () => race.step(driver.read(ROAD));
     driver.key("ShiftLeft", true);
     tick();
     expect(bar.boosts).toBe(2);
@@ -52,13 +71,150 @@ describe("desktop controls", () => {
   it("has a mouse dead zone, keeps keyboard steering priority and supports chords", () => {
     const driver = new Driver();
     driver.pointer(1, 0.512);
-    expect(driver.read(false)).toMatchObject({ steer: 0, throttle: 1 });
+    expect(driver.read(ROAD)).toEqual(GO);
     driver.pointer(3, 0.8);
-    expect(driver.read(false)).toMatchObject({ steer: 1, drift: true });
+    expect(driver.read(ROAD)).toEqual(THROW);
     driver.key("ArrowLeft", true);
-    expect(driver.read(false).steer).toBe(-1);
-    driver.clear();
-    expect(driver.read(true).throttle).toBe(1);
+    expect(driver.read(ROAD).steer).toBe(-1);
+    // A pointer that's only near the middle doesn't throw the bar.
+    driver.key("ArrowLeft", false);
+    driver.pointer(3, 0.55);
+    const near = driver.read(ROAD);
+    expect(near.steer).toBeGreaterThan(0.1);
+    expect(near).toMatchObject({ throttle: 0, drift: false });
+    // Without the left button the mouse doesn't steer.
+    driver.pointer(2, 0.8);
+    expect(driver.read(ROAD)).toEqual(BRAKE);
+  });
+  it("accelerates by itself, whatever W and the left button do", () => {
+    const driver = new Driver();
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.key("KeyW", true);
+    driver.key("ArrowUp", true);
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.key("KeyW", false);
+    driver.key("ArrowUp", false);
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.pointer(1, 0.5);
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.pointer(0, 0.5);
+    expect(driver.read(ROAD)).toEqual(GO);
+  });
+  describe.each(brakes)("braking with %s", (_, press) => {
+    it("stops accelerating until it's let go, and throws the bar while it steers", () => {
+      const driver = new Driver();
+      driver.go();
+      press(driver, true);
+      expect(driver.read(ROAD)).toEqual(BRAKE);
+      driver.key("KeyD", true);
+      expect(driver.read(ROAD)).toEqual(THROW);
+      driver.key("KeyD", false);
+      expect(driver.read(ROAD)).toEqual(BRAKE);
+      press(driver, false);
+      expect(driver.read(ROAD)).toEqual(GO);
+    });
+    it.each([GAP, RAMP])(
+      "rolls in the air, and brakes after the landing only when pressed again (%o)",
+      (air) => {
+        const driver = new Driver();
+        press(driver, true);
+        expect(driver.read(ROAD)).toEqual(BRAKE);
+        expect(driver).toMatchObject({ braking: true, spent: false });
+        expect(driver.read(air)).toEqual({ ...GO, drift: true });
+        for (let i = 0; i < 30; i++) {
+          // A held key repeats, and a held button reports every move.
+          press(driver, true);
+          expect(driver.read(ROAD)).toEqual(GO);
+          expect(driver).toMatchObject({ braking: false, spent: true });
+        }
+        // Too quick for a step in between.
+        press(driver, false);
+        press(driver, true);
+        expect(driver.read(ROAD)).toEqual(BRAKE);
+      },
+    );
+    it("doesn't hold the bar back at the start", () => {
+      const driver = new Driver();
+      press(driver, true);
+      driver.go();
+      expect(driver.read(ROAD)).toEqual(GO);
+      press(driver, false);
+      press(driver, true);
+      expect(driver.read(ROAD)).toEqual(BRAKE);
+    });
+  });
+  it("counts a second brake as the same press", () => {
+    const driver = new Driver();
+    driver.key("Space", true);
+    driver.read(GAP);
+    driver.key("KeyS", true);
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.key("Space", false);
+    expect(driver.read(ROAD)).toEqual(GO);
+    driver.key("KeyS", false);
+    driver.key("Space", true);
+    expect(driver.read(ROAD)).toEqual(BRAKE);
+  });
+  it("knows whether the player drives with the mouse", () => {
+    const driver = new Driver();
+    expect(driver.byMouse).toBe(false);
+    // Moving it isn't enough.
+    driver.pointer(0, 0.3);
+    expect(driver.byMouse).toBe(false);
+    driver.pointer(1, 0.3);
+    driver.pointer(0, 0.3);
+    expect(driver.byMouse).toBe(true);
+    driver.key("KeyA", false);
+    expect(driver.byMouse).toBe(true);
+    driver.key("KeyA", true);
+    expect(driver.byMouse).toBe(false);
+    // The repeats of a key that's still held say nothing new.
+    driver.pointer(1, 0.3);
+    driver.key("KeyA", true);
+    expect(driver.byMouse).toBe(true);
+  });
+});
+
+describe("the brake on the road", () => {
+  /** A bar at speed on a flat part of The Plunge, with one hand on the keys. */
+  function drive(...hands: [keys: string[], seconds: number][]) {
+    const race = new Race(courses[0]!, 0, "Sport", true);
+    const { bar } = race.player;
+    const driver = new Driver();
+    Object.assign(bar, { distance: 1000, along: 50 });
+    let widest = 0;
+    for (const [keys, seconds] of hands) {
+      for (const key of keys) driver.key(key, true);
+      for (let i = 0; i < seconds * 60; i++) {
+        race.step(driver.read(bar));
+        widest = Math.max(widest, bar.broadside);
+      }
+      for (const key of keys) driver.key(key, false);
+    }
+    const { speed, broadside } = bar;
+    return { speed, broadside, widest, hits: race.player.crashes };
+  }
+  it("slows the bar down, and more while steering into a bend", () => {
+    const off = drive([[], 0.5]),
+      brake = drive([["Space"], 0.5]),
+      turn = drive([["KeyA"], 0.5]),
+      both = drive([["KeyA", "Space"], 0.5]);
+    expect(off.speed).toBeGreaterThan(50);
+    expect(brake.speed).toBeLessThan(off.speed - 8);
+    expect(brake.widest).toBeLessThan(0.1);
+    expect(both.speed).toBeLessThan(turn.speed - 5);
+    expect(both.speed).toBeLessThan(brake.speed);
+    expect(both.widest).toBeGreaterThan(turn.widest + 0.1);
+    expect(both.hits).toBe(0);
+  });
+  it("lets the bar straighten up when it brakes after a bend", () => {
+    const { widest, broadside, hits } = drive(
+      [["KeyA"], 0.3],
+      [["Space"], 0.6],
+    );
+    expect(widest).toBeGreaterThan(0.3);
+    expect(broadside).toBeLessThan(0.15);
+    expect(hits).toBe(0);
   });
 });
 

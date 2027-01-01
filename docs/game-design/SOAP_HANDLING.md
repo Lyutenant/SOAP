@@ -4,11 +4,11 @@ A bar of soap has momentum and no front. Steering turns the bar, not its path. T
 
 ## How the bar slides
 
-- **End-on is fast, sideways is slow.** With an end leading, the bar runs at full speed. Turned across its path, its edge grips, bends the path and scrubs off speed. The wider it goes, the harder it digs in. Turning sideways is the brake. There is no brake key.
+- **End-on is fast, sideways is slow.** With an end leading, the bar runs at full speed. Turned across its path, its edge grips, bends the path and scrubs off speed. The wider it goes, the harder it digs in. Braking while sideways slows it most.
 - **Either end can lead.** After a half turn the bar carries on the other way round, as fast as before.
 - **It swings past straight.** A weak pull brings the nearest end back into line, so the bar overshoots until the player catches it. A tap makes a small correction. A held key keeps the bar at an angle.
-- **Space throws it.** Holding Space while steering removes that pull, so the bar swings round quickly. Its edge then also hooks the path round the bend. Holding Space without steering lets the bar keep whatever angle it has. A throw counts towards Wild Berry once the bar is 45° across its path.
-- **W pushes the bar along its length**, towards the end that is further down the road. Letting go glides.
+- **Space throws it.** Holding Space while steering removes that pull, so the bar swings round quickly. Its edge then also hooks the path round the bend. Holding Space without steering leaves the pull alone, so the bar straightens up while it glides. With the mouse, a pointer near the middle counts as not steering. A throw counts towards Wild Berry once the bar is 45° across its path.
+- **The bar pushes itself along its length**, towards the end that is further down the road, for as long as nobody brakes. Holding Space stops the push. At 180 km/h that alone costs about 30 km/h in half a second, and in a bend with the bar sideways about 60 km/h in 0.8 seconds.
 
 ## Soap on the road
 
@@ -18,7 +18,7 @@ Soap doesn't stay on the road. Each bar leaves a rainbow mark that is gone withi
 
 - Each soap starts with one boost and can carry three. Tapping Shift spends one. A held key can't use up the whole stock. A tap of Shift or the mouse wheel is remembered between steps, even if it follows the release of a held boost. Boosts push down the road, whichever way the bar points.
 - Space in the first half of a leap starts a roll, which ends with the landing and gives one more boost. In the air the bar follows the bend.
-- A ramp lifts the soap before takeoff. Press or hold Space during the first 0.49 seconds of the 0.94 second jump for a roll with the same reward. At full speed the jump is about 50 metres long, so a ramp needs a long straight. Boiling Point and Paper Jam have one each.
+- A ramp lifts the soap before takeoff. Press Space during the first 0.49 seconds of the 0.94 second jump for a roll with the same reward. At full speed the jump is about 50 metres long, so a ramp needs a long straight. Boiling Point and Paper Jam have one each.
 - A rail takes more speed the harder the bar runs into it. The bar slaps flat against the rail and barely bounces, so one hit doesn't send it across to the other side.
 - An obstacle takes half the speed and turns the bar, but hardly throws it aside. A spill drags it down towards 100 km/h for 0.69 seconds. Anything harder would feel like a wall at this speed. Bumping another bar pushes both sideways. Lap progress is never lost.
 

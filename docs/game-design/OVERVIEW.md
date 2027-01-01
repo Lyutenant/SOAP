@@ -6,7 +6,7 @@ A tiny bar slides around corners like a rally driver. Treat it like a serious ra
 
 ## A lap
 
-1. Pick a course, class and soap. Hold W or the left mouse button through the countdown.
+1. Pick a course, class and soap. Press Space or click to start the countdown.
 2. Look ahead along the hoops. Throw the bar sideways into a bend, let its edge pull it round and catch the swing on the way out.
 3. Choose a line through pickups, obstacles and moving hazards. Steer into the water of a tap and round the honey.
 4. Follow another soap's rainbow mark to catch it, then pull out and pass. Spend a boost where the road is straight, and roll over the leaps.
@@ -24,6 +24,6 @@ The chase camera looks into the next turn and smooths steering. Wide view reveal
 
 ## Two ways to practice
 
-Chill opponents and auto-acceleration let a new player concentrate on steering. Time Trial removes the other five racers and measures each pass against the player's own fastest run. The time gap is measured at the same point on the course, even when both bars are on different laps.
+Chill opponents and a bar that accelerates by itself let a new player concentrate on steering. Time Trial removes the other five racers and measures each pass against the player's own fastest run. The time gap is measured at the same point on the course, even when both bars are on different laps.
 
 See [core gameplay](CORE_GAMEPLAY.md) and [handling](SOAP_HANDLING.md) for controls, rewards and racing rules.

@@ -132,9 +132,8 @@ export function help() {
     ${heading("How to play")}
     <div class="instructions">
       <div class="bindings">
-        ${row(["W", "↑"], "Accelerate")}
         ${row(["A", "D", "←", "→"], "Steer")}
-        ${row(["Space"], "Throw the bar sideways")}
+        ${row(["Space", "S", "↓"], "Brake, or roll in the air")}
         ${row(["Shift"], "Spend a boost")}
         ${row(["R"], "Return to center")}
         ${row(["C"], "Switch camera")}
@@ -142,10 +141,10 @@ export function help() {
         ${row(["Esc"], "Pause")}
       </div>
       <div class="lessons">
-        <article>${icon("race")}<div><h3>Slide into turns</h3><p>A bar of soap has no front and no brakes. End-on it runs fast. Sideways it slows down and digs in.</p></div></article>
+        <article>${icon("race")}<div><h3>Slide into turns</h3><p>A bar of soap has no front, and it speeds up by itself. End-on it runs fast. Sideways it slows down and digs in.</p></div></article>
         <article>${icon("fast")}<div><h3>Follow and pass</h3><p>A soap's rainbow mark lasts a second and pulls along whoever follows. Running water and paper rollers carry you on too. Spills slow you down.</p></div></article>
-        <article>${icon("bolt")}<div><h3>Throw and boost</h3><p>Hold Space in a turn to throw the bar round it. Collect lightning bubbles to boost with Shift. Hold Space at the edge of a gap to roll and boost on landing.</p></div></article>
-        <article>${icon("keys")}<div><h3>Prefer a mouse?</h3><p>Hold the left button to accelerate and steer toward the pointer. Hold the right button to throw the bar. Click the wheel to boost.</p></div></article>
+        <article>${icon("bolt")}<div><h3>Brake, roll and boost</h3><p>Hold Space to slow down. Steer as well to throw the bar sideways, which brakes harder. Press Space over a gap to roll and boost on landing. Collect lightning bubbles to boost with Shift.</p></div></article>
+        <article>${icon("keys")}<div><h3>Prefer a mouse?</h3><p>Hold the left button to steer toward the pointer. Hold the right button to brake, and press it in the air to roll. Click the wheel to boost.</p></div></article>
       </div>
     </div>
     ${action("back", "Got it", "check", true)}
@@ -165,7 +164,6 @@ export function settings(p: Profile) {
       ${toggle("muted", "Mute all")}
       ${toggle("quality", "Resolution", o.quality)}
       ${toggle("camera", "Camera", o.camera)}
-      ${toggle("cruise", "Auto-accelerate")}
       ${toggle("calm", "Reduced motion")}
       ${toggle("hints", "Driving tips")}
       ${toggle("ghost", "Time trial ghost")}

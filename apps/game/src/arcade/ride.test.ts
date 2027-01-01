@@ -17,7 +17,8 @@ const input = (change: Partial<RacingInput> = {}): RacingInput => ({
   ...racingInput(),
   ...change,
 });
-const W = input({ throttle: 1 });
+/** What the bar gets while nobody touches the controls. */
+const GO = input({ throttle: 1 });
 /** 50 km/h, the speed that counts as moving again. */
 const MOVING = 50 / 3.6;
 const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -102,7 +103,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
     finish(race, keys, recorder);
     return { race, recorder, time: race.player.finish };
   }
-  const hold = finish(start(), () => W).player;
+  const hold = finish(start(), () => GO).player;
 
   describe("the layout", () => {
     it("is about four kilometres long", () => {
@@ -218,7 +219,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
           const distance = at + lap * path.length;
           Object.assign(bar, { distance: distance - 5, offset, boosts: 0 });
           Object.assign(bar, { along: 45, slip: 0, yaw: 0, turning: 0 });
-          while (bar.distance < distance + 3) race.step(W);
+          while (bar.distance < distance + 3) race.step(GO);
           expect(taken[all.indexOf(f)]).toBe(lap);
           expect(bar.boosts).toBe(1);
         }
@@ -260,7 +261,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
       while (bar.distance < f.at + (after[f.kind] ?? 8)) {
         if (!events.length || f.kind === "pad")
           Object.assign(bar, { offset: lane, slip: 0, yaw: 0, turning: 0 });
-        race.step(W);
+        race.step(GO);
         if (race.player.carried) wet++;
         slowest = Math.min(slowest, bar.speed);
       }
@@ -349,7 +350,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
       Object.assign(bar, { distance: tap.at - 20, along: 50 });
       while (bar.distance < tap.at + 25) {
         bar.offset = tap.offset;
-        race.step(W);
+        race.step(GO);
       }
       expect(race.marks.lane(0, tap.at - 8)).toBeDefined();
       expect(race.marks.lane(0, tap.at + 15)).toBeUndefined();
@@ -372,7 +373,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
     it("pulls a slow bar down a bank and holds a fast one in a turn", () => {
       const place = (along: number) => {
         const run = new Drive({ distance: path.marks[layout.leans]!, along });
-        for (let i = 0; i < 30; i++) run.step(W);
+        for (let i = 0; i < 30; i++) run.step(GO);
         return run.soap.offset;
       };
       expect(place(5)).toBeGreaterThan(0.3);
@@ -390,7 +391,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
         if (Math.abs(turn) < 0.6 || path.find(d, leaps)) continue;
         turns++;
         const run = new Drive({ distance: d, along: 45 });
-        while (!run.hits && run.time < 3) run.step(W);
+        while (!run.hits && run.time < 3) run.step(GO);
         expect(run.hits, `let go at ${d} m`).toBeGreaterThan(0);
       }
       expect(turns).toBeGreaterThan(80);
@@ -426,7 +427,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
         for (const offset of [-5, 0, 5])
           for (const yaw of [0, Math.PI / 2]) {
             const run = new Drive({ distance, offset, yaw });
-            while (run.soap.along < MOVING && run.time < 10) run.step(W);
+            while (run.soap.along < MOVING && run.time < 10) run.step(GO);
             expect(run.time, `at ${distance} m, offset ${offset}`).toBeLessThan(
               3,
             );
@@ -474,13 +475,13 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
         const run = new Drive({ distance: edge, along, slip });
         let slowest = Infinity;
         while (run.soap.distance < path.marks[leap[1]]! && run.time < 10) {
-          run.step(W);
+          run.step(GO);
           if (run.soap.gap) slowest = Math.min(slowest, run.soap.along);
         }
         expect(run.time).toBeLessThan(4);
         expect(run.hits).toBe(0);
         expect(slowest).toBeGreaterThan(LEAP_SPEED - 2);
-        run.step(W);
+        run.step(GO);
         expect(run.soap.gap).toBe(false);
       }
     });
@@ -490,13 +491,13 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
       const events: string[] = [];
       race.onMoment = (event) => events.push(event);
       Object.assign(bar, { distance: edge, along: 40 });
-      while (bar.distance < path.marks[leap[0]]! + 9) race.step(W);
+      while (bar.distance < path.marks[leap[0]]! + 9) race.step(GO);
       expect(bar.gap).toBe(true);
       race.resetLine();
       expect(bar.gap).toBe(false);
       expect(bar.distance).toBeCloseTo(path.marks[leap[0]]! - 0.5, 6);
       while (bar.distance < path.marks[leap[1]]! + 3 && race.elapsed < 9)
-        race.step(W);
+        race.step(GO);
       expect(bar.gap).toBe(false);
       expect(events).toEqual(["jump", "reset", "jump", "land"]);
     });
@@ -525,7 +526,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    it("can be driven fast, and steering beats holding W", () => {
+    it("can be driven fast, and steering beats doing nothing", () => {
       const runs = [-2, 0, 2].flatMap((lane) =>
         [0, 3, 5].map((wait) => scripted(lane, wait).race.player),
       );
@@ -539,20 +540,22 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
       expect(hits / runs.length).toBeLessThan(3);
       expect(hold.crashes).toBeGreaterThan(20);
     });
-    it("isn't faster with Space held down", () => {
+    it("isn't faster for braking wherever it steers", () => {
       const race = start();
       const driver = new StandIn();
       finish(race, () => {
         driver.aim(race);
-        const keys = driver.drive(race.loop, race.player.bar);
-        return { ...keys, drift: true };
+        const { bar } = race.player;
+        const keys = driver.drive(race.loop, bar);
+        if (bar.gap || bar.flight > 0 || !keys.steer) return keys;
+        return { ...keys, drift: true, throttle: 0 };
       });
       expect(race.player.finish).toBeGreaterThan(scripted(0, 0).time);
     });
-    it("gives a medal for steering, never for holding W with any soap", () => {
+    it("gives a medal for steering, never for doing nothing with any soap", () => {
       expect(medal(track, scripted(0, 0).time)).toBeDefined();
       for (let skin = 0; skin < bars.length; skin++) {
-        const { finish: time } = finish(start(skin), () => W).player;
+        const { finish: time } = finish(start(skin), () => GO).player;
         expect(time).toBeGreaterThan(track.targets[2]);
       }
     });
@@ -602,7 +605,7 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
     it("has no passing mode, and R wipes the mark", () => {
       const race = start();
       while (race.elapsed < 3) {
-        race.step(W);
+        race.step(GO);
         expect(race.towed).toBe(false);
       }
       const { distance } = race.player.bar;
@@ -617,19 +620,24 @@ describe.each(courses.map((c) => [c.title, c] as const))("%s", (_, track) => {
       expect(ghost.skin).toBe(0);
       const driver = new StandIn();
       const again = start();
-      let checked = 0;
+      let checked = 0,
+        strayed = 0;
       while (!again.player.finish) {
         driver.aim(again);
         again.step(driver.drive(again.loop, again.player.bar));
         if (!ghost.read(again.ticks, again)) break;
         const { bar } = again.player;
-        expect(Math.abs(ghost.bar.distance - bar.distance)).toBeLessThan(0.6);
+        // A knock that falls between two of its samples can't be drawn exactly.
+        const off = Math.abs(ghost.bar.distance - bar.distance);
+        expect(off).toBeLessThan(1);
+        strayed += off;
         expect(Math.abs(ghost.bar.offset - bar.offset)).toBeLessThan(0.6);
         // Only a ramp makes a bar fly. A leap would draw the ghost high above it.
         expect(Math.abs(ghost.bar.altitude - bar.altitude)).toBeLessThan(0.4);
         checked++;
       }
       expect(checked).toBeGreaterThan(8500);
+      expect(strayed / checked).toBeLessThan(0.05);
       expect(race.player.finish).toBe(time);
     });
   });

@@ -61,7 +61,7 @@ For offline desktop play, open the separate \`deliverable/Soap Racer.html\`
 file produced by \`pnpm deliver\`. It includes the arcade circuits,
 audio and fonts. Progress is saved per browser and origin.
 
-Hold W to start, steer with A and D, drift with Space, and use Shift
+Press Space to start, steer with A and D, brake with Space, and use Shift
 to spend a boost. Open How to Play for mouse controls and more.
 
 ## One-shot setup (Debian/Ubuntu VPS with nginx, reached over Tailscale)
