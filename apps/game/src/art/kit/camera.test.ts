@@ -1,4 +1,3 @@
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { frame } from "@soap/physics";
 import { describe, expect, it } from "vitest";
@@ -6,25 +5,46 @@ import { courses } from "../../arcade/catalog";
 import { Race } from "../../arcade/race";
 import { StandIn } from "../../arcade/standIn";
 import { plans } from "../plans";
-import { RoomView } from "./view";
+import { DESKTOP, engineFor, SIDEWAYS, UPRIGHT } from "./testScreens";
+import { RoomView, shotOf } from "./view";
 
 const DT = 1 / 60;
 
-// `view.test.ts` checks the chase view.
-describe.each(courses.map((c) => [c.title, c] as const))(
-  "the other cameras on %s",
+// `view.test.ts` checks the chase view too.
+const laps = courses.flatMap((track) => [
+  [
+    track.title,
+    DESKTOP.on,
+    track,
+    DESKTOP,
+    ["Wide", "Soap cam", "Rear"],
+  ] as const,
+  // The others are the same there.
+  [track.title, SIDEWAYS.on, track, SIDEWAYS, ["Chase", "Wide"]] as const,
+  [
+    track.title,
+    UPRIGHT.on,
+    track,
+    UPRIGHT,
+    ["Chase", "Wide", "Soap cam", "Rear"],
+  ] as const,
+]);
+describe.each(laps)(
+  "the other cameras on %s, on %s",
   { timeout: 30_000 },
-  (_, track) => {
+  (_title, _on, track, screen, shots) => {
+    const start = () => new Race(track, 0, "Sport", true);
+    const view = new RoomView(engineFor(screen), plans[track.room], start());
+    view.phone = screen.phone;
     it.each(
-      (["Wide", "Soap cam", "Rear"] as const).flatMap((shot) => [
+      shots.flatMap((shot) => [
         { shot, calm: false },
         { shot, calm: true },
       ]),
     )(
       "keeps $shot between the road and the hoops (reduced motion: $calm)",
       ({ shot, calm }) => {
-        const race = new Race(track, 0, "Sport", true);
-        const view = new RoomView(new NullEngine(), plans[track.room], race);
+        const race = start();
         view.enter(race);
         view.rear = shot === "Rear";
         const { path } = race.loop;
@@ -32,7 +52,8 @@ describe.each(courses.map((c) => [c.title, c] as const))(
         const driver = new StandIn(2);
         const camera = view.scene.activeCamera!;
         const road = frame();
-        const along = { Wide: -12, "Soap cam": -0.7, Rear: 7.7 }[shot];
+        const shape = screen.width / screen.height;
+        const { reach } = shotOf(shot, screen.phone, shape);
         let tilt = 0;
         while (!player.lapTimes.length && race.elapsed < 120) {
           view.remember();
@@ -40,7 +61,7 @@ describe.each(courses.map((c) => [c.title, c] as const))(
           if (race.ticks % 3) continue;
           const setting = shot === "Rear" ? "Chase" : shot;
           view.render(3 * DT, race.elapsed, setting, calm, 1, 0, true);
-          path.sample(player.bar.distance + along, road);
+          path.sample(player.bar.distance - reach, road);
           const from = camera.position.subtract(new Vector3(...road.at));
           const high = Vector3.Dot(from, new Vector3(...road.up)),
             side = Vector3.Dot(from, new Vector3(...road.right));
@@ -49,6 +70,7 @@ describe.each(courses.map((c) => [c.title, c] as const))(
           const hoop = 0.6 + 7.2 * (1 - (side / 11.28) ** 4) ** 0.25;
           expect(hoop - high).toBeGreaterThan(0.5);
 
+          path.sample(player.bar.distance, road);
           const ahead = camera.getDirection(Vector3.Forward());
           const way = Vector3.Dot(ahead, new Vector3(...road.forward));
           if (shot === "Rear") expect(way).toBeLessThan(-0.6);
@@ -62,7 +84,6 @@ describe.each(courses.map((c) => [c.title, c] as const))(
         expect(player.lapTimes).toHaveLength(1);
         if (calm) expect(tilt).toBeLessThan(0.001);
         else expect(tilt).toBeGreaterThan(0.3);
-        view.dispose();
       },
     );
   },

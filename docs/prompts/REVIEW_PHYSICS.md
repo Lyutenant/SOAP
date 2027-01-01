@@ -12,6 +12,6 @@ Verify:
 - rail and opponent contact allow predictable recovery;
 - no avoidable allocations in the physics loop;
 - regression tests use tolerances;
-- desktop performance remains plausible.
+- performance remains plausible on a desktop and a phone.
 
 Report gameplay risks separately from correctness defects.

@@ -4,12 +4,13 @@ import "@fontsource-variable/nunito-sans";
 import "./style.css";
 import "./menus.css";
 import "./hud.css";
+import "./phone.css";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import type { Circuit } from "@soap/track-schema";
 import { Showcase } from "../art/showcase";
 import { AudioDirector } from "./audio";
 import { bars, courses, cups, difficulties, type Mode } from "./catalog";
-import { driveKeys } from "./controls";
+import { driveKeys, type Hold } from "./controls";
 import { icon } from "./icons";
 import { Navigation } from "./navigation";
 import {
@@ -52,6 +53,9 @@ type Screen =
 type Page = "main" | "tracks" | "cups" | "pause";
 const selector = (action: string, id?: number) =>
   `[data-action="${action}"]${id === undefined ? "" : `[data-id="${id}"]`}`;
+/** What a finger on this part of the screen holds. */
+const holdOf = (target: Element | null) =>
+  target?.closest<HTMLElement>("[data-hold]")?.dataset.hold as Hold | undefined;
 const debug = new URLSearchParams(location.search).has("debug");
 
 class Arcade {
@@ -101,6 +105,11 @@ class Arcade {
     this.perf.className = "perf";
     this.perf.hidden = !debug;
     this.root.replaceChildren(this.hud, menus, this.notice, this.perf);
+    // Until there's a first key, click or touch to tell.
+    document.body.classList.toggle(
+      "touch",
+      matchMedia("(pointer: coarse)").matches,
+    );
     this.studio = new Showcase(this.engine);
     this.resize();
     this.settingsChanged();
@@ -125,6 +134,7 @@ class Arcade {
       lap: race?.lap,
       rank: race?.position,
       track: race?.track.id,
+      fov: this.session?.view.scene.activeCamera?.fov,
       fps: this.engine.getFps(),
       scale: this.scale,
       draws: this.engine._drawCalls.current,
@@ -264,7 +274,8 @@ class Arcade {
       this.studio.setBar(bars[this.skin]!.livery);
       this.render(page, garage(p, this.skin), selector("bar", this.skin));
     } else if (page === "help") {
-      this.render(page, help(), ".action");
+      const touch = document.body.classList.contains("touch");
+      this.render(page, help(touch), ".action");
     } else this.render(page, settings(p), initial ?? ".action");
   }
   private back() {
@@ -545,6 +556,9 @@ class Arcade {
       case "launch":
         this.session?.launch();
         break;
+      case "recover":
+        this.recover();
+        break;
       case "pause":
         this.pause();
         break;
@@ -583,6 +597,9 @@ class Arcade {
         break;
     }
   }
+  private recover() {
+    if (this.session?.phase === "racing") this.session.race.resetLine();
+  }
   private equip() {
     if (!bars[this.skin]!.unlocked(this.profile)) return;
     this.profile.skin = this.skin;
@@ -595,6 +612,7 @@ class Arcade {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const code = e.code;
     if (code === "Tab") return;
+    document.body.classList.remove("touch");
     this.audio.unlock();
     if (code === "Escape") {
       if (!e.repeat) this.back();
@@ -628,8 +646,7 @@ class Arcade {
       const resumed =
         e.repeat && code === "Space" && session.phase === "racing";
       if (driveKeys.has(code) && !resumed) session.driver.key(code, true);
-      if (code === "KeyR" && !e.repeat && session.phase === "racing")
-        session.race.resetLine();
+      if (code === "KeyR" && !e.repeat) this.recover();
       if (code === "KeyC" && !e.repeat) {
         this.option("camera");
         const view = this.profile.options.camera;
@@ -650,6 +667,20 @@ class Arcade {
         }
       }
     }
+  }
+
+  /** A finger lands during a race. Buttons act right away, because Safari may
+   * send no click while another finger is down. */
+  private land(event: PointerEvent, session: Session) {
+    const target = event.target as Element;
+    const button = target.closest<HTMLButtonElement>("button[data-action]");
+    if (button && !button.matches(".launch")) {
+      this.act(button);
+      return;
+    }
+    session.launch();
+    const hold = holdOf(target);
+    if (hold) session.driver.press(event.pointerId, hold);
   }
 
   private listen() {
@@ -678,8 +709,16 @@ class Arcade {
       }
     });
     this.root.addEventListener("change", () => this.audio.cue("select"));
+    // No click follows a finger. It could hit the pause menu, which opens under
+    // it. Safari's magnifier doesn't come up either. A pen still clicks.
+    const quiet = (event: Event) => {
+      if (document.body.classList.contains("touch")) event.preventDefault();
+    };
+    this.hud.addEventListener("touchstart", quiet, { passive: false });
     window.addEventListener("pointerdown", (event) => {
       this.audio.unlock();
+      const finger = event.pointerType === "touch";
+      document.body.classList.toggle("touch", finger);
       if (
         this.screen === "garage" &&
         event.button === 0 &&
@@ -692,6 +731,11 @@ class Arcade {
           angle: this.studio.angle,
         };
         event.target.setPointerCapture(event.pointerId);
+      }
+      if (finger) {
+        if (this.screen === "driving" && this.session)
+          this.land(event, this.session);
+        return;
       }
       if (
         this.screen !== "driving" ||
@@ -708,17 +752,36 @@ class Arcade {
           this.drag.angle - (14 * (event.clientX - this.drag.x)) / innerWidth;
         this.dirty = true;
       }
-      if (this.screen === "driving")
-        this.session?.driver.pointer(event.buttons, event.clientX / innerWidth);
+      if (this.screen !== "driving") return;
+      const { pointerId, clientX, clientY } = event;
+      if (event.pointerType === "touch") {
+        // The event only tells where the finger landed.
+        const hold = holdOf(document.elementFromPoint(clientX, clientY));
+        if (hold) this.session?.driver.slide(pointerId, hold);
+      } else this.session?.driver.pointer(event.buttons, clientX / innerWidth);
     });
     window.addEventListener("pointerup", (event) => {
       this.drag = undefined;
-      if (this.screen === "driving")
+      if (event.pointerType === "touch") {
+        // Browsers don't let a finger start the sound before it lifts.
+        this.audio.unlock();
+        this.session?.driver.lift(event.pointerId);
+      } else if (this.screen === "driving")
         this.session?.driver.pointer(event.buttons, event.clientX / innerWidth);
     });
-    window.addEventListener("pointercancel", () => {
+    window.addEventListener("pointercancel", (event) => {
       this.drag = undefined;
-      this.session?.driver.clear();
+      if (event.pointerType === "touch")
+        this.session?.driver.lift(event.pointerId);
+      else this.session?.driver.clear();
+    });
+    // Turning a phone takes both hands.
+    matchMedia("(orientation: portrait)").addEventListener("change", () => {
+      if (
+        document.body.classList.contains("touch") &&
+        this.session?.phase !== "ready"
+      )
+        this.pause();
     });
     window.addEventListener("contextmenu", (e) => {
       if (this.screen === "driving") e.preventDefault();
@@ -748,6 +811,10 @@ class Arcade {
     this.scale = Math.min(devicePixelRatio, density, cap / innerWidth);
     this.engine.setHardwareScalingLevel(1 / this.scale);
     this.engine.resize();
+    // As in phone.css.
+    this.studio.upright = matchMedia(
+      "(pointer: coarse) and (max-width: 500px)",
+    ).matches;
     this.samples = this.slow = this.stalls = 0;
     this.dirty = true;
   }
@@ -785,8 +852,8 @@ class Arcade {
       this.measure(dt);
     } else if (this.screen !== "loading") {
       if (this.session && this.screen !== "results") {
-        // Keep the last camera pose when a paused player resizes the window.
-        if (redraw) this.session.view.scene.render();
+        // A paused race stands still, but the window can change its shape.
+        if (redraw) this.session.draw(0);
       } else {
         const animate =
           this.studio.motion &&
@@ -823,6 +890,7 @@ declare global {
       lap?: number;
       rank?: number;
       track?: string;
+      fov?: number;
       fps: number;
       scale: number;
       draws: number;

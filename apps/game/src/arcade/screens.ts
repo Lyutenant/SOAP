@@ -125,26 +125,43 @@ export function garage(p: Profile, i: number) {
     <div class="turntable"><span>${icon("refresh")} Drag to rotate</span></div>
   </section>`;
 }
-export function help() {
+export function help(touch: boolean) {
   const row = (keys: string[], desc: string) =>
     `<div class="binding"><span>${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span>${desc}</div>`;
+  const rows = touch
+    ? [
+        row(["Left", "Right"], "Hold to steer"),
+        row(["Bottom"], "Brake, or roll in the air"),
+        row(["Boost"], "Spend a boost"),
+        row([icon("refresh")], "Return to center"),
+        row([icon("pause")], "Pause, or switch camera in Settings"),
+      ]
+    : [
+        row(["A", "D", "←", "→"], "Steer"),
+        row(["Space", "S", "↓"], "Brake, or roll in the air"),
+        row(["Shift"], "Spend a boost"),
+        row(["R"], "Return to center"),
+        row(["C"], "Switch camera"),
+        row(["Q"], "Hold to look back"),
+        row(["Esc"], "Pause"),
+      ];
+  const hold = touch ? "Hold the bottom of the screen" : "Hold Space";
+  const press = touch ? "Tap there" : "Press Space";
   return `<section class="screen shade"><div class="manual">
     ${heading("How to play")}
     <div class="instructions">
       <div class="bindings">
-        ${row(["A", "D", "←", "→"], "Steer")}
-        ${row(["Space", "S", "↓"], "Brake, or roll in the air")}
-        ${row(["Shift"], "Spend a boost")}
-        ${row(["R"], "Return to center")}
-        ${row(["C"], "Switch camera")}
-        ${row(["Q"], "Hold to look back")}
-        ${row(["Esc"], "Pause")}
+        ${rows.join("")}
       </div>
       <div class="lessons">
         <article>${icon("race")}<div><h3>Slide into turns</h3><p>A bar of soap has no front, and it speeds up by itself. End-on it runs fast. Sideways it slows down and digs in.</p></div></article>
         <article>${icon("fast")}<div><h3>Follow and pass</h3><p>A soap's rainbow mark lasts a second and pulls along whoever follows. Running water and paper rollers carry you on too. Spills slow you down.</p></div></article>
-        <article>${icon("bolt")}<div><h3>Brake, roll and boost</h3><p>Hold Space to slow down. Steer as well to throw the bar sideways, which brakes harder. Press Space over a gap to roll and boost on landing. Collect lightning bubbles to boost with Shift.</p></div></article>
-        <article>${icon("keys")}<div><h3>Prefer a mouse?</h3><p>Hold the left button to steer toward the pointer. Hold the right button to brake, and press it in the air to roll. Click the wheel to boost.</p></div></article>
+        <article>${icon("bolt")}<div><h3>Brake, roll and boost</h3><p>${hold} to slow down. Steer as well to throw the bar sideways, which brakes harder. ${press} over a gap to roll and boost on landing. Collect lightning bubbles to boost${touch ? "" : " with Shift"}.</p></div></article>
+        <article>${icon("keys")}<div>${
+          touch
+            ? "<h3>One thumb or two</h3><p>Hold the left or right side of the screen to steer. Slide down to the bottom, and the bar brakes while it goes on steering. Turning the phone pauses the race.</p>"
+            : "<h3>Prefer a mouse?</h3><p>Hold the left button to steer toward the pointer. Hold the right button to brake, and press it in the air to roll. Click the wheel to boost.</p>"
+        }</div></article>
       </div>
     </div>
     ${action("back", "Got it", "check", true)}

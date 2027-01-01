@@ -12,6 +12,7 @@ import { RADIUS } from "../kitchen/orange";
 import { plans } from "../plans";
 import { Clearance } from "./clearance";
 import { CM } from "./plan";
+import { DESKTOP, engineFor, SIDEWAYS, UPRIGHT } from "./testScreens";
 import { RoomView } from "./view";
 
 const start = (track = courses[0]!) => new Race(track, 0, "Sport", true);
@@ -32,7 +33,6 @@ describe.each(courses.map((c) => [c.title, c] as const))(
     const { scene } = view;
     const mesh = (name: string, n = 0) =>
       scene.meshes.filter((made) => made.name === name)[n] as Mesh;
-    const camera = scene.activeCamera!;
     const things = race.features.filter(({ kind }) => kind !== "bubble");
     const solid = things.filter(
       ({ kind }) => kind === "block" || kind === "sweep",
@@ -45,9 +45,19 @@ describe.each(courses.map((c) => [c.title, c] as const))(
       }
     });
 
-    it("are in sight long before the bar gets there", () => {
+    const wide = { ...DESKTOP, width: 1600 };
+    it.each([
+      { ...wide, shot: "Chase" as const },
+      { ...SIDEWAYS, shot: "Chase" as const },
+      { ...SIDEWAYS, shot: "Wide" as const },
+      { ...UPRIGHT, shot: "Chase" as const },
+    ])("are in sight in time on $on, in $shot", (screen) => {
       const run = start(track);
+      const view = new RoomView(engineFor(screen), plan, run);
+      const { scene } = view;
+      const camera = scene.activeCamera!;
       view.enter(run);
+      view.phone = screen.phone;
       const driver = new StandIn();
       const { loop, player } = run;
       const shots: { at: number; eye: Vector3; toScreen: Matrix }[] = [];
@@ -55,7 +65,7 @@ describe.each(courses.map((c) => [c.title, c] as const))(
         view.remember();
         driver.aim(run);
         run.step(driver.drive(loop, player.bar));
-        view.render(DT, run.elapsed, "Chase");
+        view.render(DT, run.elapsed, screen.shot);
         const eye = camera.position.clone();
         const rotation = new Matrix();
         camera.absoluteRotation.toRotationMatrix(rotation);
@@ -65,9 +75,11 @@ describe.each(courses.map((c) => [c.title, c] as const))(
           toScreen: rotation.transpose(),
         });
       }
-      const solids = ["road", "furniture", "shell"].map((name) => mesh(name));
+      const solids = ["road", "furniture", "shell"].map((name) =>
+        scene.getMeshByName(name)!,
+      );
       const high = Math.tan(camera.fov / 2),
-        wide = (high * 16) / 9;
+        wide = (high * screen.width) / screen.height;
       const f = frame();
       for (const thing of things) {
         const { kind, at, home, amplitude } = thing;
@@ -104,6 +116,7 @@ describe.each(courses.map((c) => [c.title, c] as const))(
         const half = thing.half(home + amplitude);
         expect(Math.abs(home) + amplitude + half).toBeLessThan(loop.width / 2);
       }
+      view.dispose();
     });
 
     const what = (f: (typeof solid)[number]) =>

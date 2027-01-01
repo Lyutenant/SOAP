@@ -63,6 +63,9 @@ test("desktop entry, keyboard selection, garage and persistent settings", async 
   page.on("pageerror", (error) => errors.push(error.message));
   await enter(page);
   await expect(page.locator("#world")).toBeVisible();
+  // Nothing for phones applies here.
+  await expect(page.locator("html")).toHaveCSS("font-size", "13.2px");
+  await expect(page.locator("body")).not.toHaveClass(/touch/);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page.locator(".swatch")).toHaveCount(8);
@@ -587,4 +590,297 @@ test("three laps save the ghost at the flag and award the podium exactly once", 
   await expect(page.locator(".split")).toBeVisible({ timeout: 90_000 });
   await page.keyboard.up("w");
   expect(errors).toEqual([]);
+});
+
+test.describe("on a phone", () => {
+  // What Safari leaves of an iPhone 17 Pro's screen, without the sides beside
+  // the notch.
+  const sideways = { width: 756, height: 352 };
+  const upright = { width: 402, height: 681 };
+  test.use({ viewport: sideways, hasTouch: true, isMobile: true });
+
+  /** Everything on the screen that's too small for a finger or for the eye, cut
+   * off, or on top of something else. */
+  const misfits = (page: Page) =>
+    page.evaluate(() => {
+      const wrong: string[] = [];
+      const shown = (el: Element) =>
+        el.checkVisibility({ opacityProperty: true }) &&
+        !el.closest("[aria-hidden=true], .perf");
+      const all = (selector: string) =>
+        [...document.querySelectorAll("#ui " + selector)].filter(shown);
+      const boxes: { name: string; in: Element; box: DOMRect }[] = [];
+      const add = (within: Element, name: string, box: DOMRect) => {
+        const { left, top, right, bottom } = box;
+        // The only panel that scrolls shows a part of its text.
+        const panel = within.closest(".instructions")?.getBoundingClientRect();
+        if (panel) {
+          const from = Math.max(top, panel.top);
+          const high = Math.min(bottom, panel.bottom) - from;
+          const seen = new DOMRect(left, from, right - left, high);
+          if (high > 0) boxes.push({ name, in: within, box: seen });
+          return;
+        }
+        boxes.push({ name, in: within, box });
+        if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight)
+          wrong.push(name + " is cut off");
+      };
+      for (const el of all(":is(button, input)")) {
+        const box = el.getBoundingClientRect();
+        const name = `[${el.getAttribute("aria-label") ?? el.textContent!.trim()}]`;
+        add(el, name, box);
+        if (box.width < 43.9 || box.height < 43.9)
+          wrong.push(`${name} is ${box.width} × ${box.height}`);
+      }
+      for (const el of all("*")) {
+        const text = [...el.childNodes].filter(
+          (node) => node.nodeType === Node.TEXT_NODE && node.nodeValue!.trim(),
+        );
+        for (const node of text) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const name = node.nodeValue!.trim();
+          const within = el.closest("button, label") ?? el;
+          const box = range.getBoundingClientRect();
+          add(within, name, box);
+          const around = within.getBoundingClientRect();
+          if (box.left < around.left - 1 || box.right > around.right + 1)
+            wrong.push(name + " is wider than its button");
+          if (parseFloat(getComputedStyle(el).fontSize) < 12)
+            wrong.push(name + " is too small to read");
+        }
+      }
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1)) {
+          if (a.in.contains(b.in) || b.in.contains(a.in)) continue;
+          const across =
+            Math.min(a.box.right, b.box.right) -
+            Math.max(a.box.left, b.box.left);
+          const down =
+            Math.min(a.box.bottom, b.box.bottom) -
+            Math.max(a.box.top, b.box.top);
+          // Slanted boxes and lines of text may touch.
+          if (across > 3 && down > 5) wrong.push(`${a.name} covers ${b.name}`);
+        }
+      return wrong;
+    });
+  const fits = async (page: Page, name: string) => {
+    expect.soft(await misfits(page), name).toEqual([]);
+  };
+  /** The same, held either way. */
+  const fitsBoth = async (page: Page, name: string) => {
+    await page.setViewportSize(upright);
+    await expect(page.locator("html")).toHaveCSS("font-size", /^17/);
+    await fits(page, name + ", upright");
+    await page.setViewportSize(sideways);
+    await expect(page.locator("html")).toHaveCSS("font-size", "16px");
+    await fits(page, name);
+  };
+
+  test("every menu fits a finger, held either way", async ({ page }) => {
+    test.setTimeout(SLOW);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "soap-racer:arcade:v3",
+        JSON.stringify({
+          trials: { "the-plunge": 158.2, "paper-jam": 181 },
+          placings: { Sport: { "the-plunge": 1, "boiling-point": 4 } },
+          tour: {
+            cup: "Soap Cup",
+            round: 2,
+            skin: 0,
+            difficulty: "Sport",
+            scores: [21, 21, 14, 8, 8, 2],
+            order: [1, 0, 2, 4, 3, 5],
+          },
+        }),
+      ),
+    );
+    const errors = watch(page);
+    await enter(page);
+    await expect(page.locator("html")).toHaveCSS("font-size", "16px");
+    await fitsBoth(page, "main");
+    await command(page, "race").tap();
+    await fitsBoth(page, "tracks");
+    await command(page, "back").tap();
+    await command(page, "timer").tap();
+    await fitsBoth(page, "trials");
+    await command(page, "back").tap();
+    await command(page, "trophy").tap();
+    await fitsBoth(page, "cup");
+    await command(page, "abandon").tap();
+    await fitsBoth(page, "confirm");
+    await command(page, "back").tap();
+    await command(page, "back").tap();
+    await command(page, "soap").tap();
+    await fitsBoth(page, "garage");
+    await page.locator(".swatch").nth(3).tap();
+    await expect(page.locator(".locked")).toBeVisible();
+    await fitsBoth(page, "locked");
+    await command(page, "back").tap();
+    await command(page, "settings").tap();
+    await fitsBoth(page, "settings");
+    await command(page, "back").tap();
+    await command(page, "help").tap();
+    await expect(page.locator(".binding").first()).toContainText(
+      "Hold to steer",
+    );
+    await fitsBoth(page, "help");
+    // The text is longer than the screen, and a finger moves it.
+    const text = page.locator(".instructions");
+    const drag = await fingers(page);
+    await drag("touchStart", [400, 280]);
+    for (let y = 260; y > 100; y -= 20) await drag("touchMove", [400, y]);
+    await drag("touchEnd");
+    await expect
+      .poll(() => text.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(20);
+    expect(errors).toEqual([]);
+  });
+
+  /** Moves several fingers. Playwright itself has just one, which only taps. */
+  async function fingers(page: Page) {
+    const session = await page.context().newCDPSession(page);
+    return (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      ...points: [x: number, y: number][]
+    ) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+  }
+
+  test("one thumb or two drive a race, which waits while the phone turns", async ({
+    page,
+  }) => {
+    test.setTimeout(2 * SLOW);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/circuits.json*", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: "export default " + JSON.stringify([{ ...ring, laps: 2 }]),
+      }),
+    );
+    const errors = watch(page);
+    const start = Date.UTC(2026, 0, 1);
+    await page.clock.install({ time: new Date(start) });
+    await enter(page);
+    await command(page, "race").tap();
+    await page.locator(".course").first().tap();
+    await phase(page, "ready", 90_000);
+    await page.clock.pauseAt(new Date(start + SLOW));
+    // The phone's own camera.
+    expect((await state(page)).fov).toBe(1.1);
+    // Turning it only changes the layout here.
+    await fitsBoth(page, "grid");
+    expect((await state(page)).phase).toBe("ready");
+    /** Lets the race run until something happens. */
+    const until = async (
+      happened: (now: Awaited<ReturnType<typeof state>>) => boolean,
+      step = 100,
+    ) => {
+      for (let i = 0; i < 200; i++) {
+        if (happened(await state(page))) return;
+        await page.clock.fastForward(step);
+      }
+      throw new Error("It never happened: " + happened);
+    };
+    const touch = await fingers(page);
+    // Each side steers, and the bottom brakes.
+    const left: [number, number] = [90, 220];
+    const right: [number, number] = [690, 220];
+    const brake: [number, number] = [90, 320];
+    const recover = command(page, "recover");
+    const boost = page.locator(".boost");
+
+    // The thumb that starts the race already steers.
+    await expect(recover).toBeHidden();
+    await expect(boost).toBeHidden();
+    await touch("touchStart", left);
+    await until((now) => now.phase === "racing" && now.speed! > 15);
+    await expect(recover).toBeVisible();
+    const before = (await state(page)).offset!;
+    await until((now) => now.offset! < before - 1);
+    await touch("touchMove", right);
+    await until((now) => now.offset! > before);
+    await expect(page.locator(".instruction")).toHaveText(
+      "Steer, then slide down to Brake to throw it sideways",
+    );
+    const { drifts } = await state(page);
+    await touch("touchStart", right, brake);
+    await until((now) => now.drifts! > drifts!);
+    await expect(page.locator(".hud")).toHaveClass(/braking/);
+    await touch("touchEnd");
+    await page.clock.fastForward(100);
+    await expect(page.locator(".hud")).not.toHaveClass(/braking/);
+    const charges = (await state(page)).boost!;
+    await boost.tap();
+    await until((now) => now.boost! < charges);
+    await recover.tap();
+    await until((now) => Math.abs(now.offset!) < 0.5);
+    // The longest tip has to fit between the buttons too.
+    await page.evaluate(() => {
+      document.querySelector(".instruction")!.textContent =
+        "Follow another soap's rainbow mark to speed up and pass";
+    });
+    await fits(page, "race");
+
+    // Turning it takes both hands.
+    await touch("touchStart", left);
+    await page.setViewportSize(upright);
+    await phase(page, "paused");
+    await touch("touchEnd");
+    const stopped = await state(page);
+    await page.clock.fastForward(1000);
+    const waiting = await state(page);
+    expect(waiting.elapsed).toBe(stopped.elapsed);
+    // The race behind the menu is drawn for the new shape.
+    expect(waiting.fov).toBeGreaterThan(1.5);
+    await fitsBoth(page, "pause");
+    await command(page, "quit").tap();
+    await fitsBoth(page, "quit");
+    await command(page, "back").tap();
+    await page.setViewportSize(upright);
+    await command(page, "resume").tap();
+
+    // Upright one thumb does it all: it slides down from the side that steers.
+    await until((now) => now.speed! > 15);
+    const thrown = (await state(page)).drifts!;
+    await touch("touchStart", [280, 400]);
+    await page.clock.fastForward(100);
+    await expect(page.locator(".hud")).toHaveClass(/to-right/);
+    await touch("touchMove", [280, 600]);
+    await until((now) => now.drifts! > thrown);
+    await expect(page.locator(".hud")).toHaveClass(/braking/);
+    await touch("touchEnd");
+    await page.clock.fastForward(100);
+    await expect(page.locator(".hud")).not.toHaveClass(/to-right|braking/);
+    await page.evaluate(() => {
+      document.querySelector(".instruction")!.textContent =
+        "Follow another soap's rainbow mark to speed up and pass";
+    });
+    await fits(page, "race, upright");
+    await page.setViewportSize(sideways);
+    await phase(page, "paused");
+    await command(page, "resume").tap();
+    await phase(page, "racing");
+
+    // Pause works while the other thumb steers. Lifting them chooses nothing.
+    const box = (await command(page, "pause").boundingBox())!;
+    await touch("touchStart", left);
+    await touch("touchStart", left, [box.x + 24, box.y + 24]);
+    await expect(command(page, "resume")).toBeVisible();
+    await touch("touchEnd");
+    await expect(command(page, "resume")).toBeVisible();
+    await command(page, "resume").tap();
+    await until((now) => now.phase === "finished", 250);
+    await page.clock.resume();
+    await expect(page.locator(".ranking li")).toHaveCount(6, {
+      timeout: 60_000,
+    });
+    await fitsBoth(page, "results");
+    expect(errors).toEqual([]);
+  });
 });

@@ -66,7 +66,8 @@ export class AudioDirector {
 
   unlock() {
     if (this.context) {
-      if (this.context.state === "suspended")
+      // Safari also interrupts the sound, when the player switches apps.
+      if (this.context.state !== "running")
         void this.context.resume().catch(() => {});
       return;
     }

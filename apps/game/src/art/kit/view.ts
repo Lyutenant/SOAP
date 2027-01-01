@@ -63,6 +63,53 @@ const SHOTS: Record<CameraView | "Rear", typeof CHASE> = {
   },
   Rear: { ...CHASE, reach: -7.7, eye: 4.4, ahead: -3.7, aim: 1.6, fov: 0.99 },
 };
+/** On a phone held sideways. The screen is so low that the bar and the road
+ * ahead need more room, and `sight` keeps the bar above the brake. Any higher,
+ * and the camera would fly through the starting lights. */
+const FAR = {
+  ...CHASE,
+  reach: 13,
+  eye: 5.6,
+  ahead: 30,
+  aim: -2,
+  eyeFollow: 0.42,
+  rise: 0.3,
+  fov: 1.1,
+  sight: 0.3,
+};
+const SIDEWAYS: typeof SHOTS = {
+  ...SHOTS,
+  Chase: FAR,
+  Wide: { ...FAR, reach: 14.5, eye: 5.7, fov: 1.2, sight: 0.33 },
+};
+/** On a screen that is taller than wide, such as a phone held upright. It shows
+ * little beside the bar, so the camera looks far down the road, and `sight`
+ * keeps the bar near the middle. */
+const HIGH = {
+  ...CHASE,
+  reach: 14.5,
+  eye: 5.6,
+  ahead: 45,
+  aim: 0,
+  eyeFollow: 0.45,
+  rise: 0.35,
+  sight: 0.33,
+};
+const UPRIGHT: typeof SHOTS = {
+  ...SHOTS,
+  Chase: HIGH,
+  Wide: { ...HIGH, reach: 17, eye: 5.7, eyeFollow: 0.4, rise: 0.18 },
+  "Soap cam": { ...SHOTS["Soap cam"], ahead: 30 },
+};
+/** How far that screen shows to each side, as a share of the distance. Its lens
+ * depends on the width, and not on the height like the others. */
+const HALF_WIDE = 0.62;
+/** The shot for a screen of this shape, which is its width over its height. */
+export const shotOf = (
+  view: CameraView | "Rear",
+  phone: boolean,
+  shape: number,
+) => (shape < 1 ? UPRIGHT : phone ? SIDEWAYS : SHOTS)[view];
 /** The finish camera swings from beside the bar to the front of it. Reduced
  * motion keeps the player's own view. */
 const FINISH_FROM = 0.12;
@@ -214,6 +261,8 @@ type Rig = ReturnType<ReturnType<typeof buildScene>["rig"]>;
 export class RoomView {
   readonly scene;
   rear = false;
+  /** Whether it's shown on a phone. */
+  phone = false;
   private readonly parts;
   private readonly bubbles;
   private readonly things;
@@ -238,7 +287,11 @@ export class RoomView {
   private endTime = 0;
 
   /** Call `enter` before anything else. */
-  constructor(engine: Engine, plan: Plan, race: Race) {
+  constructor(
+    private engine: Engine,
+    plan: Plan,
+    race: Race,
+  ) {
     this.parts = buildScene(engine, plan, race);
     this.scene = this.parts.scene;
     const { solid, bubble, lightAt } = this.parts;
@@ -352,7 +405,8 @@ export class RoomView {
     view: CameraView | "Rear" | null,
   ) {
     const { camera, right, up, forward, side, lean } = this;
-    const shot = SHOTS[view ?? "Chase"];
+    const shape = this.engine.getAspectRatio(camera);
+    const shot = shotOf(view ?? "Chase", this.phone, shape);
     const { path } = this.race.loop;
     // Follow where the bar is going. It turns underneath the camera.
     const turn = clamp(travel, -0.7, 0.7) * HEADING;
@@ -380,7 +434,7 @@ export class RoomView {
       aimOffset = offset;
       fov = FINISH_FOV;
     }
-    camera.fov = fov;
+    camera.fov = shape < 1 ? 2 * Math.atan(HALF_WIDE / shape) : fov;
     const { at, up: above } = path.sample(
       distance - reach,
       this.behind,

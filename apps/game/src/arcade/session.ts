@@ -49,6 +49,9 @@ export class Session {
     }
     this.view = room ?? new RoomView(engine, plans[race.track.room], race);
     this.view.enter(race, replay);
+    this.view.phone = matchMedia(
+      "(pointer: coarse) and (max-width: 500px), (pointer: coarse) and (max-height: 500px)",
+    ).matches;
     this.hud = new HUD(root, race, previous, label, replay);
     const { room: name } = race.track;
     race.onMoment = (event, thing) => {
@@ -108,19 +111,9 @@ export class Session {
     else if (this.count > 0)
       hud.count("countdown", String(Math.ceil(this.count / 48)));
     else hud.count("go");
-    const opts = this.profile.options;
-    hud.update(this.driver, opts);
-    const alpha = race.player.finish ? 1 : this.accumulator / DT;
+    hud.update(this.driver, this.profile.options);
     this.view.rear = this.driver.rear;
-    this.view.render(
-      dt,
-      this.animationTime,
-      opts.camera,
-      opts.calm,
-      alpha,
-      this.ready ? 4 : Math.ceil(this.count / 48),
-      opts.ghost,
-    );
+    this.draw(dt);
     const { bar, finish, carried } = race.player;
     const { jets, path } = race.loop;
     const { room } = race.track;
@@ -136,6 +129,19 @@ export class Session {
       race.towed,
     );
     return false;
+  }
+  /** Draws the race as it stands. */
+  draw(dt: number) {
+    const { camera, calm, ghost } = this.profile.options;
+    this.view.render(
+      dt,
+      this.animationTime,
+      camera,
+      calm,
+      this.race.player.finish ? 1 : this.accumulator / DT,
+      this.ready ? 4 : Math.ceil(this.count / 48),
+      ghost,
+    );
   }
   saveTape(persist: boolean) {
     return this.tape?.save(persist);

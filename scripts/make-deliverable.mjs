@@ -50,7 +50,7 @@ writeFileSync(
 
 Version v${version} (${commit}${dirty}), built on ${new Date().toISOString()}.
 
-This folder contains the desktop game as a static site with relative asset URLs.
+This folder contains the game as a static site with relative asset URLs.
 No Node, pnpm, or build tools are needed on the server, and it works from
 any mount path (a dedicated port, or a subpath like /soap/ behind an
 existing reverse proxy).
@@ -62,7 +62,7 @@ file produced by \`pnpm deliver\`. It includes the arcade circuits,
 audio and fonts. Progress is saved per browser and origin.
 
 Press Space to start, steer with A and D, brake with Space, and use Shift
-to spend a boost. Open How to Play for mouse controls and more.
+to spend a boost. Open How to Play for mouse and touch controls and more.
 
 ## One-shot setup (Debian/Ubuntu VPS with nginx, reached over Tailscale)
 
@@ -76,7 +76,7 @@ to spend a boost. Open How to Play for mouse controls and more.
        sudo ./setup-vps.sh
        # if port 7700 is taken:  PORT=7701 sudo ./setup-vps.sh
 
-3. In a desktop browser on the tailnet, open \`http://<vps-tailscale-name>:7700/\`.
+3. In a browser on the tailnet, on a desktop or an iPhone, open \`http://<vps-tailscale-name>:7700/\`.
    Add \`?debug=1\` for the FPS overlay.
 
 The script installs nginx if needed, copies the site to

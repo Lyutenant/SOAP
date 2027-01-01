@@ -1,39 +1,41 @@
-# Soap Racer · v0.2.0
+# Soap Racer · v0.3.0
 
 Race a bar of soap along four kilometers of tangled road through a bathroom, a kitchen and an office. Your bar has no front and speeds up by itself. Throw it sideways to get round a bend, follow the rainbow mark of the soap ahead to pass it, and watch out for the ducks.
 
-**[Play in your browser](https://lyutenant.github.io/SOAP/)** on a desktop with a keyboard and mouse, or **[get Soap Racer.html](deliverable/Soap%20Racer.html)** to play offline.
+**[Play in your browser](https://lyutenant.github.io/SOAP/)** on a desktop or an iPhone, or **[get Soap Racer.html](deliverable/Soap%20Racer.html)** to play offline on a desktop.
 
 1. On GitHub, open the file above and choose **Download raw file**. If you downloaded the repository ZIP, unzip it and open the `deliverable` folder.
 2. Double-click **Soap Racer.html** to play offline in a desktop browser with WebGL and hardware acceleration. All three circuits, fonts, music and sound effects are inside that one file.
-3. Press **Enter** twice for Quick Race on The Plunge. Press **Space** to start. Sound begins with your first key or click.
+3. Press **Enter** twice for Quick Race on The Plunge. Press **Space** to start. Sound begins with your first key, click or tap.
 
 ![Soap Racer main menu with Bubblegum on the bath tray and two rubber ducks in the water](docs/images/soap-racer.jpg)
 
 ## How to race
 
-Use the arrow keys and Enter in the menus, or click a choice. Start with **Quick Race → The Plunge**. Try **Chill** for a relaxed first race. The bar keeps sliding the way it was going until its edge bites. Turn in early, then steer back to catch the swing.
+Use the arrow keys and Enter in the menus, or click or tap a choice. Start with **Quick Race → The Plunge**. Try **Chill** for a relaxed first race. The bar keeps sliding the way it was going until its edge bites. Turn in early, then steer back to catch the swing.
 
-| Action                  | Keyboard               | Mouse                                           |
-| ----------------------- | ---------------------- | ----------------------------------------------- |
-| Start                   | Space, Enter, W or ↑   | Click                                           |
-| Steer                   | A / D or ← / →         | Move left or right of center while holding left |
-| Brake                   | Hold Space, S or ↓     | Hold right                                      |
-| Throw it sideways       | Brake while steering   | Brake while steering                            |
-| Roll in midair          | Press Space in the air | Press right in the air                          |
-| Use a boost             | Tap Shift              | Click the wheel                                 |
-| Pause or resume         | Esc or P               | Pause or Resume button                          |
-| Recover / change camera | R / C                  | Camera in Settings                              |
-| Look back               | Hold Q                 | —                                               |
-| Mute / full screen      | M / F                  | Title screen buttons                            |
+| Action                  | Keyboard               | Mouse                                           | On a phone                           |
+| ----------------------- | ---------------------- | ----------------------------------------------- | ------------------------------------ |
+| Start                   | Space, Enter, W or ↑   | Click                                           | Tap                                  |
+| Steer                   | A / D or ← / →         | Move left or right of center while holding left | Hold the left or right side          |
+| Brake                   | Hold Space, S or ↓     | Hold right                                      | Hold the bottom of the screen        |
+| Throw it sideways       | Brake while steering   | Brake while steering                            | Slide from a side down to the bottom |
+| Roll in midair          | Press Space in the air | Press right in the air                          | Tap the bottom in the air            |
+| Use a boost             | Tap Shift              | Click the wheel                                 | Tap Boost                            |
+| Pause or resume         | Esc or P               | Pause or Resume button                          | Pause or Resume button               |
+| Recover / change camera | R / C                  | Camera in Settings                              | Recover button / Camera in Settings  |
+| Look back               | Hold Q                 | —                                               | —                                    |
+| Mute / full screen      | M / F                  | Title screen buttons                            | Sound button on the title screen     |
 
-- **Go end-on for speed and sideways to turn.** Sideways, the bar slows down and digs in. Hold Space to stop accelerating, and steer as well to throw the bar sideways and brake harder.
+Hold a phone upright or sideways. Turning it pauses the race. The game is made for an iPhone with Safari. Other phones may work, but nobody has tried them.
+
+- **Go end-on for speed and sideways to turn.** Sideways, the bar slows down and digs in. Hold the brake to stop accelerating, and steer as well to throw the bar sideways and brake harder.
 - **Follow a soap to pass it.** Every bar leaves a rainbow mark that is gone within a second. On someone else's mark you accelerate harder.
-- **Roll over leaps and off ramps** by pressing Space early in the air. Landing it gives you a boost. Until you let go and press again, Space won't brake after the landing.
+- **Roll over leaps and off ramps** by pressing the brake early in the air. Landing it gives you a boost. Until you let go and press again, it won't brake after the landing.
 - **Collect lightning bubbles** to carry up to three boosts.
 - **Read the room.** Taps, melted butter and paper rollers speed you up. Toothpaste, honey, coffee and tape are sticky. Go round ducks, oranges, ladles and swinging balls.
 - **Switch soaps** in the Garage. Drag the 3D bar to turn it. Bubblegum is balanced and Fresh Mint grips tighter. Finish races, hit collection goals and win the cup to unlock six more.
-- **Press C** to cycle between Chase, Wide and Soap Cam. The last view rides just above the bar. Try reduced motion or a lower rendering resolution in Settings.
+- **Change the camera** between Chase, Wide and Soap Cam with C or in Settings. The last view rides just above the bar. Try reduced motion or a lower rendering resolution in Settings.
 
 ![Bubblegum following the rainbow mark of another soap along the kitchen worktop on Boiling Point](docs/images/boiling-point.jpg)
 
@@ -53,7 +55,7 @@ If you have the game open in two tabs, changing settings in an older tab preserv
 
 ## Development
 
-Use Node 22.12 or newer and the pnpm version declared in `package.json`. From the repository root, run `pnpm install --frozen-lockfile` and `pnpm dev`. Visit [the local game](http://127.0.0.1:5173/). Append `?debug=1` to see the frame rate and rendering statistics.
+Use Node 22.12 or newer and the pnpm version declared in `package.json`. From the repository root, run `pnpm install --frozen-lockfile` and `pnpm dev`. Visit [the local game](http://127.0.0.1:5173/). Append `?debug=1` to see the frame rate and rendering statistics. To try it on a phone, run `pnpm dev --host` on a network you trust and open the address that it prints. Stop it when you're done. See [security](docs/technical/SECURITY.md).
 
 The application, controls, audio and game rules live in `apps/game/src/arcade/`. The 3D scenes live in `apps/game/src/art/`. The physics and circuit validation packages are independent of the renderer. See [product goals](docs/PRODUCT.md), [handling](docs/game-design/SOAP_HANDLING.md), [architecture](docs/technical/ARCHITECTURE.md) and the decisions on [the release](docs/decisions/ADR-006-desktop-release.md), [the handling](docs/decisions/ADR-007-soap-handling.md), [the rooms](docs/decisions/ADR-009-real-rooms.md) and [the controls](docs/decisions/ADR-010-controls-and-phones.md).
 

@@ -20,12 +20,19 @@ export const driveKeys = new Set([
  * mouse that's only near the middle doesn't, and lets it straighten up. */
 const THROW_STEER = 0.25;
 
+/** What a finger can hold on the screen, and which way that steers. */
+const ways = { left: -1, right: 1, brake: 0, boost: 0 };
+export type Hold = keyof typeof ways;
+
 export class Driver {
   private keys = new Set<string>();
   private buttons = 0;
   private x = 0;
   private boostPress = false;
   private input = racingInput();
+  private fingers = new Map<number, { hold: Hold; way: number }>();
+  /** What all the fingers do together. */
+  private touch = { way: 0, brake: false, boost: false };
   /** The brake was held at the start or in the air. It brakes again once it's
    * let go and pressed. */
   spent = false;
@@ -36,7 +43,8 @@ export class Driver {
     return (
       this.keys.has("ShiftLeft") ||
       this.keys.has("ShiftRight") ||
-      !!(this.buttons & 4)
+      !!(this.buttons & 4) ||
+      this.touch.boost
     );
   }
   private get brakeHeld() {
@@ -44,7 +52,8 @@ export class Driver {
       this.keys.has("Space") ||
       this.keys.has("KeyS") ||
       this.keys.has("ArrowDown") ||
-      !!(this.buttons & 2)
+      !!(this.buttons & 2) ||
+      this.touch.brake
     );
   }
 
@@ -74,9 +83,46 @@ export class Driver {
       clamp((Math.abs(normalized) - 0.041) * 1.91, 0, 1);
   }
 
+  /** A finger lands on something. */
+  press(finger: number, hold: Hold) {
+    if (hold === "boost" && !this.boostHeld) this.boostPress = true;
+    // A side takes over from a finger that slid to the brake.
+    if (ways[hold])
+      for (const other of this.fingers.values())
+        if (other.hold === "brake") other.way = 0;
+    this.fingers.set(finger, { hold, way: ways[hold] });
+    this.feel();
+  }
+  /** A finger slides to something else. From a side to the brake it goes on
+   * steering, so that one thumb can throw the bar. Boost has to be tapped. */
+  slide(finger: number, hold: Hold) {
+    const held = this.fingers.get(finger);
+    if (!held || held.hold === "boost" || hold === "boost") return;
+    held.hold = hold;
+    held.way = ways[hold] || held.way;
+    this.feel();
+  }
+  lift(finger: number) {
+    this.fingers.delete(finger);
+    this.feel();
+  }
+  private feel() {
+    const { touch } = this;
+    touch.way = 0;
+    touch.brake = touch.boost = false;
+    for (const { hold, way } of this.fingers.values()) {
+      touch.way += way;
+      touch.brake ||= hold === "brake";
+      touch.boost ||= hold === "boost";
+    }
+    if (!this.brakeHeld) this.spent = false;
+  }
+
   clear() {
     this.keys.clear();
     this.buttons = 0;
+    this.fingers.clear();
+    this.feel();
     this.x = 0;
     this.boostPress = this.spent = false;
   }
@@ -91,6 +137,11 @@ export class Driver {
   get mouse() {
     return !!(this.buttons & 1);
   }
+  /** The way that the fingers steer: left is below zero. Both sides at once
+   * are neither, as with the keys. */
+  get way() {
+    return this.touch.way;
+  }
   get position() {
     return this.x;
   }
@@ -102,8 +153,8 @@ export class Driver {
   read({ gap, flight }: Pick<Soap, "gap" | "flight">) {
     const k = this.keys;
     const air = gap || flight > 0;
-    const left = k.has("ArrowLeft") || k.has("KeyA");
-    const right = k.has("ArrowRight") || k.has("KeyD");
+    const left = k.has("ArrowLeft") || k.has("KeyA") || this.way < 0;
+    const right = k.has("ArrowRight") || k.has("KeyD") || this.way > 0;
     const held = this.brakeHeld;
     if (air && held) this.spent = true;
     const brake = this.braking;

@@ -1,0 +1,622 @@
+/* Phones. They're so small that everything would shrink with the window, so here
+   the sizes stay and the panels fill the screen. No `vh`, which in Safari
+   counts what its bars cover. */
+@media (pointer: coarse) and (max-width: 500px),
+  (pointer: coarse) and (max-height: 500px) {
+  :root {
+    --top: max(0.6rem, env(safe-area-inset-top));
+    --side: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    --bottom: max(1rem, env(safe-area-inset-bottom));
+    -webkit-text-size-adjust: 100%;
+  }
+  .caption {
+    display: none;
+  }
+  h2,
+  .popup h2,
+  .confirm h2 {
+    font-size: 2.1rem;
+    -webkit-text-stroke-width: 0.27rem;
+  }
+  .loading h2 {
+    font-size: 3rem;
+  }
+  .title,
+  .shade,
+  .garage,
+  .ceremony {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding: var(--top) var(--side) var(--bottom);
+  }
+  .toast {
+    top: var(--top);
+    width: max-content;
+    max-width: calc(100% - 2 * var(--side));
+  }
+
+  /* The main menu */
+  .tools,
+  .foot,
+  .main-stack {
+    position: static;
+    transform: none;
+  }
+  .tools {
+    grid-area: tools;
+    justify-self: end;
+  }
+  .foot {
+    grid-area: foot;
+  }
+  .main-stack {
+    grid-area: stack;
+    width: 100%;
+  }
+  .mode.selected {
+    transform: none;
+  }
+  h1 {
+    left: 0;
+    width: 18.5rem;
+  }
+
+  /* Tracks and the cup. The photos take whatever height is left. */
+  .chooser,
+  .manual,
+  .settings,
+  .locker {
+    width: 100%;
+    max-height: 100%;
+    gap: 0.6rem;
+  }
+  .chooser,
+  .locker,
+  .manual {
+    height: 100%;
+  }
+  footer {
+    margin: 0;
+  }
+  .segments button,
+  .restart-tour {
+    min-height: 2.75rem;
+  }
+  .equip,
+  .restart-tour {
+    padding-inline: 0.7rem;
+  }
+  .restart-tour {
+    right: var(--side);
+    bottom: var(--bottom);
+  }
+  .courses,
+  .cups {
+    flex: 1;
+    min-height: 0;
+    gap: 0.9rem;
+  }
+  .course {
+    display: flex;
+    flex-direction: column;
+  }
+  .course > img {
+    flex: 1;
+    min-height: 0;
+  }
+  .cups {
+    grid-template-columns: 100%;
+  }
+  .cup {
+    display: grid;
+  }
+  .cup-title {
+    padding: 0.4rem 1rem;
+    font-size: 1.4rem;
+  }
+  .cup-start {
+    padding: 0.5rem;
+  }
+  .round-shot {
+    height: auto;
+  }
+
+  /* The garage */
+  .locker {
+    margin: 0;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 1.2rem;
+    align-items: center;
+    padding: 0.6rem 1rem;
+  }
+  .stats h3 {
+    grid-row: span 3;
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .stat {
+    margin: 0.12rem 0;
+  }
+  .stat span {
+    width: 3.2rem;
+  }
+  .locked {
+    padding: 0 0.8rem;
+  }
+
+  /* Settings and help */
+  .options {
+    padding: 0.4rem 0.8rem;
+  }
+  .options input {
+    height: 2.75rem;
+  }
+  /* The only panel that scrolls */
+  .instructions {
+    align-items: start;
+    gap: 1.2rem;
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+
+  /* Pause and questions */
+  .popup {
+    gap: 0.7rem;
+    max-width: 100%;
+    padding: 1.2rem;
+  }
+  .popup h2 {
+    margin-bottom: 0.2rem;
+  }
+
+  /* Results */
+  .finish {
+    display: grid;
+    gap: 0.5rem 1rem;
+    justify-items: center;
+  }
+  .result-board {
+    display: contents;
+  }
+  .result-controls {
+    display: contents;
+    white-space: normal;
+  }
+  .summary {
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+  }
+  .big-place {
+    font-size: 3.2rem;
+  }
+  .result-hero strong {
+    font-size: 2rem;
+  }
+  .ranking {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+  }
+  .ranking h3,
+  .actions .icon {
+    display: none;
+  }
+  .ranking li {
+    min-height: 1.56rem;
+    padding: 0.1rem 0.6rem;
+  }
+  .actions {
+    gap: 0.5rem;
+    margin: 0;
+  }
+  .actions .action {
+    padding: 0.5rem;
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+
+  /* The race display. What a finger holds is in hud.css. */
+  .rank {
+    margin-bottom: -0.7rem;
+    padding-top: 0.35rem;
+    font-size: 1.7rem;
+  }
+  .rank b {
+    font-size: 3.4rem;
+  }
+  .rank small {
+    font-size: 1.1rem;
+  }
+  .lap-tag {
+    padding: 0.5rem 0.6rem;
+    font-size: 1.1rem;
+  }
+  .map {
+    width: 6.5rem;
+    height: 6rem;
+  }
+  .velocity {
+    font-size: 2.4rem;
+  }
+  .velocity small {
+    font-size: 0.9rem;
+  }
+  /* Between the tips and the soap. */
+  .countdown {
+    top: 50%;
+    font-size: 6rem;
+  }
+  .instruction:not(:empty) {
+    width: max-content;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .event {
+    top: 50%;
+    font-size: 1.9rem;
+    -webkit-text-stroke-width: 0.3rem;
+  }
+}
+
+/* Held sideways */
+@media (pointer: coarse) and (max-height: 500px) {
+  :root {
+    font-size: 16px;
+  }
+  .title {
+    grid-template: "stack tools" auto "stack foot" 1fr / 25rem 1fr;
+  }
+  .foot {
+    align-self: end;
+    justify-self: end;
+  }
+  .main-stack {
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem;
+    width: 100%;
+  }
+  .mode {
+    height: 3.2rem;
+    padding: 0 0.9rem;
+    font-size: 1.25rem;
+  }
+  .mode .fast {
+    display: none;
+  }
+  /* The medal needs its place. */
+  .index {
+    display: none;
+  }
+  .cup {
+    grid-template: auto minmax(0, 1fr) auto / repeat(3, 1fr);
+  }
+  .cup-title,
+  .cup-start {
+    grid-column: 1 / -1;
+  }
+
+  .locker {
+    width: min(27rem, 60vw);
+  }
+  .collection {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 0.4rem;
+  }
+  .swatch {
+    height: 3rem;
+  }
+  .swatch .bar-badge {
+    font-size: 1.05rem;
+  }
+  .swatch .icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    padding: 0.15rem;
+  }
+  .turntable {
+    left: calc(var(--side) + min(27rem, 60vw) + 1rem);
+  }
+
+  /* The button is beside the heading. */
+  .settings,
+  .manual {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / 1fr auto;
+  }
+  .settings .action,
+  .manual .action {
+    grid-area: 1 / 2;
+    width: auto;
+  }
+  .options,
+  .instructions {
+    grid-column: 1 / -1;
+    max-height: 100%;
+  }
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+  }
+  .options button,
+  .options label {
+    height: 2.9rem;
+  }
+
+  .popup:has(.eyebrow) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 34rem;
+  }
+  .popup > :not(.action),
+  .popup > .primary {
+    grid-column: 1 / -1;
+  }
+  .popup .action {
+    padding-inline: 1rem;
+  }
+
+  .finish {
+    grid-template: auto auto 1fr auto / 20rem 1fr;
+  }
+  .finish .eyebrow,
+  .finish h2 {
+    grid-column: 2;
+  }
+  .finish h2 {
+    font-size: min(2.8rem, 5.8vw);
+  }
+  .summary {
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: center;
+  }
+  /* Above the podium, which is in the middle. */
+  .unlock {
+    grid-area: 3 / 2;
+    align-self: start;
+  }
+  .actions {
+    grid-area: 4 / 2;
+  }
+
+  /* Between the lap and the map. */
+  .instruction:not(:empty) {
+    max-width: calc(100% - 2 * var(--side) - 240px);
+  }
+  /* Between the tip and the soap. */
+  .event {
+    top: 45%;
+  }
+}
+
+/* Held upright. The width decides, so that each phone shows the same. */
+@media (pointer: coarse) and (max-width: 500px) {
+  :root {
+    font-size: 4.25vw;
+  }
+  .title,
+  .garage,
+  .ceremony {
+    background: linear-gradient(#0a2154b0, transparent 25% 45%, #0a2154e0 65%);
+  }
+
+  .title {
+    grid-template: "foot tools" auto "stack stack" minmax(0, 1fr) / 1fr auto;
+  }
+  .foot .guide {
+    margin: 0;
+  }
+  .main-stack {
+    justify-content: space-between;
+    gap: 0;
+    padding-top: 0.5rem;
+  }
+  .modes {
+    gap: 0.75rem;
+    width: 88%;
+  }
+  .mode {
+    height: 3.5rem;
+    font-size: 1.75rem;
+    white-space: nowrap;
+  }
+
+  .chooser header {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .difficulty {
+    width: 100%;
+    font-size: 1.2rem;
+  }
+  .segments {
+    flex: 1;
+  }
+  .segments button {
+    flex: 1;
+    padding-inline: 0;
+  }
+  .courses {
+    grid-auto-flow: row;
+    grid-auto-rows: 1fr;
+  }
+  .track-label {
+    min-height: 3.3rem;
+  }
+  .track-label strong {
+    font-size: 1.6rem;
+  }
+  .track-label span {
+    font-size: 1.1rem;
+  }
+  .target,
+  .equip {
+    font-size: 1.05rem;
+  }
+  /* Side by side */
+  .equip,
+  .restart-tour {
+    gap: 0.3rem;
+  }
+  .restart-tour {
+    padding-inline: 0.5rem;
+  }
+  .cup {
+    grid-template-rows: auto repeat(3, minmax(0, 1fr)) auto;
+  }
+  .round-shot span {
+    font-size: 1.6rem;
+  }
+  .cup-start {
+    min-height: 3.6rem;
+    font-size: 1.35rem;
+  }
+
+  .collection {
+    margin-top: auto;
+    gap: 0.7rem;
+  }
+  .swatch {
+    height: 3.8rem;
+  }
+  .swatch .bar-badge {
+    font-size: 1.5rem;
+  }
+  .locker .action,
+  .locked {
+    min-height: 3.5rem;
+  }
+  .turntable {
+    inset: 4.5rem 0 calc(var(--bottom) + 20.3rem);
+  }
+
+  .manual .action,
+  .settings .action {
+    width: 100%;
+    min-height: 3.5rem;
+    font-size: 1.5rem;
+  }
+  .options {
+    flex: 0 1 30rem;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    font-size: 1.1rem;
+  }
+  .options button,
+  .options label {
+    flex: 1;
+    height: auto;
+    min-height: 44px;
+  }
+  .options button span {
+    font-size: 1.25rem;
+  }
+  .instructions {
+    grid-template-columns: 1fr;
+  }
+
+  .popup {
+    gap: 0.9rem;
+    width: 100%;
+    padding: 1.5rem;
+  }
+  .popup h2 {
+    font-size: 3rem;
+  }
+  .confirm h2 {
+    font-size: 2.3rem;
+  }
+  .popup .action {
+    min-height: 4rem;
+    font-size: 1.6rem;
+  }
+  .confirm p {
+    font-size: 1.15rem;
+  }
+
+  .finish {
+    grid-template: auto auto 1fr auto auto / 100%;
+  }
+  .finish h2 {
+    font-size: 2.8rem;
+  }
+  .summary {
+    grid-row: 4;
+  }
+  .unlock {
+    grid-area: 3 / 1;
+    align-self: start;
+  }
+  .actions {
+    grid-row: 5;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .actions .action {
+    font-size: 1.3rem;
+  }
+  /* After a cup race there's just one more. */
+  .actions .primary,
+  .actions .primary + :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .lap-tag {
+    padding-inline: 0.4rem;
+    font-size: 1rem;
+  }
+  /* The best time needs its place. */
+  .trial-target {
+    display: none;
+  }
+  .touch .hud:not(.waiting) .timing > div {
+    display: grid;
+    justify-items: end;
+    gap: 0.3rem;
+  }
+  .race-clock {
+    padding-inline: 0.7rem;
+    font-size: 1.15rem;
+  }
+  .race-clock .icon {
+    display: none;
+  }
+  /* In the corner it's close to the thumb and below the soap. */
+  .boost {
+    right: var(--side);
+    bottom: calc(var(--brake) + 16px);
+  }
+  .side .icon {
+    bottom: 112px;
+  }
+  .side span {
+    bottom: 164px;
+  }
+  .touch .tow {
+    right: auto;
+    bottom: calc(100% + 26px);
+    left: 50%;
+    translate: -50%;
+  }
+  .grid-description {
+    width: max-content;
+  }
+  .touch .instruction:not(:empty) {
+    top: calc(var(--top) + 166px);
+    max-width: calc(100% - 2 * var(--side));
+    font-size: 1.1rem;
+  }
+}

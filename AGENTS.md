@@ -2,7 +2,7 @@
 
 ## Project
 
-Soap Racer (SOAP) is a desktop browser racing game in which the player controls a slippery bar of soap through oversized everyday environments such as bathrooms, offices, kitchens and playrooms.
+Soap Racer (SOAP) is a racing game for the browser, on a desktop or a phone, in which the player controls a slippery bar of soap through oversized everyday environments such as bathrooms, offices, kitchens and playrooms.
 
 The epiphany of this game comes from
 
@@ -15,7 +15,7 @@ The epiphany of this game comes from
 - Codex is the primary review agent.
 - Human approval is required for product-scope changes, architecture changes, format changes, and dependency changes.
 
-## Technology direction under ADR 006
+## Technology direction under ADR 006 and ADR 010
 
 - TypeScript
 - Babylon.js
@@ -27,6 +27,7 @@ The epiphany of this game comes from
 - Procedural 3D scenes
 - Static hosting on GitHub Pages, with an optional DigitalOcean VPS package
 - Desktop browsers with WebGL, keyboard and mouse
+- iPhone Safari with touch, held upright or sideways
 - Single-file offline distribution
 
 Do not replace these choices without an accepted ADR.
@@ -34,7 +35,7 @@ Do not replace these choices without an accepted ADR.
 ## Non-negotiable principles
 
 - Gameplay takes priority over physical realism.
-- Preserve keyboard and mouse controls and desktop performance.
+- Preserve keyboard, mouse and touch controls and desktop performance.
 - Rendering geometry and collision geometry must remain separate.
 - The soap is not modeled as a wheeled car.
 - Circuit recipes are declarative and may not contain executable scripts.
@@ -120,7 +121,7 @@ A change is complete only when:
 
 - the requested behavior works;
 - relevant tests pass;
-- desktop input and offline play were checked;
+- keyboard, mouse and touch input and offline play were checked;
 - performance implications were considered;
 - track/schema compatibility remains valid;
 - documentation is current;

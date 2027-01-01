@@ -58,6 +58,18 @@ const CEREMONY: Shot = {
   rise: 0.5,
   fov: 0.66,
 };
+/** On a phone held upright the soap is in the middle, between the heading and
+ * the buttons. */
+const UPRIGHT: Record<"menu" | "garage" | "ceremony", Shot> = {
+  menu: { ...MENU, right: 0, rise: 0.15, fov: 0.92 },
+  garage: { ...GARAGE, right: 0, rise: -1.4, fov: 0.84 },
+  ceremony: { ...CEREMONY, right: 0, rise: -6.5, fov: 1 },
+};
+const WIDE: typeof UPRIGHT = {
+  menu: MENU,
+  garage: GARAGE,
+  ceremony: CEREMONY,
+};
 /** Half the height of a bar. */
 const HALF = 0.58;
 
@@ -65,6 +77,8 @@ const HALF = 0.58;
 export class Showcase {
   readonly scene: Scene;
   motion = true;
+  /** Whether it's shown on a phone held upright. */
+  upright = false;
   /** How far the player has turned the soap in the garage. */
   angle = 0;
   private readonly camera: FreeCamera;
@@ -162,7 +176,9 @@ export class Showcase {
 
   render(time: number, garage = false) {
     const t = this.motion ? time : 0;
-    const shot = this.winners.length ? CEREMONY : garage ? GARAGE : MENU;
+    const shots = this.upright ? UPRIGHT : WIDE;
+    const shot =
+      shots[this.winners.length ? "ceremony" : garage ? "garage" : "menu"];
     this.frame(shot, t);
     // Turned to the camera, and a little to the side.
     const facing = ([x, , z]: Point) => Math.atan2(-x, -z);
@@ -185,7 +201,8 @@ export class Showcase {
     const { camera } = this;
     const ratio = this.engine.getAspectRatio(camera);
     // A narrow window shows more above and below instead of less beside it.
-    const taller = Math.max(1, 1.7 / ratio);
+    // Without anything beside the soap there's no need.
+    const taller = right ? Math.max(1, 1.7 / ratio) : 1;
     camera.fov = 2 * Math.atan(Math.tan(fov / 2) * taller);
     const [x, y, z] = at;
     camera.position.set(

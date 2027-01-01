@@ -1,6 +1,6 @@
 # Physics Specification
 
-## Desktop arcade
+## Arcade
 
 The arcade uses a fixed 60 Hz controller in `packages/physics/src/soap.ts`. One unit of progress represents a metre. `Path` samples a closed Catmull–Rom curve at approximately half-metre intervals. It stores a place, three directions and the signed curvature within the road's surface. Distance follows the surface, on climbs too. Looking up a signed offset from the centreline costs constant time. Forward distance includes all completed laps.
 
@@ -16,7 +16,7 @@ The arcade uses a fixed 60 Hz controller in `packages/physics/src/soap.ts`. One 
 
 - **Banks and drops.** Gravity pulls the bar down a bank, and harder than usual down a drop.
 - **Jets.** Water, steam, paper rollers or wind pull the bar towards their own speed, fastest in the middle. They rinse off marks. A pad, such as the water of a tap, is gentler: `carry` adds 14 m/s² for as long as the bar is on it.
-- **Leaps.** `Soap.gap` marks that there's no road. The bar has no grip, drive or rails, keeps a minimum speed and stays above the landing. It isn't the jump of a ramp, so it doesn't lift the bar. Space in the first half starts a roll, and `rolled` tells how much of it is done. The landing gives the same boost as a roll off a ramp. A reset goes back to the edge.
+- **Leaps.** `Soap.gap` marks that there's no road. The bar has no grip, drive or rails, keeps a minimum speed and stays above the landing. It isn't the jump of a ramp, so it doesn't lift the bar. The brake in the first half starts a roll, and `rolled` tells how much of it is done. The landing gives the same boost as a roll off a ramp. A reset goes back to the edge.
 - **Slides.** A fast road needs a high grip, which would stop a slide early. A held key swings the back out in a bend, and part of the speed lost in a slide comes back.
 - **Things on the road.** `smear` is a spill and `strike` a hit, with numbers that suit the speed.
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-The owner approved it on 2026-12-31, together with [ADR 010](../../decisions/ADR-010-controls-and-phones.md). Step 1 is built. The owner played it and says it "feels good". Step 2 is next: the owner tries the published website on an iPhone once step 1 is merged.
+The owner approved it on 2026-12-31, together with [ADR 010](../../decisions/ADR-010-controls-and-phones.md). Step 1 is built and merged. The owner played it and says it "feels good". Step 2 is done: races run smoothly on the owner's iPhone. On the same day the owner approved a first version of steps 3 and 4, with measured details. The owner played step 3 on 2027-01-01 and asked for other controls, larger menus upright and a camera that is further back. Steps 3 and 4 are now built that way, and the documents say so. Step 5 is built and waits for the owner to merge it.
 
 ## Goal
 
@@ -17,6 +17,19 @@ On 2026-12-31:
 - W isn't necessary: "throughout the game I pressed it the whole time". Acceleration should be automatic, with a brake button instead.
 - "What exactly does the 'Space' button do? I see it flips but not sure what's the effect."
 - The game should be playable on a phone, "either horizontal or vertically holding".
+
+After trying the published game on an iPhone, the same day:
+
+- A finger steers, "but that's it".
+- "The UI is not automatically adjusted to scale for the iPhone screen, either horizontal or portrait. For example, the menu feels too small."
+- "The camera zoom and track is not ideal for play on the phone" either. Sideways it's too close.
+- Sideways comes first. New versions are tried from the owner's computer over Wi-Fi, so that nothing is published until it's good.
+
+After playing step 3, on 2027-01-01:
+
+- "I don't like this specific steer controller. It is better that just tap on the left/right side of the screen to steer, and bottom of screen to break. Maybe just a boost button close to right thumb, since when in portrait mode one is play with right hand only."
+- The menus are still too small upright: the three tracks "are just tiny on my screen. Same with the pause menu during race."
+- "The camera might still be a little too close."
 
 About the retired mobile prototype, on an iPhone 17 Pro: the thumb pad "feels good" (2026-07-27) and "portrait is the way to go" (2026-08-15). Its plans and code are in Git history, before v0.0.1.
 
@@ -91,59 +104,79 @@ Once step 1 is merged and published, open [the website](https://lyutenant.github
 | Three races in a row        | Safari doesn't reload the page, and the phone isn't hot                                            |
 | Light and shadows           | There. Working them out needs a feature that some phones lack, and without it the rooms look flat. |
 
-**Owner decides** with these numbers. If the phone is too slow, stop here and make a plan for speed first. Step 1 is finished either way.
+**Result:** the owner says the races run smoothly, and goes on with the phone.
 
 ## 3. Sideways
 
-The view already works at this shape. Text is under 9 px, the pause button is 25 px, and a finger can't brake or boost.
+### Controls
 
-- **Left thumb:** a pad. Sliding sideways steers, and further means harder.
-- **Right thumb:** a large Brake button, and Boost beside it.
+The same upright and sideways. The first version had a pad for the left thumb that steered by sliding, and a Brake button. The owner didn't like it.
+
+- **Steering:** hold the left or the right half of the screen. It steers as fully as a key does.
+- **Brake:** hold the lowest fifth of the screen, anywhere across.
+- **Both with one thumb:** a finger that slides from a side down to the brake goes on steering, which throws the bar. One that lands on the brake only brakes.
+- **Boost:** a button near the right thumb, just above the brake. Sideways it's further in, so that steering to the right doesn't spend a boost. Upright it's in the corner, where it doesn't cover the soap on the owner's iPhone.
 - **Top right:** Pause, and Recover, which has no key on a phone. Looking back stays on the keyboard.
 - The controls appear with the first touch and go away with the first key or mouse click. Tips and help name what the player is using.
-- The map and the speed move out from under the thumbs. Menus, garage, results and settings get sizes for fingers.
-- Each finger is followed by itself, so steering, braking and boosting work together. Losing focus or turning the phone lets go of everything.
-- Learned from the old prototype: keep clear of the notch and the home bar, and block pinch zoom, which Safari otherwise allows. Sound may have to start when a finger lifts, because browsers don't count the touch itself.
+- Each finger is followed by itself, so steering, braking and boosting work together. Race buttons act when the finger lands, because Safari may send no click while another finger is down.
+- Turning the phone pauses a race, and Resume goes on with it. On the starting grid only the layout changes.
+- Sound starts when a finger lifts. Safari doesn't count the touch itself.
 
-**Check:** a browser test at 852 × 393 plays with two fingers: start, steer while braking, boost, roll, pause, recover. Every control is at least 44 px and all text at least 12 px. Desktop screens look the same as before. **Owner plays** all three rooms on the iPhone.
+### Screens
+
+A style sheet for phones, `phone.css`, with a base size of 16 px instead of 7.7. It only applies where a finger is the main pointer and the page is at most 500 px high or wide, so a desktop can't change. Everything fits in the 352 px that Safari leaves, and only How to play scrolls.
+
+### Camera
+
+| Chase, sideways on the owner's iPhone             | The desktop's | First version | Now    |
+| ------------------------------------------------- | ------------- | ------------- | ------ |
+| From the camera to the bar                        | 10.5 m        | 11.8 m        | 13.7 m |
+| Width of the bar                                  | 91 px         | 68 px         | 58 px  |
+| Share of the time that it reaches the brake       | 91%           | 28%           | 0.5%   |
+| Angle across, without the strips beside the notch | 95°           | 106°          | 106°   |
+
+The first version also sees further down the road than the desktop's. Standing even further back shows hardly any more of it, because bends and crests hide the rest. Only a wider lens would, and it stretches things at the left and right edges. Much further back isn't possible without flying through the starting lights. Settings has the Wide camera for a bar of 48 px.
+
+**Check:** the camera tests also run at a phone's shape, with the same demands, and the bar stays above the brake. One browser test opens every menu at 756 × 352, which is what Safari leaves: every control is at least 44 px, all text at least 12 px, and nothing is cut off or overlaps. Another one races with one thumb and with two. Desktop screens and the desktop camera are the same as before. Look at the race display in WebKit too, which is the engine of Safari. It drew a solid square in the middle of the screen that Chromium didn't. **Owner plays** all three rooms on the iPhone.
 
 ## 4. Upright
 
-The camera is the hard part. Upright it sees a narrow strip, and in a test the soap slid half off the screen in the first bend.
+- **Camera.** A screen taller than wide gets its own shots, and its lens always shows 64° across. This holds for a desktop window of that shape too, where the bar used to leave the screen.
 
-| Chase camera             | Angle across | Road in view beside the bar |
-| ------------------------ | ------------ | --------------------------- |
-| Desktop, 16:10           | 78°          | 17 m                        |
-| iPhone sideways          | 96°          | 23 m                        |
-| iPhone upright, today    | 26°          | 5 m of 22 m                 |
-| Upright with a wide lens | 47°          | 9 m                         |
+| Upright on the owner's iPhone                     | The desktop's | Now      | Wide now |
+| ------------------------------------------------- | ------------- | -------- | -------- |
+| From the camera to the bar                        | 10.5 m        | 15.1 m   | 17.4 m   |
+| Share of the width that the bar fills             | 44%           | 15%      | 13%      |
+| Furthest the bar gets to the side (1 is the edge) | 1.57          | 0.74     | 0.71     |
+| Things on the road seen in time                   | 10 of 38      | 38 of 38 | 37 of 38 |
 
-- **Camera first,** before any menu. A wider lens, of about 1.5 instead of 0.94, that also follows the bar more closely from side to side. The numbers get tuned on the phone.
-- **One thumb does it all,** as on the pad that the owner approved: the lowest fifth of the screen, slide sideways to steer, pull down to brake, and a Boost button above the middle.
-- The menus stack in one column.
-- Turning the phone in the middle of a race carries on with the same race.
+- **One thumb does it all,** with the controls of step 3.
+- **Menus** stack in one column and fill the width, with the soap in the middle. The base size follows the width, 17 px on the owner's iPhone. The three tracks are one below the other, and the buttons of the pause menu are 68 px high.
+- Turning the phone in the middle of a race carries on with the same race, after a pause.
 
-**Check:** `view.test.ts` and `things.test.ts` assume a wide screen. They get the upright shape too, with the same demands: the bar stays within the middle 80% of the screen, and whatever slows it down is in sight for 1.5 seconds. The browser test of step 3 also runs at 393 × 852 and turns the phone during a race. **Owner plays** all three rooms with one hand.
-
-If the 1.5 seconds can't be met upright, the owner chooses between a different camera and only playing sideways.
+**Check:** the camera tests run upright too: the bar stays within the middle 80% of the screen, and whatever slows it down is in sight for 1.5 seconds. The browser tests of step 3 also run at 402 × 681 and turn the phone during a race. **Owner plays** all three rooms with one hand.
 
 ## 5. Release v0.3.0
 
 - Formatting, lint, types, unit tests, track validation, build, offline check and browser tests.
 - Play on a desktop again, in Chrome, Firefox and Safari. Regenerate `deliverable/Soap Racer.html`.
-- Each step updates the documents that it makes wrong. By now these are current: `README.md`, `AGENTS.md`, `apps/game/AGENTS.md`, `PRODUCT.md`, `OVERVIEW.md`, `CORE_GAMEPLAY.md`, `SOAP_HANDLING.md`, `ARCHITECTURE.md`, `PERFORMANCE.md` with a target for phones, `SECURITY.md` and `TESTING.md` with a list for the iPhone.
+- Go through the iPhone list in `TESTING.md`. The documents are current. Only the version number in `README.md` and the paragraph on releases in `PRODUCT.md` change.
 
 **Owner approves** the release.
 
+**Built.** The version is 0.3.0 and the offline game is rebuilt. Every menu on a desktop looks the same as in the published game, to the last pixel. The start of a race does too, apart from a few pixels that hardly differ.
+
+**Not done:** it hasn't run in Firefox, and the iPhone list in `TESTING.md` needs the owner's phone.
+
 ## Risks
 
-| Risk                                         | What the plan does                                                                       |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| The iPhone is too slow for the rooms         | Step 2 finds out before any phone work, and step 1 is worth having by itself.            |
-| Upright shows too little of the road         | Step 4 starts with the camera and has a way out.                                         |
-| Braking and throwing on one button annoys    | The owner plays step 1 first. A separate brake is a small change to `controls.ts`.       |
-| Boosting upright takes the thumb off the pad | The old prototype had the same layout. The owner judges it again at these higher speeds. |
-| Phone screens break the desktop's            | Desktop screens are compared before and after steps 3 and 4.                             |
+| Risk                                          | What the plan does                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The iPhone is too slow for the rooms          | Step 2 finds out before any phone work, and step 1 is worth having by itself.      |
+| Upright shows too little of the road          | Measured: the new Chase view shows things as early as on a desktop.                |
+| Braking and throwing on one button annoys     | The owner plays step 1 first. A separate brake is a small change to `controls.ts`. |
+| Boosting upright takes the thumb off the side | It's a quick tap, and a straight is the best place for it. The owner judges it.    |
+| Phone screens break the desktop's             | Desktop screens are compared before and after steps 3 and 4.                       |
 
 ## Not included
 
